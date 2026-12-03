@@ -5726,6 +5726,8 @@ for (const [label, viewport] of [
   await p.screenshot({ path: join(shots, 'zoom-redact-phone.png') })
   await axe(p, 'black-out editor zoomed, phone')
   await context.close()
+}
+
 // 54. Safe areas (#121): with viewport-fit=cover and an iPhone's insets
 //     (emulated: 47 px status bar and notch, 34 px home bar), the header's
 //     words sit below the status bar, the dock above the home bar, and a
