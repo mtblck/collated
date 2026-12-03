@@ -29,4 +29,5 @@ export const HEADER_RULE = 'shadow-[0_1px_0_var(--c-rule)]'
  * they're always in view, but the page's scroll-padding-top (index.css)
  * covers them.
  */
-export const HEADER_STICKY = 'sticky top-0 z-20 bg-ground [&_*]:scroll-mt-[-100dvh]'
+export const HEADER_STICKY =
+  'sticky top-0 z-20 bg-ground pt-[env(safe-area-inset-top)] [&_*]:scroll-mt-[-100dvh]'

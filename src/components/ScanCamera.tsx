@@ -292,14 +292,14 @@ export const ScanCamera = ({
     <dialog
       ref={dialog}
       aria-labelledby={`${id}-title`}
-      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-black p-0 text-white backdrop:bg-black"
+      className="m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-black safe-insets text-white backdrop:bg-black"
       onClose={() => {
         stop(live.current)
         onClose()
       }}
     >
       <div className="flex h-full flex-col">
-        <div className="flex items-center justify-between gap-3 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+        <div className="flex items-center justify-between gap-3 px-3 pt-3 pb-2">
           <h2 id={`${id}-title`} className="text-base font-semibold">
             Scan pages
           </h2>
@@ -401,7 +401,7 @@ export const ScanCamera = ({
         <p role="status" aria-live="polite" className="pt-1 text-center text-xs text-white/70">
           {taken === 0 ? 'No pages yet' : `${taken} ${taken === 1 ? 'page' : 'pages'} taken`}
         </p>
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 pt-3 pb-4">
           <Button
             size="lg"
             aria-pressed={auto}
