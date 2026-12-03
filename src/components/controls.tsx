@@ -31,19 +31,24 @@ const VARIANTS: Record<Variant, string> = {
 type Size = 'sm' | 'md' | 'lg' | 'tile' | 'dock' | 'dock-primary' | 'icon' | 'icon-sm' | 'icon-lg'
 
 // The corner radius rides with the size for the same reason: pills, except
-// the tile, which is a rounded square.
+// the tile, which is a rounded square. On touch screens (pointer: coarse)
+// every size is at least a 44 px target (#121).
 const SIZES: Record<Size, string> = {
-  sm: 'h-8 gap-2 rounded-full px-3 text-xs',
-  md: 'h-9 gap-2 rounded-full px-4 text-sm',
+  sm: 'h-8 gap-2 rounded-full px-3 text-xs pointer-coarse:h-11',
+  md: 'h-9 gap-2 rounded-full px-4 text-sm pointer-coarse:h-11',
   /** Icon over label, for a row of equal actions in a narrow panel. */
   tile: 'h-16 flex-col gap-1.5 rounded-xl px-2 text-xs',
   lg: 'h-11 gap-2 rounded-full px-6 text-base',
   /** Icon over a short label, in the phone's dock along the bottom (DocumentBar). */
   dock: 'h-12 min-w-13 flex-col gap-1 rounded-2xl px-1.5 text-[0.6875rem] leading-none',
-  /** The dock's main action, as tall as its other buttons. */
-  'dock-primary': 'h-12 gap-2 rounded-full px-5 text-sm',
-  icon: 'size-9 rounded-full',
-  'icon-sm': 'size-7 rounded-full',
+  /**
+   * The dock's main action, as tall as its other buttons. Under 360 px wide it
+   * drops its icon and some padding, so "Export · 5" fits whole (#121).
+   */
+  'dock-primary':
+    'h-12 gap-2 rounded-full px-5 text-sm max-[359px]:px-3 max-[359px]:[&>svg]:hidden',
+  icon: 'size-9 rounded-full pointer-coarse:size-11',
+  'icon-sm': 'size-7 rounded-full pointer-coarse:size-11',
   /** A full 44 px touch target, for screens used only by touch (the scan camera). */
   'icon-lg': 'size-11 rounded-full',
 }
@@ -135,12 +140,12 @@ export const Segmented = <T extends string>({
   return (
     <fieldset className="min-w-0" disabled={disabled} aria-describedby={describedBy}>
       <legend className={cx('label mb-2 text-ink-faint', hideLegend && 'sr-only')}>{legend}</legend>
-      <div className="flex h-9 gap-0.5 rounded-[0.625rem] border border-control p-[3px]">
+      <div className="flex h-9 gap-0.5 rounded-[0.625rem] border border-control p-[3px] pointer-coarse:h-[3.25rem]">
         {options.map((option) => (
           <label
             key={option.value}
             className={cx(
-              'relative flex flex-1 items-center justify-center rounded-[0.4375rem] px-3 text-sm whitespace-nowrap transition-colors',
+              'relative flex flex-1 items-center justify-center rounded-[0.4375rem] px-3 text-sm whitespace-nowrap transition-colors pointer-coarse:min-w-11',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
               disabled
                 ? value === option.value

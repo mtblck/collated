@@ -14,6 +14,8 @@ it (ADR 0031).
 
 ### Changed
 
+- On phones and tablets, every button, choice and menu item is at least 44 px, big enough to tap without missing: the page cards' rotate and remove buttons, the page tools, page setup, export options and the editors (#121).
+- On a 320 px phone, the dock's Export button shows its page count in full (#121).
 - The Collated icon in your browser tab and on your home screen is redrawn in the app's own colours: the same two stacked pages, now with an amber rule, on the dark light table (#164).
 - The header stays at the top while you scroll, on the home page, in the app on phones and tablets, and on the guide and task pages. In the app on a phone, the Collated name is back (#157).
 - On a phone, the app's header is one row again, and Add, Take photo, Scan and Export sit in a bar along the bottom of the screen, within reach of your thumb; the home page has one too, with Choose files and the Support heart (#158).

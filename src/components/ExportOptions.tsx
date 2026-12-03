@@ -319,7 +319,7 @@ export const ExportOptions = ({
                   <label
                     key={mode.value}
                     className={cx(
-                      'flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-1.5 text-sm',
+                      'flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-1.5 text-sm pointer-coarse:min-h-11',
                       'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
                       split.mode === mode.value
                         ? 'border-ink bg-ink/[0.04]'
@@ -421,7 +421,7 @@ export const ExportOptions = ({
                   <label
                     key={option.value}
                     className={cx(
-                      'flex cursor-pointer gap-3 rounded-xl border px-3 py-2',
+                      'flex cursor-pointer gap-3 rounded-xl border px-3 py-2 pointer-coarse:min-h-11',
                       'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
                       settings.quality === option.value
                         ? 'border-ink bg-ink/[0.04]'
