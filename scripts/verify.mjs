@@ -5576,6 +5576,62 @@ for (const [label, viewport] of [
   await context.close()
 }
 
+// 54. Safe areas (#121): with viewport-fit=cover and an iPhone's insets
+//     (emulated: 47 px status bar and notch, 34 px home bar), the header's
+//     words sit below the status bar, the dock above the home bar, and a
+//     full-screen editor inside both; on its side, the notch keeps clear too.
+{
+  for (const [viewport, insets, side] of [
+    [{ width: 390, height: 844 }, { top: 47, bottom: 34, left: 0, right: 0 }, 'upright'],
+    [{ width: 844, height: 390 }, { top: 0, bottom: 21, left: 47, right: 47 }, 'on its side'],
+  ]) {
+    const { context, page: p } = await open({ viewport, hasTouch: true, isMobile: true })
+    const cdp = await context.newCDPSession(p)
+    await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets })
+    await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'doc-photo.jpg')])
+    await p.waitForSelector('ol[aria-label="1 page"]')
+    const shell = await p.evaluate(() => {
+      const mark = document.querySelector('header a')?.getBoundingClientRect()
+      const dock = document.querySelector('.dock')?.getBoundingClientRect()
+      const card = document.querySelector('ol li')?.getBoundingClientRect()
+      return {
+        markTop: mark?.top ?? 0,
+        markLeft: mark?.left ?? 0,
+        dockBottom: dock?.bottom ?? null,
+        cardLeft: card?.left ?? 0,
+      }
+    })
+    check(
+      shell.markTop >= insets.top &&
+        shell.markLeft >= insets.left &&
+        shell.cardLeft >= insets.left &&
+        (shell.dockBottom === null || shell.dockBottom <= viewport.height - insets.bottom),
+      `the header, pages and dock keep clear of the notch and home bar, ${side}`,
+      JSON.stringify(shell),
+    )
+    await p.screenshot({ path: join(shots, `safe-areas-${side.replaceAll(' ', '-')}.png`) })
+    await p.getByRole('button', { name: 'Page 1: doc-photo.jpg' }).tap()
+    await p.getByRole('button', { name: 'Add text or ticks…' }).tap()
+    const editor = p.getByRole('dialog', { name: /^Fill and sign/ })
+    await editor.waitFor()
+    const inside = await editor.evaluate((d, i) => {
+      const boxes = [...d.querySelectorAll('h2, button')]
+        .map((e) => e.getBoundingClientRect())
+        .filter((r) => r.width > 0)
+      return boxes.every(
+        (r) =>
+          r.top >= i.top - 0.5 &&
+          r.left >= i.left - 0.5 &&
+          r.right <= innerWidth - i.right + 0.5 &&
+          r.bottom <= innerHeight - i.bottom + 0.5,
+      )
+    }, insets)
+    check(inside, `the fill and sign editor keeps inside the safe area, ${side}`)
+    await context.close()
+  }
+}
+
 checkSameOrigin()
 await browser.close()
 server.close()

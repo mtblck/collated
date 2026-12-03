@@ -334,7 +334,7 @@ export const PageViewer = ({
       ref={dialog}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-help`}
-      className="m-0 h-dvh max-h-none w-dvw max-w-none bg-paper-sunk p-0 text-ink backdrop:bg-ink/60"
+      className="m-0 h-dvh max-h-none w-dvw max-w-none bg-paper-sunk safe-insets text-ink backdrop:bg-ink/60"
       onClose={onClose}
     >
       <div className="flex h-full flex-col">

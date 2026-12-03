@@ -164,6 +164,13 @@
 @utility shadow-panel {
   box-shadow: var(--c-panel-shadow);
 }
+/* A full-screen dialog's padding: clear of the notch, the status bar and the
+   home bar, which viewport-fit=cover lets the page reach (#121). Zero where
+   there are none. Also its only padding, in place of p-0. */
+@utility safe-insets {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+}
 @utility shadow-sheet {
   box-shadow: var(--c-sheet-shadow);
 }
@@ -185,6 +192,9 @@
     font-family: var(--font-sans);
     font-synthesis-weight: none;
     -webkit-font-smoothing: antialiased;
+    /* viewport-fit=cover: in landscape, keep everything clear of the notch
+       (#121). The header pads its own top. */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   ::selection {
     background: var(--c-selection);
@@ -411,9 +421,11 @@
 [popover].popover-start,
 [popover].popover-end {
   position: fixed;
-  inset: auto 0.5rem 0.5rem 0.5rem;
+  /* Clear of the home bar and, sideways, the notch (#121). */
+  inset: auto max(0.5rem, env(safe-area-inset-right)) max(0.5rem, env(safe-area-inset-bottom))
+    max(0.5rem, env(safe-area-inset-left));
   width: auto;
-  max-height: calc(100dvh - 1rem);
+  max-height: calc(100dvh - 1rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
 }
 @media (min-width: 640px) {
   [popover].popover-start,
