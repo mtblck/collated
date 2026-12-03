@@ -2,8 +2,10 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEve
 import { EDGE_NAMES, edgeMidpoint, moveEdge, quadFromView, quadToView } from '../core/cropFrame'
 import type { Asset } from '../core/model'
 import { FULL_IMAGE, isConvex, isWholeImage, type Point, type Quad } from '../core/perspective'
+import { useStageZoom } from '../hooks/useStageZoom'
 import { Button } from './controls'
 import { cx } from './cx'
+import { ZoomControls } from './ZoomControls'
 
 const CORNER_NAMES = ['Top-left', 'Top-right', 'Bottom-right', 'Bottom-left'] as const
 const percent = (n: number) => `${Math.round(n * 1000) / 10}%`
@@ -92,6 +94,20 @@ export const CropEditor = ({
     at: Point | null
   } | null>(null)
   const valid = isConvex(corners)
+  // A second finger on the image starts a pinch: the press on it is dropped.
+  const {
+    view: zoomView,
+    viewport: zoomViewport,
+    handlers: zoomHandlers,
+    pinching,
+    transform: stageTransform,
+    handleTransform,
+    step: zoomStep,
+    fit: zoomFit,
+    reveal,
+  } = useStageZoom(() => {
+    if (press.current && !press.current.onHandle) press.current = null
+  })
 
   useEffect(() => {
     const d = dialog.current
@@ -177,6 +193,7 @@ export const CropEditor = ({
       return
     }
     setCorners(next)
+    reveal(positionOf(handle, next))
     announce(`${nameOf(handle)}, ${where(positionOf(handle, next))}.`, 300)
   }
 
@@ -203,8 +220,8 @@ export const CropEditor = ({
           <p id={`${id}-help`} className="mt-1 text-sm text-ink-muted">
             Drag each corner onto a corner of the paper, or tap a corner and then tap where it goes;
             it will be flattened into a straight rectangle. The handles on the edges move a whole
-            side, for a straight crop. With a keyboard, focus a handle and use the arrow keys (hold
-            Shift for bigger steps).
+            side, for a straight crop. Pinch or use the zoom buttons to look closer. With a
+            keyboard, focus a handle and use the arrow keys (hold Shift for bigger steps).
           </p>
           {found && (
             <p id={`${id}-found`} className="mt-2 text-sm font-medium text-ink">
@@ -213,169 +230,196 @@ export const CropEditor = ({
           )}
         </div>
 
-        <div className="flex justify-center bg-paper-sunk p-4 sm:p-6">
+        <div
+          className={cx(
+            'flex justify-center bg-paper-sunk p-4 sm:p-6',
+            // clip, not hidden: a focused handle mustn't scroll the box under the zoom.
+            zoomView.scale > 1 && 'overflow-clip',
+          )}
+        >
           <div
-            ref={stage}
-            className={cx('relative touch-none select-none', picked !== null && 'cursor-crosshair')}
+            ref={zoomViewport}
+            className="relative touch-none"
             style={{
               aspectRatio: `${width} / ${height}`,
               width: `min(100%, calc(60dvh * ${width / height}))`,
             }}
-            onPointerDown={(event) => {
-              if (!(event.target instanceof Element && event.target.closest('button'))) {
-                // A second finger on the image doesn't interrupt a drag.
-                startPress(event, false)
-              }
-            }}
-            onPointerCancel={cancelPress}
-            onPointerMove={(event) => {
-              const p = press.current
-              if (!ours(event) || !pressMoved(event) || dragging === null || !p?.at) return
-              const at = pointAt(event)
-              if (at) setCorners(moved(dragging, p.from, p.at, at))
-            }}
-            onPointerUp={(event) => {
-              if (!ours(event)) return
-              const onImage = press.current !== null && !press.current.onHandle
-              const tap = onImage && !pressMoved(event)
-              // A press on a handle is left for its click to read.
-              if (onImage) press.current = null
-              setDragging(null)
-              // Tap-to-place: the picked handle goes where the image was tapped.
-              if (!tap || picked === null) return
-              const at = pointAt(event)
-              if (!at) return
-              const next = moved(picked, corners, positionOf(picked, corners), at)
-              setCorners(next)
-              setPicked(null)
-              announce(`${nameOf(picked)} moved to ${where(positionOf(picked, next))}.`)
-            }}
+            {...zoomHandlers}
           >
-            {/* The upright image, turned as the page turns it: sideways, it
-                spans the view's height, so its box is the view's swapped. */}
-            <img
-              src={asset.thumbUrl}
-              alt={`The whole of ${asset.name}${turns % 4 ? ', turned as on the page' : ''}`}
-              className="absolute top-1/2 left-1/2 block max-w-none"
-              style={{
-                width: sideways ? `${(100 * asset.width) / asset.height}%` : '100%',
-                height: sideways ? `${(100 * asset.height) / asset.width}%` : '100%',
-                transform: `translate(-50%, -50%) rotate(${String(turns * 90)}deg)`,
+            <div
+              ref={stage}
+              className={cx(
+                'absolute inset-0 touch-none select-none',
+                picked !== null && 'cursor-crosshair',
+              )}
+              style={{ transform: stageTransform }}
+              onPointerDown={(event) => {
+                if (pinching()) return
+                if (!(event.target instanceof Element && event.target.closest('button'))) {
+                  // A second finger on the image doesn't interrupt a drag.
+                  startPress(event, false)
+                }
               }}
-              draggable={false}
-            />
-            <svg
-              className="pointer-events-none absolute inset-0 size-full"
-              viewBox={`0 0 ${width} ${height}`}
-              preserveAspectRatio="none"
-              aria-hidden="true"
+              onPointerCancel={cancelPress}
+              onPointerMove={(event) => {
+                const p = press.current
+                if (!ours(event) || !pressMoved(event) || dragging === null || !p?.at) return
+                const at = pointAt(event)
+                if (at) setCorners(moved(dragging, p.from, p.at, at))
+              }}
+              onPointerUp={(event) => {
+                if (!ours(event)) return
+                const onImage = press.current !== null && !press.current.onHandle
+                const tap = onImage && !pressMoved(event)
+                // A press on a handle is left for its click to read.
+                if (onImage) press.current = null
+                setDragging(null)
+                // Tap-to-place: the picked handle goes where the image was tapped.
+                if (!tap || picked === null) return
+                const at = pointAt(event)
+                if (!at) return
+                const next = moved(picked, corners, positionOf(picked, corners), at)
+                setCorners(next)
+                setPicked(null)
+                announce(`${nameOf(picked)} moved to ${where(positionOf(picked, next))}.`)
+              }}
             >
-              {/* Dim everything outside the crop. */}
-              <path
-                d={`M0 0H${width}V${height}H0Z M${outline.replaceAll(' ', ' L')}Z`}
-                fillRule="evenodd"
-                fill="rgb(20 18 16 / 0.55)"
+              {/* The upright image, turned as the page turns it: sideways, it
+                spans the view's height, so its box is the view's swapped. */}
+              <img
+                src={asset.thumbUrl}
+                alt={`The whole of ${asset.name}${turns % 4 ? ', turned as on the page' : ''}`}
+                className="absolute top-1/2 left-1/2 block max-w-none"
+                style={{
+                  width: sideways ? `${(100 * asset.width) / asset.height}%` : '100%',
+                  height: sideways ? `${(100 * asset.height) / asset.width}%` : '100%',
+                  transform: `translate(-50%, -50%) rotate(${String(turns * 90)}deg)`,
+                }}
+                draggable={false}
               />
-              {/* Two-tone, so the outline shows on light paper and dark
+              <svg
+                className="pointer-events-none absolute inset-0 size-full"
+                viewBox={`0 0 ${width} ${height}`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                {/* Dim everything outside the crop. */}
+                <path
+                  d={`M0 0H${width}V${height}H0Z M${outline.replaceAll(' ', ' L')}Z`}
+                  fillRule="evenodd"
+                  fill="rgb(20 18 16 / 0.55)"
+                />
+                {/* Two-tone, so the outline shows on light paper and dark
                   surroundings alike, in either theme (WCAG 1.4.11). */}
-              <polygon
-                points={outline}
-                fill="none"
-                stroke="rgb(20 18 16)"
-                strokeWidth={4}
-                vectorEffect="non-scaling-stroke"
-              />
-              <polygon
-                points={outline}
-                fill="none"
-                stroke={valid ? 'var(--c-accent)' : '#f33'}
-                strokeWidth={2}
-                vectorEffect="non-scaling-stroke"
-              />
-            </svg>
-            {handles.map((handle) => {
-              const at = positionOf(handle, corners)
-              const key = `${handle.kind}-${String(handle.index)}`
-              const isPicked = same(picked, handle)
-              // An edge's bar lies along the edge as drawn.
-              const a = corners[handle.index] ?? corners[0]
-              const b = corners[(handle.index + 1) % 4] ?? corners[0]
-              const angle = (Math.atan2((b.y - a.y) * height, (b.x - a.x) * width) * 180) / Math.PI
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  className={cx(
-                    'absolute flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full',
-                    handle.kind === 'corner' ? 'cursor-grab active:cursor-grabbing' : 'cursor-move',
-                    'focus-visible:outline-offset-0',
-                  )}
-                  style={{ left: percent(at.x), top: percent(at.y) }}
-                  aria-label={nameOf(handle)}
-                  aria-describedby={`${id}-${key}`}
-                  aria-pressed={isPicked}
-                  onKeyDown={onKeyDown(handle)}
-                  onClick={() => {
-                    // A drag ends in a click too; only a tap (or Enter/Space) picks.
-                    const dragged = press.current?.moved ?? false
-                    press.current = null
-                    if (dragged) return
-                    const next = isPicked ? null : handle
-                    setPicked(next)
-                    announce(
-                      next === null
-                        ? `${nameOf(handle)} put down.`
-                        : `${nameOf(handle)} picked. Tap the image where it should go.`,
-                    )
-                  }}
-                  onPointerDown={(event) => {
-                    if (!startPress(event, true)) return
-                    event.currentTarget.setPointerCapture(event.pointerId)
-                    setDragging(handle)
-                  }}
-                  onPointerCancel={cancelPress}
-                  onPointerMove={(event) => {
-                    const p = press.current
-                    if (!ours(event) || !same(dragging, handle) || !pressMoved(event) || !p?.at)
-                      return
-                    const to = pointAt(event)
-                    if (to) setCorners(moved(handle, p.from, p.at, to))
-                  }}
-                  onPointerUp={(event) => {
-                    if (!ours(event)) return
-                    pressMoved(event)
-                    // Kept (not down) for this press's click to read.
-                    if (press.current) press.current.down = false
-                    setDragging(null)
-                  }}
-                >
-                  <span
+                <polygon
+                  points={outline}
+                  fill="none"
+                  stroke="rgb(20 18 16)"
+                  strokeWidth={4}
+                  vectorEffect="non-scaling-stroke"
+                />
+                <polygon
+                  points={outline}
+                  fill="none"
+                  stroke={valid ? 'var(--c-accent)' : '#f33'}
+                  strokeWidth={2}
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+              {handles.map((handle) => {
+                const at = positionOf(handle, corners)
+                const key = `${handle.kind}-${String(handle.index)}`
+                const isPicked = same(picked, handle)
+                // An edge's bar lies along the edge as drawn.
+                const a = corners[handle.index] ?? corners[0]
+                const b = corners[(handle.index + 1) % 4] ?? corners[0]
+                const angle =
+                  (Math.atan2((b.y - a.y) * height, (b.x - a.x) * width) * 180) / Math.PI
+                return (
+                  <button
+                    key={key}
+                    type="button"
                     className={cx(
-                      'block border-2 border-paper shadow',
-                      handle.kind === 'corner' ? 'rounded-full' : 'rounded-[2px]',
+                      'absolute flex size-11 items-center justify-center rounded-full',
                       handle.kind === 'corner'
-                        ? isPicked
-                          ? 'size-5'
-                          : 'size-4'
-                        : isPicked
-                          ? 'h-2.5 w-7'
-                          : 'h-2 w-6',
-                      isPicked && 'bg-ink outline-2 outline-offset-1 outline-accent',
-                      !isPicked && (same(dragging, handle) ? 'bg-ink' : 'bg-accent'),
+                        ? 'cursor-grab active:cursor-grabbing'
+                        : 'cursor-move',
+                      'focus-visible:outline-offset-0',
                     )}
-                    style={
-                      handle.kind === 'edge' ? { transform: `rotate(${String(angle)}deg)` } : {}
-                    }
-                  />
-                  <span id={`${id}-${key}`} className="sr-only">
-                    {handle.kind === 'edge'
-                      ? `Moves the ${(CORNER_NAMES[handle.index] ?? '').toLowerCase()} and ${(CORNER_NAMES[(handle.index + 1) % 4] ?? '').toLowerCase()} corners together. `
-                      : ''}
-                    {where(at)}
-                  </span>
-                </button>
-              )
-            })}
+                    style={{
+                      left: percent(at.x),
+                      top: percent(at.y),
+                      transform: handleTransform,
+                    }}
+                    aria-label={nameOf(handle)}
+                    aria-describedby={`${id}-${key}`}
+                    aria-pressed={isPicked}
+                    onKeyDown={onKeyDown(handle)}
+                    onFocus={() => {
+                      reveal(positionOf(handle, corners))
+                    }}
+                    onClick={() => {
+                      // A drag ends in a click too; only a tap (or Enter/Space) picks.
+                      const dragged = press.current?.moved ?? false
+                      press.current = null
+                      if (dragged) return
+                      const next = isPicked ? null : handle
+                      setPicked(next)
+                      announce(
+                        next === null
+                          ? `${nameOf(handle)} put down.`
+                          : `${nameOf(handle)} picked. Tap the image where it should go.`,
+                      )
+                    }}
+                    onPointerDown={(event) => {
+                      if (!startPress(event, true)) return
+                      event.currentTarget.setPointerCapture(event.pointerId)
+                      setDragging(handle)
+                    }}
+                    onPointerCancel={cancelPress}
+                    onPointerMove={(event) => {
+                      const p = press.current
+                      if (!ours(event) || !same(dragging, handle) || !pressMoved(event) || !p?.at)
+                        return
+                      const to = pointAt(event)
+                      if (to) setCorners(moved(handle, p.from, p.at, to))
+                    }}
+                    onPointerUp={(event) => {
+                      if (!ours(event)) return
+                      pressMoved(event)
+                      // Kept (not down) for this press's click to read.
+                      if (press.current) press.current.down = false
+                      setDragging(null)
+                    }}
+                  >
+                    <span
+                      className={cx(
+                        'block border-2 border-paper shadow',
+                        handle.kind === 'corner' ? 'rounded-full' : 'rounded-[2px]',
+                        handle.kind === 'corner'
+                          ? isPicked
+                            ? 'size-5'
+                            : 'size-4'
+                          : isPicked
+                            ? 'h-2.5 w-7'
+                            : 'h-2 w-6',
+                        isPicked && 'bg-ink outline-2 outline-offset-1 outline-accent',
+                        !isPicked && (same(dragging, handle) ? 'bg-ink' : 'bg-accent'),
+                      )}
+                      style={
+                        handle.kind === 'edge' ? { transform: `rotate(${String(angle)}deg)` } : {}
+                      }
+                    />
+                    <span id={`${id}-${key}`} className="sr-only">
+                      {handle.kind === 'edge'
+                        ? `Moves the ${(CORNER_NAMES[handle.index] ?? '').toLowerCase()} and ${(CORNER_NAMES[(handle.index + 1) % 4] ?? '').toLowerCase()} corners together. `
+                        : ''}
+                      {where(at)}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
         <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -389,6 +433,7 @@ export const CropEditor = ({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
+          <ZoomControls scale={zoomView.scale} onStep={zoomStep} onFit={zoomFit} />
           <Button
             variant="quiet"
             onClick={() => {

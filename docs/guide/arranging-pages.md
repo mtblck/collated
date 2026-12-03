@@ -47,7 +47,7 @@ The toolbar's **More** menu reorders the whole document at once, or just the sel
 
 ## Crop to the paper
 
-For a photo of a document taken at an angle, **Crop to the page…** opens an editor where you drag each corner onto a corner of the paper. The page is then flattened into a straight rectangle. Collated looks for the paper first: if it finds a sheet, the editor opens with the corners already on it, so you only check them and apply. If it doesn't, they start at the corners of the whole photo. Nothing is cropped until you choose **Apply crop**. The editor shows the page turned the way you turned it. To crop with straight sides, drag the handle in the middle of an edge: it moves that whole side in or out.
+For a photo of a document taken at an angle, **Crop to the page…** opens an editor where you drag each corner onto a corner of the paper. The page is then flattened into a straight rectangle. Collated looks for the paper first: if it finds a sheet, the editor opens with the corners already on it, so you only check them and apply. If it doesn't, they start at the corners of the whole photo. Nothing is cropped until you choose **Apply crop**. The editor shows the page turned the way you turned it. To crop with straight sides, drag the handle in the middle of an edge: it moves that whole side in or out. To look closer, pinch the photo with two fingers (two fingers also move it around), or use the zoom buttons under it; **Fit** shows the whole photo again.
 
 Without dragging: tap or click a corner to select it, then tap or click where it should go. With the keyboard, select a corner and use the arrow keys (hold Shift for bigger steps).
 
@@ -55,7 +55,7 @@ Without dragging: tap or click a corner to select it, then tap or click where it
 
 ## Black out part of a page
 
-To hide an account number, an ID number or anything else before you send the PDF, choose **Black out part of the page…** and drag a box over it. Draw as many boxes as you need, drag one to move it, or drag its corner to size it; **Apply** puts them on the page, and **Undo** takes them back. Without dragging: **Add a box** puts one in the middle, then tap the box (or its corner) and tap where it should go. With the keyboard, use **Add a box**, then the arrow keys on the box or its corner (hold Shift for bigger steps); Delete removes it.
+To hide an account number, an ID number or anything else before you send the PDF, choose **Black out part of the page…** and drag a box over it. Draw as many boxes as you need, drag one to move it, or drag its corner to size it; **Apply** puts them on the page, and **Undo** takes them back. Pinch with two fingers, or use the zoom buttons, to cover small print exactly; one finger still draws. Without dragging: **Add a box** puts one in the middle, then tap the box (or its corner) and tap where it should go. With the keyboard, use **Add a box**, then the arrow keys on the box or its corner (hold Shift for bigger steps); Delete removes it.
 
 The editor shows the whole photo, so a box stays on what it covers if you crop, rotate or change the placement later. **Reset** and **Apply to all pages** leave boxes alone; **Remove all** in the panel takes them off.
 

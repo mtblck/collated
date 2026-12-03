@@ -12,6 +12,10 @@ it (ADR 0031).
 
 ## [Unreleased]
 
+### Added
+
+- Zoom in when you crop or black out a page: pinch with two fingers, or use the zoom buttons or Ctrl and the scroll wheel, to put corners and boxes exactly where they go on a phone (#121).
+
 ### Changed
 
 - On phones and tablets, every button, choice and menu item is at least 44 px, big enough to tap without missing: the page cards' rotate and remove buttons, the page tools, page setup, export options and the editors (#121).

@@ -5576,6 +5576,158 @@ for (const [label, viewport] of [
   await context.close()
 }
 
+// 53. Zoom in the crop and black-out editors (#121), by touch on a 375px
+//     phone: two fingers pinch the image to 300% and move it; a corner
+//     dragged while zoomed lands under the finger; a box drawn at 200% is
+//     half the size on the page; the buttons zoom and Fit goes back.
+{
+  const { context, page: p } = await open({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const cdp = await context.newCDPSession(p)
+  const touch = (type, points) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+    })
+  /** Fingers from `from` to `to`, in steps, as a real gesture arrives. */
+  const gesture = async (from, to, steps = 10) => {
+    await touch('touchStart', from)
+    for (let i = 1; i <= steps; i++)
+      await touch(
+        'touchMove',
+        from.map(([x, y], k) => [
+          x + ((to[k][0] - x) * i) / steps,
+          y + ((to[k][1] - y) * i) / steps,
+        ]),
+      )
+    await touch('touchEnd', [])
+  }
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'doc-photo.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]')
+  await p.getByRole('button', { name: 'Page 1: doc-photo.jpg' }).tap()
+  const sheet = p.getByRole('dialog', { name: 'Selected page' })
+  await sheet.getByRole('button', { name: 'Crop to the page…' }).tap()
+  const crop = p.getByRole('dialog', { name: 'Crop to the page' })
+  await crop.waitFor()
+  await crop.getByRole('button', { name: 'Whole image' }).tap()
+  const level = () => crop.locator('[data-zoom-level]').textContent()
+  const viewport = await crop.locator('img').evaluate((img) => {
+    const r = img.parentElement?.parentElement?.getBoundingClientRect()
+    return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null
+  })
+  if (!viewport) throw new Error('no crop viewport')
+  const mid = [viewport.x + viewport.width / 2, viewport.y + viewport.height / 2]
+  await gesture(
+    [
+      [mid[0] - 30, mid[1]],
+      [mid[0] + 30, mid[1]],
+    ],
+    [
+      [mid[0] - 90, mid[1]],
+      [mid[0] + 90, mid[1]],
+    ],
+  )
+  check((await level()) === '300%', 'two fingers pinch the crop image to 300%', await level())
+  await p.screenshot({ path: join(shots, 'zoom-crop-phone.png') })
+  // Fit, then 200% with the button, then two fingers carry the image down
+  // and right until its top-left corner reaches the viewport's.
+  await crop.getByRole('button', { name: 'Fit' }).tap()
+  check((await level()) === '100%', 'Fit goes back to the whole image')
+  await crop.getByRole('button', { name: 'Zoom in' }).tap()
+  await crop.getByRole('button', { name: 'Zoom in' }).tap()
+  check((await level()) === '200%', 'the zoom buttons step to 200%', await level())
+  await gesture(
+    [
+      [mid[0] - 20, mid[1]],
+      [mid[0] + 20, mid[1]],
+    ],
+    [
+      [mid[0] + 280, mid[1] + 380],
+      [mid[0] + 320, mid[1] + 380],
+    ],
+  )
+  const corner = crop.getByRole('button', { name: 'Top-left corner' })
+  const cb = await corner.boundingBox()
+  check(
+    cb !== null &&
+      Math.abs(cb.x + cb.width / 2 - viewport.x) < 1.5 &&
+      Math.abs(cb.y + cb.height / 2 - viewport.y) < 1.5 &&
+      Math.round(cb.width) === 44,
+    'two fingers move the zoomed image; the corner handle stays 44 px',
+    JSON.stringify({ cb, viewport }),
+  )
+  // One finger drags the corner 40 px right and 30 px down: at 200% that's
+  // 40 / (2 × width) of the image.
+  if (cb) {
+    const from = [cb.x + cb.width / 2, cb.y + cb.height / 2]
+    await gesture([from], [[from[0] + 40, from[1] + 30]], 8)
+  }
+  const said = await corner.evaluate(
+    (el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? '',
+  )
+  const across = (100 * 40) / (2 * viewport.width)
+  const down = (100 * 30) / (2 * viewport.height)
+  const m = /([\d.]+)% across, ([\d.]+)% down/.exec(said)
+  check(
+    m !== null && Math.abs(Number(m[1]) - across) < 0.3 && Math.abs(Number(m[2]) - down) < 0.3,
+    'a corner dragged at 200% lands under the finger',
+    `${said} (wanted ${across.toFixed(1)}%, ${down.toFixed(1)}%)`,
+  )
+  await axe(p, 'crop editor zoomed, phone')
+  // A keyboard user at 400%: the handle that takes focus is brought into view.
+  await crop.getByRole('button', { name: 'Zoom in' }).tap()
+  await crop.getByRole('button', { name: 'Zoom in' }).tap()
+  check((await level()) === '400%', 'the zoom buttons reach 400%', await level())
+  const far = crop.getByRole('button', { name: 'Bottom-right corner' })
+  await far.focus()
+  await p.waitForTimeout(100)
+  const fb = await far.boundingBox()
+  check(
+    fb !== null &&
+      fb.x + fb.width / 2 >= viewport.x &&
+      fb.x + fb.width / 2 <= viewport.x + viewport.width &&
+      fb.y + fb.height / 2 >= viewport.y &&
+      fb.y + fb.height / 2 <= viewport.y + viewport.height,
+    'a handle that takes focus while zoomed is brought into view',
+    JSON.stringify({ fb, viewport }),
+  )
+  await crop.getByRole('button', { name: 'Cancel' }).tap()
+  await crop.waitFor({ state: 'hidden' })
+
+  if (!(await sheet.isVisible()))
+    await p.getByRole('button', { name: 'Page 1: doc-photo.jpg' }).tap()
+  await sheet.getByRole('button', { name: 'Black out part of the page…' }).tap()
+  const redact = p.getByRole('dialog', { name: 'Black out' })
+  await redact.waitFor()
+  await redact.getByRole('button', { name: 'Zoom in' }).tap()
+  await redact.getByRole('button', { name: 'Zoom in' }).tap()
+  const rv = await redact.locator('img').evaluate((img) => {
+    const r = img.parentElement?.parentElement?.getBoundingClientRect()
+    return r ? { x: r.x, y: r.y, width: r.width, height: r.height } : null
+  })
+  if (!rv) throw new Error('no black-out viewport')
+  // One finger draws a box 80 × 40 px across the middle: at 200%, 40 × 20 on the image.
+  const at = [rv.x + rv.width / 2 - 40, rv.y + rv.height / 2 - 20]
+  await gesture([at], [[at[0] + 80, at[1] + 40]], 8)
+  const box = redact.getByRole('button', { name: 'Box 1', exact: true })
+  const boxSaid = await box.evaluate(
+    (el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? '',
+  )
+  const wide = /([\d.]+)% wide/.exec(boxSaid)
+  check(
+    wide !== null && Math.abs(Number(wide[1]) - (100 * 80) / (2 * rv.width)) < 0.5,
+    'one finger still draws a box at 200%, sized on the image',
+    boxSaid,
+  )
+  await p.screenshot({ path: join(shots, 'zoom-redact-phone.png') })
+  await axe(p, 'black-out editor zoomed, phone')
+  await context.close()
+}
+
 // 54. Safe areas (#121): with viewport-fit=cover and an iPhone's insets
 //     (emulated: 47 px status bar and notch, 34 px home bar), the header's
 //     words sit below the status bar, the dock above the home bar, and a
