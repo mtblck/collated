@@ -3,8 +3,10 @@ import { fromView, toView } from '../core/cropFrame'
 import type { Asset, Redaction } from '../core/model'
 import { MIN_SIDE, cleanRedactions } from '../core/redact'
 import type { Point } from '../core/perspective'
+import { useStageZoom } from '../hooks/useStageZoom'
 import { Button } from './controls'
 import { cx } from './cx'
+import { ZoomControls } from './ZoomControls'
 
 const percent = (n: number) => `${Math.round(n * 1000) / 10}%`
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
@@ -241,6 +243,21 @@ export const RedactEditor = ({
     press.current = null
     setDrawing(null)
   }
+  // A second finger on the image starts a pinch: a box being drawn is dropped.
+  const {
+    view: zoomView,
+    viewport: zoomViewport,
+    handlers: zoomHandlers,
+    pinching,
+    transform: stageTransform,
+    handleTransform,
+    step: zoomStep,
+    fit: zoomFit,
+  } = useStageZoom(() => {
+    if (press.current?.handle !== null) return
+    press.current = null
+    setDrawing(null)
+  })
   const pressMoved = (event: PointerEvent) => {
     const p = press.current
     if (p && !p.moved && Math.hypot(event.clientX - p.x, event.clientY - p.y) > TAP_SLOP) {
@@ -342,132 +359,150 @@ export const RedactEditor = ({
           <p id={`${id}-help`} className="mt-1 text-sm text-ink-muted">
             Drag over anything the PDF must not show, like an account or ID number. What’s under a
             box is removed from the file, not just covered. Drag a box to move it, or its corner to
-            size it; or tap a box and then tap where it goes. With a keyboard, use Add a box, then
-            the arrow keys on a box or its corner (hold Shift for bigger steps); Delete removes it.
+            size it; or tap a box and then tap where it goes. Pinch or use the zoom buttons to look
+            closer. With a keyboard, use Add a box, then the arrow keys on a box or its corner (hold
+            Shift for bigger steps); Delete removes it.
           </p>
         </div>
 
-        <div className="flex justify-center bg-paper-sunk p-4 sm:p-6">
+        <div
+          className={cx(
+            'flex justify-center bg-paper-sunk p-4 sm:p-6',
+            zoomView.scale > 1 && 'overflow-hidden',
+          )}
+        >
           <div
-            ref={stage}
-            className="relative cursor-crosshair touch-none select-none"
+            ref={zoomViewport}
+            className="relative touch-none"
             style={{
               aspectRatio: `${width} / ${height}`,
               width: `min(100%, calc(60dvh * ${width / height}))`,
             }}
-            onPointerDown={(event) => {
-              if (event.target instanceof Element && event.target.closest('button')) return
-              if (!startPress(event, null)) return
-              event.currentTarget.setPointerCapture(event.pointerId)
-            }}
-            onPointerCancel={cancelPress}
-            onPointerMove={(event) => {
-              const p = press.current
-              if (!ours(event) || p?.handle !== null || !pressMoved(event) || !p.at) return
-              const at = pointAt(event)
-              if (at) setDrawing(between(p.at, at))
-            }}
-            onPointerUp={(event) => {
-              const p = press.current
-              if (!ours(event) || p?.handle !== null) return
-              const moved = pressMoved(event)
-              press.current = null
-              const at = pointAt(event)
-              setDrawing(null)
-              if (!at || !p.at) return
-              if (moved) {
-                const [box] = cleanRedactions([between(p.at, at)])
-                if (!box) return
-                const index = boxes.length
-                setBoxes([...boxes, box])
-                setSelected(index)
-                setPicked(null)
-                announce(`Box ${String(index + 1)} drawn. ${plural(index + 1)}.`)
-                return
-              }
-              // Tap-to-place: the picked handle goes where the image was tapped.
-              const box = picked ? boxes[picked.index] : undefined
-              if (!picked || !box) return
-              const next =
-                picked.kind === 'move'
-                  ? shifted(box, {
-                      x: at.x - (box.x0 + box.x1) / 2,
-                      y: at.y - (box.y0 + box.y1) / 2,
-                    })
-                  : sized(box, at)
-              replace(picked.index, next)
-              setPicked(null)
-              announce(`${nameOf({ kind: 'move', index: picked.index })} moved, ${where(next)}.`)
-            }}
+            {...zoomHandlers}
           >
-            <img
-              src={detail ?? asset.thumbUrl}
-              alt={`The whole of ${asset.name}${turns % 4 ? ', turned as on the page' : ''}`}
-              className="absolute top-1/2 left-1/2 block max-w-none"
-              style={{
-                width: sideways ? `${(100 * asset.width) / asset.height}%` : '100%',
-                height: sideways ? `${(100 * asset.height) / asset.width}%` : '100%',
-                transform: `translate(-50%, -50%) rotate(${String(turns * 90)}deg)`,
+            <div
+              ref={stage}
+              className="absolute inset-0 cursor-crosshair touch-none select-none"
+              style={{ transform: stageTransform }}
+              onPointerDown={(event) => {
+                if (pinching()) return
+                if (event.target instanceof Element && event.target.closest('button')) return
+                if (!startPress(event, null)) return
+                event.currentTarget.setPointerCapture(event.pointerId)
               }}
-              draggable={false}
-            />
-            {shown.map((box, index) => {
-              const live = index < boxes.length
-              const move: Handle = { kind: 'move', index }
-              const size: Handle = { kind: 'size', index }
-              const isSelected = live && selected === index
-              const style = {
-                left: percent(box.x0),
-                top: percent(box.y0),
-                width: percent(box.x1 - box.x0),
-                height: percent(box.y1 - box.y0),
-              }
-              if (!live) {
-                return (
-                  <div
-                    key="drawing"
-                    aria-hidden="true"
-                    className="pointer-events-none absolute bg-black/80 outline-2 outline-accent"
-                    style={style}
-                  />
-                )
-              }
-              return (
-                <div key={index}>
-                  <button
-                    {...handleProps(move)}
-                    className={cx(
-                      'absolute cursor-move bg-black focus-visible:outline-offset-2',
-                      // Two-tone, so a box shows on dark and light alike (WCAG 1.4.11).
-                      'shadow-[0_0_0_1px_rgb(255_255_255/0.9)]',
-                      (isSelected || same(picked, move)) &&
-                        'outline-2 outline-offset-2 outline-accent',
-                    )}
-                    style={style}
-                  />
-                  <button
-                    {...handleProps(size)}
-                    className="absolute flex size-11 -translate-x-1/2 -translate-y-1/2 cursor-nwse-resize items-center justify-center rounded-full focus-visible:outline-offset-0"
-                    style={{ left: percent(box.x1), top: percent(box.y1) }}
-                  >
-                    <span
-                      className={cx(
-                        'block size-4 rounded-[3px] border-2 border-paper shadow',
-                        same(picked, size)
-                          ? 'size-5 bg-ink outline-2 outline-offset-1 outline-accent'
-                          : 'bg-accent',
-                      )}
+              onPointerCancel={cancelPress}
+              onPointerMove={(event) => {
+                const p = press.current
+                if (!ours(event) || p?.handle !== null || !pressMoved(event) || !p.at) return
+                const at = pointAt(event)
+                if (at) setDrawing(between(p.at, at))
+              }}
+              onPointerUp={(event) => {
+                const p = press.current
+                if (!ours(event) || p?.handle !== null) return
+                const moved = pressMoved(event)
+                press.current = null
+                const at = pointAt(event)
+                setDrawing(null)
+                if (!at || !p.at) return
+                if (moved) {
+                  const [box] = cleanRedactions([between(p.at, at)])
+                  if (!box) return
+                  const index = boxes.length
+                  setBoxes([...boxes, box])
+                  setSelected(index)
+                  setPicked(null)
+                  announce(`Box ${String(index + 1)} drawn. ${plural(index + 1)}.`)
+                  return
+                }
+                // Tap-to-place: the picked handle goes where the image was tapped.
+                const box = picked ? boxes[picked.index] : undefined
+                if (!picked || !box) return
+                const next =
+                  picked.kind === 'move'
+                    ? shifted(box, {
+                        x: at.x - (box.x0 + box.x1) / 2,
+                        y: at.y - (box.y0 + box.y1) / 2,
+                      })
+                    : sized(box, at)
+                replace(picked.index, next)
+                setPicked(null)
+                announce(`${nameOf({ kind: 'move', index: picked.index })} moved, ${where(next)}.`)
+              }}
+            >
+              <img
+                src={detail ?? asset.thumbUrl}
+                alt={`The whole of ${asset.name}${turns % 4 ? ', turned as on the page' : ''}`}
+                className="absolute top-1/2 left-1/2 block max-w-none"
+                style={{
+                  width: sideways ? `${(100 * asset.width) / asset.height}%` : '100%',
+                  height: sideways ? `${(100 * asset.height) / asset.width}%` : '100%',
+                  transform: `translate(-50%, -50%) rotate(${String(turns * 90)}deg)`,
+                }}
+                draggable={false}
+              />
+              {shown.map((box, index) => {
+                const live = index < boxes.length
+                const move: Handle = { kind: 'move', index }
+                const size: Handle = { kind: 'size', index }
+                const isSelected = live && selected === index
+                const style = {
+                  left: percent(box.x0),
+                  top: percent(box.y0),
+                  width: percent(box.x1 - box.x0),
+                  height: percent(box.y1 - box.y0),
+                }
+                if (!live) {
+                  return (
+                    <div
+                      key="drawing"
+                      aria-hidden="true"
+                      className="pointer-events-none absolute bg-black/80 outline-2 outline-accent"
+                      style={style}
                     />
-                  </button>
-                  <span id={`${id}-move-${String(index)}`} className="sr-only">
-                    {where(box)}
-                  </span>
-                  <span id={`${id}-size-${String(index)}`} className="sr-only">
-                    Bottom-right corner of box {index + 1}. {where(box)}
-                  </span>
-                </div>
-              )
-            })}
+                  )
+                }
+                return (
+                  <div key={index}>
+                    <button
+                      {...handleProps(move)}
+                      className={cx(
+                        'absolute cursor-move bg-black focus-visible:outline-offset-2',
+                        // Two-tone, so a box shows on dark and light alike (WCAG 1.4.11).
+                        'shadow-[0_0_0_1px_rgb(255_255_255/0.9)]',
+                        (isSelected || same(picked, move)) &&
+                          'outline-2 outline-offset-2 outline-accent',
+                      )}
+                      style={style}
+                    />
+                    <button
+                      {...handleProps(size)}
+                      className="absolute flex size-11 cursor-nwse-resize items-center justify-center rounded-full focus-visible:outline-offset-0"
+                      style={{
+                        left: percent(box.x1),
+                        top: percent(box.y1),
+                        transform: handleTransform,
+                      }}
+                    >
+                      <span
+                        className={cx(
+                          'block size-4 rounded-[3px] border-2 border-paper shadow',
+                          same(picked, size)
+                            ? 'size-5 bg-ink outline-2 outline-offset-1 outline-accent'
+                            : 'bg-accent',
+                        )}
+                      />
+                    </button>
+                    <span id={`${id}-move-${String(index)}`} className="sr-only">
+                      {where(box)}
+                    </span>
+                    <span id={`${id}-size-${String(index)}`} className="sr-only">
+                      Bottom-right corner of box {index + 1}. {where(box)}
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </div>
         <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
@@ -475,6 +510,7 @@ export const RedactEditor = ({
         </p>
 
         <div className="flex flex-wrap items-center gap-2">
+          <ZoomControls scale={zoomView.scale} onStep={zoomStep} onFit={zoomFit} />
           <Button ref={addButton} onClick={add}>
             Add a box
           </Button>
