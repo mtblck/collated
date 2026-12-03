@@ -5784,6 +5784,154 @@ for (const [label, viewport] of [
   }
 }
 
+// 55. The main flow (#121), by touch on a 375×812 and a 390×844 phone, with
+//     axe at each stop: three photos in, the first dragged by its handle to
+//     the end, the new first page turned, cropped by tapping a corner and the
+//     image, a box blacked out with one finger, then exported from the dock.
+//     The page never scrolls sideways, and the PDF has the three pages in the
+//     new order, the turned one landscape.
+{
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+  ]) {
+    const size = `${String(viewport.width)}×${String(viewport.height)}`
+    const { context, page: p } = await open({ viewport, hasTouch: true, isMobile: true })
+    const cdp = await context.newCDPSession(p)
+    const touch = (type, points) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: points.map(([x, y], id) => ({ x, y, id })),
+      })
+    /** One finger from `from` to `to`, after holding still for `hold` ms. */
+    const drag = async (from, to, hold = 0, steps = 12) => {
+      await touch('touchStart', [from])
+      if (hold) await p.waitForTimeout(hold)
+      for (let i = 1; i <= steps; i++) {
+        await touch('touchMove', [
+          [from[0] + ((to[0] - from[0]) * i) / steps, from[1] + ((to[1] - from[1]) * i) / steps],
+        ])
+        await p.waitForTimeout(16)
+      }
+      await p.waitForTimeout(100)
+      await touch('touchEnd', [])
+    }
+    const sideways = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+
+    await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    await axe(p, `landing, ${size}`)
+    await p.setInputFiles('[data-testid="file-input"]', [
+      join(fixtures, 'doc-photo.jpg'),
+      join(fixtures, 'doc-colour.jpg'),
+      join(fixtures, 'quad-portrait.jpg'),
+    ])
+    await p.waitForSelector('ol[aria-label="3 pages"]', { timeout: 20_000 })
+    await axe(p, `workspace, ${size}`)
+
+    // Hold the first page's handle, then drag it past the last page.
+    const handle = await p.getByRole('button', { name: 'Reorder page 1' }).boundingBox()
+    const last = await p.locator('ol[aria-label="3 pages"] li').last().boundingBox()
+    if (!handle || !last) throw new Error('no page grid')
+    await drag(
+      [handle.x + handle.width / 2, handle.y + handle.height / 2],
+      [last.x + last.width * 0.8, last.y + last.height * 0.6],
+      400,
+    )
+    await p.waitForTimeout(300)
+    const order = await pageNames(p)
+    check(
+      order.join() === 'doc-colour.jpg,quad-portrait.jpg,doc-photo.jpg',
+      `a page dragged by its handle moves to the end, ${size}`,
+      order.join(),
+    )
+
+    // The page tools: turn the new first page, crop it, black out a box.
+    // Chromium drops the first tap after a CDP gesture, so this one clicks.
+    await p.getByRole('button', { name: /^Page 1: / }).click()
+    const sheet = p.getByRole('dialog', { name: 'Selected page' })
+    await sheet.waitFor()
+    await settled(p)
+    await axe(p, `page tools, ${size}`)
+    await sheet.getByRole('button', { name: 'Right', exact: true }).tap()
+    await sheet.getByRole('button', { name: 'Crop to the page…' }).tap()
+    const crop = p.getByRole('dialog', { name: 'Crop to the page' })
+    await crop.waitFor()
+    await crop.getByRole('button', { name: 'Whole image' }).tap()
+    const corner = crop.getByRole('button', { name: 'Top-left corner', exact: true })
+    await corner.tap()
+    const stage = await crop.locator('img').boundingBox()
+    if (!stage) throw new Error('no crop stage')
+    await p.touchscreen.tap(stage.x + stage.width * 0.1, stage.y + stage.height * 0.1)
+    const said = await corner.evaluate(
+      (el) => document.getElementById(el.getAttribute('aria-describedby') ?? '')?.textContent ?? '',
+    )
+    const [cx, cy] = (said.match(/[\d.]+/g) ?? []).map(Number)
+    check(
+      Math.abs(cx - 10) < 1.5 && Math.abs(cy - 10) < 1.5,
+      `a tapped corner and a tap on the image crop the page, ${size}`,
+      said,
+    )
+    await axe(p, `crop editor, ${size}`)
+    check((await sideways()) <= 0, `the crop editor fits, ${size}`)
+    await crop.getByRole('button', { name: 'Apply crop' }).tap()
+    await crop.waitFor({ state: 'hidden' })
+
+    if (!(await sheet.isVisible())) await p.getByRole('button', { name: /^Page 1: / }).tap()
+    await sheet.getByRole('button', { name: 'Black out part of the page…' }).tap()
+    const redact = p.getByRole('dialog', { name: 'Black out' })
+    await redact.waitFor()
+    const rs = await redact.locator('img').boundingBox()
+    if (!rs) throw new Error('no black-out stage')
+    const scrollBefore = await p.evaluate(() => scrollY)
+    await drag(
+      [rs.x + rs.width * 0.3, rs.y + rs.height * 0.4],
+      [rs.x + rs.width * 0.7, rs.y + rs.height * 0.5],
+    )
+    check(
+      (await redact.getByRole('button', { name: 'Box 1', exact: true }).count()) === 1 &&
+        (await p.evaluate(() => scrollY)) === scrollBefore,
+      `one finger draws a box, and the page doesn't scroll under it, ${size}`,
+    )
+    // Remove box fades in as the new box is picked: axe sees it settled.
+    await settled(p)
+    await axe(p, `black-out editor, ${size}`)
+    await redact.getByRole('button', { name: 'Apply', exact: true }).click()
+    await redact.waitFor({ state: 'hidden' })
+    if (!(await sheet.isVisible())) await p.getByRole('button', { name: /^Page 1: / }).tap()
+    check(
+      await sheet.getByRole('button', { name: 'Edit 1 blacked-out area…' }).isVisible(),
+      `the page keeps its blacked-out box, ${size}`,
+    )
+
+    // Export from the dock.
+    await closeSheet(p)
+    await exportMenu(p).tap()
+    const panel = p.getByRole('dialog', { name: 'Export options' })
+    await panel.waitFor()
+    await settled(p)
+    await axe(p, `export options, ${size}`)
+    const [dl] = await Promise.all([
+      p.waitForEvent('download'),
+      panel.getByRole('button', { name: /^Export PDF$/ }).tap(),
+    ])
+    const out = join(shots, `phone-flow-${String(viewport.width)}.pdf`)
+    await dl.saveAs(out)
+    const pdf = await PDFDocument.load(readFileSync(out))
+    const [first, ...rest] = pdf.getPages().map((pg) => pg.getSize())
+    check(
+      pdf.getPageCount() === 3 &&
+        first !== undefined &&
+        first.width > first.height &&
+        rest.every((r) => r.height > r.width),
+      `the PDF has the three pages, the turned one landscape, ${size}`,
+      JSON.stringify([first, ...rest]),
+    )
+    check((await sideways()) <= 0, `nothing scrolls sideways through the flow, ${size}`)
+    await p.screenshot({ path: join(shots, `phone-flow-${String(viewport.width)}.png`) })
+    await context.close()
+  }
+}
+
 checkSameOrigin()
 await browser.close()
 server.close()
