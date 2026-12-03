@@ -311,6 +311,19 @@
       height: 2.75rem;
       font-size: 1rem;
     }
+    /* A 44px strip to touch, and a thumb big enough for a finger (#121). */
+    .range {
+      height: 2.75rem;
+    }
+    .range::-webkit-slider-thumb {
+      width: 24px;
+      height: 24px;
+      margin-top: -11px;
+    }
+    .range::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+    }
   }
   .field:hover:not(:disabled) {
     border-color: var(--c-ink-muted);

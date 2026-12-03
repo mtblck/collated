@@ -21,7 +21,7 @@ import { useTheme } from './theme'
 import { TOOLBAR_ITEM } from './toolbarItem'
 
 const ITEM =
-  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-ink/5 aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent'
+  'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm pointer-coarse:min-h-11 text-ink hover:bg-ink/5 aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent'
 
 /** A page-order change from the More menu; App works out which pages. */
 export type Arrange =

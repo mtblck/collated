@@ -4194,8 +4194,11 @@ await context.close()
     )
   // Tap where the name goes: right of "NAME", on its line (y 792 − 700 from the top).
   const stage = editor.locator('[data-mark-stage]')
-  const st = await stage.boundingBox()
-  const tapAt = (fx, fy) => stage.tap({ position: { x: fx * st.width, y: fy * st.height } })
+  // Measured at each tap: the stage grows when the typing box below it goes.
+  const tapAt = async (fx, fy) => {
+    const st = await stage.boundingBox()
+    await stage.tap({ position: { x: fx * st.width, y: fy * st.height } })
+  }
   await tapAt(0.4, (792 - 704) / 792)
   check(
     /^“Avery Quinn”, 40(\.\d)?% across, 11(\.\d)?% down, 12 pt$/.test(await where(name)),
@@ -5452,6 +5455,125 @@ for (const [label, viewport] of [
   await t.screenshot({ path: join(shots, 'dock-sheet-tablet.png') })
   await axe(t, 'page tools sheet, tablet')
   await tab.close()
+}
+
+// 52. Touch targets (#121), by touch on a 375×812 and a 390×844 phone: every
+//     control on screen is at least 44 px each way, on the landing view, the
+//     workspace, the page tools sheet, More, page setup, export options and
+//     the editors, with axe clean. At 320 px the dock's Export reads whole.
+{
+  /** Visible controls smaller than 44 px; inline links in prose don't count. */
+  const smallTargets = (p) =>
+    p.evaluate(() => {
+      const top = [...document.querySelectorAll('dialog[open], [role=dialog]')]
+        .filter((d) => d.getBoundingClientRect().height > 0)
+        .pop()
+      const root = top ?? document.body
+      const small = []
+      const controls = root.querySelectorAll(
+        'button, a[href], input:not([type=hidden]):not([type=file]), select, textarea, label:has(input[type=radio]), label:has(input[type=checkbox])',
+      )
+      for (const el of controls) {
+        const box = el.getBoundingClientRect()
+        if (!box.width || !box.height || box.bottom <= 0 || box.top >= innerHeight) continue
+        if (el.closest('[inert], [aria-hidden="true"]')) continue
+        if (getComputedStyle(el).visibility === 'hidden' || el.classList.contains('sr-only'))
+          continue
+        if (el.matches('input[type=radio], input[type=checkbox]') && el.closest('label')) continue
+        if (el.matches('a') && el.closest('p, li') && getComputedStyle(el).display === 'inline')
+          continue
+        if (box.width < 43.5 || box.height < 43.5) {
+          const name = (el.getAttribute('aria-label') ?? el.textContent ?? '').trim().slice(0, 30)
+          small.push(`${name} ${Math.round(box.width)}×${Math.round(box.height)}`)
+        }
+      }
+      return [...new Set(small)]
+    })
+  const allTouchable = async (p, where) => {
+    const small = await smallTargets(p)
+    check(small.length === 0, `every control is a 44 px target: ${where}`, small.join(', '))
+  }
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+  ]) {
+    const at = `${String(viewport.width)}px`
+    const { context, page: p } = await open({ viewport, hasTouch: true, isMobile: true })
+    await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    await allTouchable(p, `landing, ${at}`)
+    await p.setInputFiles('[data-testid="file-input"]', [
+      join(fixtures, 'doc-photo.jpg'),
+      join(fixtures, 'doc-colour.jpg'),
+      join(fixtures, 'quad-3pages.pdf'),
+    ])
+    await p.waitForSelector('ol[aria-label="5 pages"]', { timeout: 20_000 })
+    await allTouchable(p, `workspace, ${at}`)
+    await p.getByRole('button', { name: 'Select', exact: true }).tap()
+    await allTouchable(p, `select mode, ${at}`)
+    await p.getByRole('button', { name: 'Select', exact: true }).tap()
+    await p.getByRole('button', { name: 'Page 1: doc-photo.jpg' }).tap()
+    const sheet = p.getByRole('dialog', { name: 'Selected page' })
+    await sheet.waitFor()
+    await settled(p)
+    await allTouchable(p, `page tools sheet, ${at}`)
+    await sheet.evaluate((d) => {
+      d.querySelector('.overflow-y-auto')?.scrollTo(0, 99_999)
+    })
+    await allTouchable(p, `page tools sheet scrolled, ${at}`)
+    for (const [tool, title] of [
+      ['Crop to the page…', 'Crop to the page'],
+      ['Black out part of the page…', 'Black out'],
+      ['Add text or ticks…', /^Fill and sign/],
+    ]) {
+      await sheet.getByRole('button', { name: tool }).tap()
+      const editor = p.getByRole('dialog', { name: title })
+      await editor.waitFor()
+      await settled(p)
+      await allTouchable(p, `${String(title)}, ${at}`)
+      if (viewport.width === 375) await axe(p, `${String(title)}, touch, ${at}`)
+      await editor.getByRole('button', { name: 'Cancel' }).tap()
+      await editor.waitFor({ state: 'hidden' })
+      if (!(await sheet.isVisible())) {
+        await p.getByRole('button', { name: 'Page 1: doc-photo.jpg' }).tap()
+        await sheet.waitFor()
+      }
+    }
+    await sheet.getByRole('button', { name: 'Close page tools' }).tap()
+    await sheet.waitFor({ state: 'hidden' })
+    await p.getByRole('button', { name: 'More' }).tap()
+    await settled(p)
+    await allTouchable(p, `More, ${at}`)
+    await p.keyboard.press('Escape')
+    await p.getByRole('button', { name: /^Page setup/ }).tap()
+    await settled(p)
+    await allTouchable(p, `page setup, ${at}`)
+    await p.keyboard.press('Escape')
+    await exportMenu(p).tap()
+    await settled(p)
+    await allTouchable(p, `export options, ${at}`)
+    if (viewport.width === 375) {
+      await p.screenshot({ path: join(shots, 'touch-export-phone.png') })
+      await axe(p, 'export options, touch, 375px')
+    }
+    await context.close()
+  }
+
+  const { context, page: p } = await open({
+    viewport: { width: 320, height: 640 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'doc-photo.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]')
+  const cut = await exportMenu(p).evaluate((button) =>
+    [...button.querySelectorAll('span:not(.sr-only)')].some(
+      (s) => s.scrollWidth > s.clientWidth + 0.5,
+    ),
+  )
+  check(!cut, 'at 320 px the dock’s Export reads whole')
+  await p.screenshot({ path: join(shots, 'touch-workspace-320.png') })
+  await context.close()
 }
 
 checkSameOrigin()

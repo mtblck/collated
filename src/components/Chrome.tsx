@@ -19,7 +19,7 @@ const ThemeToggle = () => {
 }
 
 const NAV_LINK =
-  'rounded-full px-3 py-1.5 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink'
+  'inline-flex items-center rounded-full px-3 py-1.5 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink pointer-coarse:min-h-11'
 
 const TrustNote = ({ className }: { className?: string }) => (
   <p className={cx('label items-center gap-2 text-ink-faint', className)}>

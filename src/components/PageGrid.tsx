@@ -178,7 +178,7 @@ const PageCard = memo(function PageCard({
           type="button"
           ref={handleRef}
           className={cx(
-            'absolute top-1.5 left-1.5 flex size-8 cursor-grab touch-none items-center justify-center rounded-full bg-paper text-ink-muted shadow-panel hover:text-ink active:cursor-grabbing',
+            'absolute top-1.5 left-1.5 flex size-8 cursor-grab touch-none items-center justify-center rounded-full bg-paper text-ink-muted shadow-panel hover:text-ink active:cursor-grabbing pointer-coarse:size-11',
             reveal,
           )}
           aria-label={`Reorder page ${index + 1}`}

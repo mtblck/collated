@@ -463,30 +463,6 @@ export const SignatureMaker = ({
               canvasRef={canvas}
               labelledBy={`${id}-pad`}
             />
-            <div className="flex gap-2">
-              <Button
-                size="sm"
-                disabled={!strokes.length}
-                onClick={() => {
-                  setStrokes(strokes.slice(0, -1))
-                  setAnnouncement('Last stroke undone.')
-                }}
-              >
-                <UndoIcon width={16} height={16} />
-                Undo stroke
-              </Button>
-              <Button
-                size="sm"
-                variant="quiet"
-                disabled={!strokes.length}
-                onClick={() => {
-                  setStrokes([])
-                  setAnnouncement('Pad cleared.')
-                }}
-              >
-                Clear
-              </Button>
-            </div>
           </>
         )}
 
@@ -600,6 +576,33 @@ export const SignatureMaker = ({
                 ]}
                 onChange={setInk}
               />
+            )}
+            {/* Beside the ink, so the pad keeps its room on a phone (#121). */}
+            {tab === 'draw' && (
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  disabled={!strokes.length}
+                  onClick={() => {
+                    setStrokes(strokes.slice(0, -1))
+                    setAnnouncement('Last stroke undone.')
+                  }}
+                >
+                  <UndoIcon width={16} height={16} />
+                  Undo stroke
+                </Button>
+                <Button
+                  size="sm"
+                  variant="quiet"
+                  disabled={!strokes.length}
+                  onClick={() => {
+                    setStrokes([])
+                    setAnnouncement('Pad cleared.')
+                  }}
+                >
+                  Clear
+                </Button>
+              </div>
             )}
             <label className="flex min-h-11 items-center gap-2 text-sm">
               <input
