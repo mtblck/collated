@@ -374,7 +374,7 @@ export const SignatureMaker = ({
       ref={dialog}
       aria-labelledby={`${id}-title`}
       className={cx(
-        'm-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-paper p-0 text-ink backdrop:bg-black/50',
+        'm-0 h-dvh max-h-none w-screen max-w-none overflow-hidden bg-paper safe-insets text-ink backdrop:bg-black/50',
         'sm:m-auto sm:h-[min(40rem,calc(100dvh-2rem))] sm:w-[min(44rem,calc(100vw-2rem))] sm:rounded-2xl sm:shadow-panel',
       )}
       onClose={onClose}

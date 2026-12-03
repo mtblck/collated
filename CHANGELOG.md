@@ -27,6 +27,7 @@ it (ADR 0031).
 
 ### Fixed
 
+- On iPhones with a notch, the app fills the whole screen and keeps clear of the notch and the home bar: the header sits below the status bar, the dock above the home bar, and full-screen editors inside both, upright or on its side (#121).
 - On tablets, the toolbar no longer covers the Collated name in the app: the page setup summary shortens instead (#157).
 - The privacy notice now says which pages add to the daily view count (the app and its task pages), and the guide no longer says searchable text only reads Latin, Greek and Cyrillic (#106).
 

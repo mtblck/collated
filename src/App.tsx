@@ -2075,7 +2075,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
                 className={cx(
                   'scroll-pane px-4 py-6 sm:px-6 lg:mr-4 lg:mb-4 lg:w-[23rem] lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[1.125rem] lg:bg-paper lg:px-6 lg:shadow-panel',
                   sheet
-                    ? 'sheet-up max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:mx-auto max-lg:max-h-[85dvh] max-lg:max-w-2xl max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-t-[1.375rem] max-lg:bg-paper max-lg:pt-0 max-lg:shadow-panel'
+                    ? 'sheet-up max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:mx-auto max-lg:max-h-[85dvh] max-lg:max-w-2xl max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-t-[1.375rem] max-lg:bg-paper max-lg:pt-0 max-lg:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-lg:shadow-panel'
                     : 'max-lg:hidden',
                 )}
               >

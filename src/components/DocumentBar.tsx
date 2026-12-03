@@ -202,7 +202,7 @@ export const DocumentBar = ({
       // room for it at the end (App), and notices sit above it (index.css).
       <Toolbar
         label="Add and export"
-        className="dock fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-30 items-center gap-1 rounded-full bg-paper p-1.5 shadow-panel"
+        className="dock fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-[max(0.75rem,env(safe-area-inset-left))] z-30 items-center gap-1 rounded-full bg-paper p-1.5 shadow-panel"
       >
         {/* Each name starts with or holds its visible word (WCAG 2.5.3). */}
         <Button
