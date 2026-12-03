@@ -53,6 +53,9 @@ export const useStageZoom = (onPinchStart: () => void) => {
   }
 
   const onPointerDown = (event: PointerEvent) => {
+    // A mouse never pinches; tracking it could leave a press that ended
+    // outside the box behind, to pair with a later touch.
+    if (event.pointerType === 'mouse') return
     if (event.target instanceof Element && event.target.closest('button')) return
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pointers.current.size !== 2) return
@@ -128,6 +131,25 @@ export const useStageZoom = (onPinchStart: () => void) => {
     transform: `translate(${String(view.x)}px, ${String(view.y)}px) scale(${String(view.scale)})`,
     /** A handle's transform: centred on its point, the same size at any zoom. */
     handleTransform: `translate(-50%, -50%) scale(${String(1 / view.scale)})`,
+    /**
+     * Moves the view the least that shows a point of the image (fractions of
+     * it) with `margin` px around it: for a handle that takes keyboard focus
+     * or is moved by the arrow keys while zoomed.
+     */
+    reveal: (point: { x: number; y: number }, margin = 28) => {
+      setView((current) => {
+        if (current.scale <= 1) return current
+        const b = box()
+        const half = { x: b.width / 2 - margin, y: b.height / 2 - margin }
+        const shown = (k: 'x' | 'y', size: number) =>
+          (point[k] - 0.5) * size * current.scale + current[k]
+        const nudge = (k: 'x' | 'y', size: number) => {
+          const at = shown(k, size)
+          return current[k] + Math.min(0, half[k] - at) + Math.max(0, -half[k] - at)
+        }
+        return limit({ ...current, x: nudge('x', b.width), y: nudge('y', b.height) })
+      })
+    },
     step: (direction: 1 | -1) => {
       setView(zoom(view, stepFrom(view.scale, direction), { x: 0, y: 0 }))
     },

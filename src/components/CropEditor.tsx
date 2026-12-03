@@ -104,6 +104,7 @@ export const CropEditor = ({
     handleTransform,
     step: zoomStep,
     fit: zoomFit,
+    reveal,
   } = useStageZoom(() => {
     if (press.current && !press.current.onHandle) press.current = null
   })
@@ -192,6 +193,7 @@ export const CropEditor = ({
       return
     }
     setCorners(next)
+    reveal(positionOf(handle, next))
     announce(`${nameOf(handle)}, ${where(positionOf(handle, next))}.`, 300)
   }
 
@@ -231,7 +233,8 @@ export const CropEditor = ({
         <div
           className={cx(
             'flex justify-center bg-paper-sunk p-4 sm:p-6',
-            zoomView.scale > 1 && 'overflow-hidden',
+            // clip, not hidden: a focused handle mustn't scroll the box under the zoom.
+            zoomView.scale > 1 && 'overflow-clip',
           )}
         >
           <div
@@ -352,6 +355,9 @@ export const CropEditor = ({
                     aria-describedby={`${id}-${key}`}
                     aria-pressed={isPicked}
                     onKeyDown={onKeyDown(handle)}
+                    onFocus={() => {
+                      reveal(positionOf(handle, corners))
+                    }}
                     onClick={() => {
                       // A drag ends in a click too; only a tap (or Enter/Space) picks.
                       const dragged = press.current?.moved ?? false

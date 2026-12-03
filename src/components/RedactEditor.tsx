@@ -253,6 +253,7 @@ export const RedactEditor = ({
     handleTransform,
     step: zoomStep,
     fit: zoomFit,
+    reveal,
   } = useStageZoom(() => {
     if (press.current?.handle !== null) return
     press.current = null
@@ -265,6 +266,12 @@ export const RedactEditor = ({
     }
     return p?.moved ?? false
   }
+
+  /** Where a handle is, to keep it in view while zoomed: a box's middle, or its corner. */
+  const spotOf = (kind: Handle['kind'], box: Redaction) =>
+    kind === 'move'
+      ? { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 }
+      : { x: box.x1, y: box.y1 }
 
   const onKeyDown = (handle: Handle) => (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -289,6 +296,7 @@ export const RedactEditor = ({
         : sized(box, { x: box.x1 + delta.x, y: box.y1 + delta.y })
     replace(handle.index, next)
     setSelected(handle.index)
+    reveal(spotOf(handle.kind, next))
     announce(`${nameOf({ kind: 'move', index: handle.index })}, ${where(next)}.`, 300)
   }
 
@@ -305,6 +313,8 @@ export const RedactEditor = ({
     onKeyDown: onKeyDown(handle),
     onFocus: () => {
       setSelected(handle.index)
+      const box = boxes[handle.index]
+      if (box) reveal(spotOf(handle.kind, box))
     },
     onClick: () => {
       // A drag ends in a click too; only a tap (or Enter/Space) picks.
@@ -368,7 +378,8 @@ export const RedactEditor = ({
         <div
           className={cx(
             'flex justify-center bg-paper-sunk p-4 sm:p-6',
-            zoomView.scale > 1 && 'overflow-hidden',
+            // clip, not hidden: a focused handle mustn't scroll the box under the zoom.
+            zoomView.scale > 1 && 'overflow-clip',
           )}
         >
           <div

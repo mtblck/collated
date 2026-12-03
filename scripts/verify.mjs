@@ -5678,6 +5678,23 @@ for (const [label, viewport] of [
     `${said} (wanted ${across.toFixed(1)}%, ${down.toFixed(1)}%)`,
   )
   await axe(p, 'crop editor zoomed, phone')
+  // A keyboard user at 400%: the handle that takes focus is brought into view.
+  await crop.getByRole('button', { name: 'Zoom in' }).tap()
+  await crop.getByRole('button', { name: 'Zoom in' }).tap()
+  check((await level()) === '400%', 'the zoom buttons reach 400%', await level())
+  const far = crop.getByRole('button', { name: 'Bottom-right corner' })
+  await far.focus()
+  await p.waitForTimeout(100)
+  const fb = await far.boundingBox()
+  check(
+    fb !== null &&
+      fb.x + fb.width / 2 >= viewport.x &&
+      fb.x + fb.width / 2 <= viewport.x + viewport.width &&
+      fb.y + fb.height / 2 >= viewport.y &&
+      fb.y + fb.height / 2 <= viewport.y + viewport.height,
+    'a handle that takes focus while zoomed is brought into view',
+    JSON.stringify({ fb, viewport }),
+  )
   await crop.getByRole('button', { name: 'Cancel' }).tap()
   await crop.waitFor({ state: 'hidden' })
 
