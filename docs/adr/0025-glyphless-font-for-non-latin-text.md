@@ -6,7 +6,7 @@ public: true
 
 - **Status:** Accepted
 - **Date:** 2026-11-05
-- **PR:** (#94)
+- **PR:** [#140](https://github.com/mtblck/collated/pull/140)
 - **Supersedes:** [0011](0011-ocr-languages-latin-script-one-at-a-time.md)'s limit to Windows-1252 languages (the rest of 0011 stands)
 
 ## Context

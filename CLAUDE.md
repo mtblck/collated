@@ -4,7 +4,7 @@ Images → one PDF, client-only, at https://collatedpdf.com/ (own Vercel project
 
 ## Commands
 
-`npm run check` (prettier, eslint strict-type-checked, tsc, vitest) · `npm run build` (hosting:check + tsc + vite) ·
+`npm run check` (prettier, eslint strict-type-checked, changelog check, tsc, vitest) · `npm run build` (hosting:check + tsc + vite) ·
 `npm run verify` after a build (Chromium E2E + axe + preview≡PDF pixel check) · `npm run release -- x.y.z`
 (the release PR; ADR 0031). In Claude's sandbox:
 `CHROME_PATH=$(ls -d /opt/pw-browsers/chromium-*/chrome-linux/chrome | head -1)`.

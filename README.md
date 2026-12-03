@@ -35,7 +35,7 @@ Your files never leave your device. Images are decoded, edited and assembled int
 - **Scanning:** a live camera scan that finds the page and shoots on its own, auto-crop for every photo, interleaved fronts and backs for two-sided scans, blank-page removal, and auto-rotate by reading the text.
 - **Fill and sign:** draw, type or photograph a signature, and keep it on the device if you like. Add text, dates, ticks and crosses to forms that have no fields.
 - **Privacy and security:** real redaction that removes what's under the box, a watermark that can be burned in, AES-256 passwords, and opening password-protected PDFs.
-- **Searchable text (OCR):** 23 languages in the Latin, Greek and Cyrillic alphabets, recognised on the device.
+- **Searchable text (OCR):** 31 languages, including Arabic, Hebrew, Chinese, Japanese and Korean, recognised on the device.
 - **Layout:** 2 or 4 pages per sheet, ID card front and back at real size, and booklet and poster printing with cut marks.
 - **Document structure:** bookmarks by section or one per imported file, splitting into several PDFs by range or every N pages, exporting only selected pages, a file size limit, and shrinking existing PDFs.
 - **Archiving:** PDF/A-2b output, checked with veraPDF.
@@ -50,7 +50,7 @@ Requires Node 22+.
 ```sh
 npm install
 npm run dev            # http://localhost:5173/
-npm run check          # prettier --check, eslint, tsc, vitest
+npm run check          # prettier --check, eslint, changelog check, tsc, vitest
 npm run build          # hosting:check, tsc, vite build → dist
 npm run verify         # real-browser E2E against the build (needs Playwright's Chromium)
 ```
