@@ -6,7 +6,7 @@ public: true
 
 - **Status:** Accepted; the Windows-1252-only choice of scripts is superseded by [0025](0025-glyphless-font-for-non-latin-text.md)
 - **Date:** 2026-10-24
-- **PR:** (this PR, #79)
+- **PR:** [#95](https://github.com/mtblck/collated/pull/95)
 
 ## Context
 

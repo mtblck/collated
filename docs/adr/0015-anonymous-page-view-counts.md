@@ -31,3 +31,10 @@ consent banner, outside scripts).
   the privacy notice lists every data point Vercel records.
 - The CSP is unchanged: the script and its beacon are same-origin.
 - Turning it off means removing the script tag and the copy changes together.
+
+## Later
+
+- 2026-10-27: page views also go to the shared counter on mattblack.space
+  (`public/analytics.js`, #104), see [0016](0016-anonymous-export-counts.md).
+- The task pages (ADR 0029, like `/jpg-to-pdf/`) load the same script as the
+  app; the docs, privacy and terms pages still don't.
