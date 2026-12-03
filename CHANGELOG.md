@@ -22,6 +22,7 @@ it (ADR 0031).
 ### Fixed
 
 - On tablets, the toolbar no longer covers the Collated name in the app: the page setup summary shortens instead (#157).
+- The privacy notice now says which pages add to the daily view count (the app and its task pages), and the guide no longer says searchable text only reads Latin, Greek and Cyrillic (#106).
 
 ## [1.0.0] - 2026-11-16
 

@@ -6,7 +6,7 @@ public: true
 
 - **Status:** Accepted
 - **Date:** 2026-11-05
-- **PR:** booklet and poster printing (#119)
+- **PR:** [#143](https://github.com/mtblck/collated/pull/143)
 
 ## Context
 

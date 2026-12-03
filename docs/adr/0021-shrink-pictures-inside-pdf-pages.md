@@ -6,7 +6,7 @@ public: true
 
 - **Status:** Accepted
 - **Date:** 2026-11-05
-- **PR:** #115's PR
+- **PR:** [#136](https://github.com/mtblck/collated/pull/136)
 
 ## Context
 

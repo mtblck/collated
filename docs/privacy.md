@@ -37,7 +37,7 @@ Collated counts page views with [Vercel Web Analytics](https://vercel.com/docs/a
 
 Collated also counts how many exports are made (PDFs, or pages saved as images). Each time you export, the page sends the single word "exported" to its own site, which passes it on to mattblack.space, the site of Collated's maker, where it is added to that day's total. The count holds the word and the day only: nothing about you, your files or your settings.
 
-Each page you open is also added to a daily page-view total there. When you arrive from another site, the page also sends that site's name (for example google.com), which mattblack.space turns into a kind of place (a search engine, LinkedIn, another site) and then forgets; only the day's count for that kind is kept. No cookie, IP address or identifier is stored, and nothing about which page you were on.
+Each time you open the app or one of its task pages (like JPG to PDF), that view is also added to a daily page-view total there. When you arrive from another site, the page also sends that site's name (for example google.com), which mattblack.space turns into a kind of place (a search engine, LinkedIn, another site) and then forgets; only the day's count for that kind is kept. No cookie, IP address or identifier is stored, and nothing about which page you were on.
 
 ## Links out
 

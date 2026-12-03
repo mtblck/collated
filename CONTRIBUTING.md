@@ -17,7 +17,7 @@ npm run dev
 Before opening a pull request:
 
 ```sh
-npm run check     # prettier --check, eslint (strict, type-aware), tsc, vitest
+npm run check     # prettier --check, eslint (strict, type-aware), changelog check, tsc, vitest
 npm run build
 npm run verify    # real browser; see README for setup
 ```
