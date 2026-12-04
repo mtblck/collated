@@ -61,9 +61,10 @@ describe('docs site', () => {
 
   it('needs nothing the CSP forbids: no inline scripts, styles or event handlers', () => {
     for (const { page, html } of rendered) {
-      for (const tag of html.match(/<script\b[^>]*>/g) ?? []) {
-        expect(tag, page.source).toMatch(/\ssrc="\/theme\.js"/)
-      }
+      const scripts = (html.match(/<script\b[^>]*>/gi) ?? []).map(
+        (tag) => /\ssrc="([^"]+)"/.exec(tag)?.[1],
+      )
+      expect(scripts, page.source).toEqual(['/theme.js', '/peepless.js'])
       expect(html, page.source).not.toMatch(/\son[a-z]+=|<style|\sstyle=/i)
     }
   })
@@ -127,7 +128,7 @@ describe('task pages (#120)', () => {
       const scripts = (html.match(/<script\b[^>]*>/gi) ?? []).map(
         (tag) => /src="([^"]+)"/.exec(tag)?.[1],
       )
-      expect(scripts, task.slug).toEqual(['/theme.js', '/analytics.js'])
+      expect(scripts, task.slug).toEqual(['/theme.js', '/analytics.js', '/peepless.js'])
       expect(html, task.slug).not.toMatch(/\son[a-z]+=|<style|\sstyle=/i)
       for (const [, href = ''] of html.matchAll(/href="([^"]+)"/g)) {
         if (/^(https?:|#)/.test(href) || href.startsWith('/assets/') || href === '/favicon.svg')

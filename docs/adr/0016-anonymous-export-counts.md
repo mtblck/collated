@@ -31,3 +31,5 @@ event name only (`src/lib/track.ts`).
   (mtblck/boards ADR 0005), because Vercel's query API isn't open on this plan. The
   first page of an arrival from another site adds that site's hostname, which
   Boards turns into a kind (search, LinkedIn, other) and drops.
+- 2026-12-04: Superseded by ADR 0036: both counts now go through the peepless package, with
+  engaged visits, page kinds and ten actions.
