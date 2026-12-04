@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted (supersedes the counting parts of 0016)
 - **Date:** 2026-12-04
-- **PR:** [#PR](https://github.com/mtblck/collated/pull/PR)
+- **PR:** [#172](https://github.com/mtblck/collated/pull/172)
 
 ## Context
 
