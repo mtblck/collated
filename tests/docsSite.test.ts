@@ -61,7 +61,7 @@ describe('docs site', () => {
 
   it('needs nothing the CSP forbids: no inline scripts, styles or event handlers', () => {
     for (const { page, html } of rendered) {
-      const scripts = (html.match(/<script\b[^>]*>/g) ?? []).map(
+      const scripts = (html.match(/<script\b[^>]*>/gi) ?? []).map(
         (tag) => /\ssrc="([^"]+)"/.exec(tag)?.[1],
       )
       expect(scripts, page.source).toEqual(['/theme.js', '/peepless.js'])
