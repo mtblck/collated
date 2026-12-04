@@ -5,7 +5,7 @@ order: 90
 
 # Privacy notice
 
-_Last updated 5 November 2026._
+_Last updated 4 December 2026._
 
 Collated is a free, open-source tool. It is built so that your documents never leave your device, and this notice explains exactly what that means.
 
@@ -22,6 +22,7 @@ The files you add, the pages you arrange and the PDFs you export are processed o
 - **Your settings** (page setup, image dpi for Match image, export quality and size limit, the searchable-text choice and its language, the page-number, file-bookmark and PDF/A choices, and how a watermark looks) are saved in your browser's local storage under `collated:settings`, so they're there next time. Your title, your watermark's text and your password are never saved there.
 - **Your current document,** so you can pick up where you left off after a reload or a closed tab: the files you added (each stored once), their small previews, the page order and settings, the section names, the title, and the undo history. A PDF you opened with its password is kept as an unlocked copy, so restoring it doesn't ask again; the password itself is never kept. It's kept in your browser's IndexedDB (a database called `collated-work`) on this device only, and next time you open Collated it asks **Restore your last document?** The password is never stored. **Discard** on that question, **Start over**, or turning off **Keep work after a reload** (in the **More** menu) deletes it straight away; with that setting off (remembered as `collated:keep-work`) nothing about your document is stored. If a document is too large for the space your browser allows, Collated tells you and keeps nothing of it.
 - **Your light or dark theme choice** (`mb-theme`).
+- **Whether this visit has been counted as a person** (`peepless:human`), in the tab's session storage, which your browser clears when you close the tab.
 - **When Collated last asked for support** (`collated:support-prompt`): the date it last showed the note after an export, or `off` once you choose **Don’t ask again** or follow one of its links. Nothing about the export itself.
 - **Signatures you save,** only if you tick **Save on this device for next time** when you make one (it starts unticked): the picture of the signature (a small transparent image) and when you saved it, in your browser's IndexedDB (a database called `collated-signatures`), on this device only and never uploaded. The 12 most recent are kept. Delete one under **Saved** when you sign a page; clearing this site's data in your browser deletes them all. **Start over** and **Keep work after a reload** don't touch them, since they aren't part of a document. A signature you put on a page is part of that document, and is kept with it as described above.
 - **Collated itself,** so it opens and works without a connection: its code, fonts and help pages, and once you've used them the HEIC and TIFF decoders and the text-recognition engine, are kept in your browser's Cache Storage. They contain nothing about your documents. Files you share to Collated from another app wait there too, for the moment it takes the app to open, and are then deleted.
@@ -35,9 +36,13 @@ Collated is a set of static files served by Vercel, at collatedpdf.com. Like any
 
 Collated counts page views with [Vercel Web Analytics](https://vercel.com/docs/analytics/privacy-policy), so we know how many people use it. It sets no cookies and stores nothing in your browser; Vercel records the time, the page (with any query string stripped of anything identifying), the referring site, your country, region and city, your browser, operating system and their versions, and your device type, and recognises a repeat visit within a day only through a hash it discards. It never sees your pictures, documents or anything you type. See [Vercel's privacy policy](https://vercel.com/legal/privacy-policy).
 
-Collated also counts how many exports are made (PDFs, or pages saved as images). Each time you export, the page sends the single word "exported" to its own site, which passes it on to mattblack.space, the site of Collated's maker, where it is added to that day's total. The count holds the word and the day only: nothing about you, your files or your settings.
+Collated also keeps daily totals of visits and of a few things done in it, on mattblack.space, the site of Collated's maker, through [peepless](https://github.com/mtblck/peepless), an open-source counter. The page sends each count to its own site, which passes it on; there it is added to that day's total, and nothing else is kept:
 
-Each time you open the app or one of its task pages (like JPG to PDF), that view is also added to a daily page-view total there. When you arrive from another site, the page also sends that site's name (for example google.com), which mattblack.space turns into a kind of place (a search engine, LinkedIn, another site) and then forgets; only the day's count for that kind is kept. No cookie, IP address or identifier is stored, and nothing about which page you were on.
+- **Page views,** with the kind of page (the app, a task page like JPG to PDF, the guide, or this notice and the terms), never its address.
+- **Visits:** when you arrive from another site, that site's name (for example google.com), which is turned into a kind of place (a search engine, LinkedIn, another site) and then forgotten, and your country, from the header Vercel adds to every request (never from your IP address). A visit counts as a person once you tap, click, press a key or turn the scroll wheel, or after 10 seconds with the page on screen; to count that once across the pages of one visit, this tab remembers it (see below).
+- **What was done,** as a name and nothing more: pages added (once a visit, and whether by the scan camera or sent from another app), a PDF saved, pages saved or shared as images, and whether the saved file was searchable, a booklet or poster, signed or filled in, or had something blacked out; and following a link to Ko-fi.
+
+None of it holds anything about you, your files, their names, your title or your settings. Automated browsers send nothing.
 
 ## Links out
 

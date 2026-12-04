@@ -18,6 +18,7 @@ it (ADR 0031).
 
 ### Changed
 
+- Collated now counts visits and a few things done in it (pages added, a PDF or images saved, and whether they were searchable, a booklet, signed or blacked out) as daily totals, through the open-source peepless counter, with nothing about you or your files. The privacy notice lists exactly what is counted (#PR).
 - On phones and tablets, every button, choice and menu item is at least 44 px, big enough to tap without missing: the page cards' rotate and remove buttons, the page tools, page setup, export options and the editors (#121).
 - On a 320 px phone, the dock's Export button shows its page count in full (#121).
 - The Collated icon in your browser tab and on your home screen is redrawn in the app's own colours: the same two stacked pages, now with an amber rule, on the dark light table (#164).

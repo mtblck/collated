@@ -9,6 +9,10 @@ import type { Incoming } from './lib/incoming'
 import type { OutlineItem } from './core/outline'
 import { TASKS } from './components/tasks'
 
+// Counts (lib/track) are checked by what the app asks to count; peepless itself sends nothing off the live site.
+const counted = vi.hoisted(() => ({ trackAll: vi.fn(), trackOnce: vi.fn() }))
+vi.mock('./lib/track', async (actual) => ({ ...(await actual<object>()), ...counted }))
+
 const file = (name: string) => new File([new Uint8Array([1, 2, 3])], name, { type: 'image/jpeg' })
 
 const setup = (overrides: Partial<AppDeps> = {}) => {
@@ -1203,6 +1207,9 @@ describe('App', () => {
     const [doc] = exportPdf.mock.calls[0] ?? []
     expect(doc?.pages).toHaveLength(1)
     expect(doc?.settings.title).toBe('Lease 2026')
+    // Counted as a saved PDF, and the first pages added; never the title.
+    expect(counted.trackOnce).toHaveBeenCalledWith('files_added')
+    expect(counted.trackAll).toHaveBeenLastCalledWith(['exported'])
     expect(status()).toHaveTextContent('Saved Lease-2026.pdf (4 B, original images).')
   })
 
@@ -1372,6 +1379,7 @@ describe('App', () => {
     const text = exportPdf.mock.calls[0]?.[2]?.text ?? {}
     expect(Object.values(text)).toEqual([[expect.objectContaining({ text: 'Hello' })]])
     expect(status()).toHaveTextContent('searchable')
+    expect(counted.trackAll).toHaveBeenLastCalledWith(['exported', 'searchable'])
   })
 
   it('reads text in the language chosen in the export options (#79)', async () => {
@@ -2207,6 +2215,7 @@ describe('App', () => {
         expect.any(Function),
       )
       expect(images.zipImages).not.toHaveBeenCalled()
+      expect(counted.trackAll).toHaveBeenLastCalledWith(['images_saved'])
     })
 
     it('on a phone, offers the share sheet with the images themselves, or the ZIP', async () => {
@@ -2218,6 +2227,7 @@ describe('App', () => {
       try {
         const images = imageDeps(2)
         const { user, deps, upload } = setup(images)
+        counted.trackAll.mockClear()
         await upload('a.jpg', 'b.jpg')
         await screen.findByRole('list', { name: '2 pages' })
         await user.click(await findExportMenu())
@@ -2233,6 +2243,10 @@ describe('App', () => {
           'Trip-page-2.jpg',
         ])
         expect(screen.queryByRole('dialog', { name: '2 JPGs ready' })).not.toBeInTheDocument()
+        // Counted once shared, not when the images were made.
+        await waitFor(() => {
+          expect(counted.trackAll).toHaveBeenCalledExactlyOnceWith(['images_saved'])
+        })
 
         // Sharing failing (not cancelled) asks again, offering Download: a
         // download long after the tap could be blocked.
@@ -2261,6 +2275,8 @@ describe('App', () => {
         )
         expect(status()).toHaveTextContent('The images were not saved.')
         expect(deps.download).toHaveBeenCalledOnce()
+        // The shared ones and the downloaded ZIP; not the failed share or Not now.
+        expect(counted.trackAll).toHaveBeenCalledTimes(2)
 
         // Download skips the share sheet.
         await user.click(await findExportMenu())

@@ -12,22 +12,30 @@ import {
 } from './src/components/links'
 import { HEADER_ROW, HEADER_RULE, HEADER_STICKY, WORDMARK } from './src/components/brand'
 import { TASKS, taskAppUrl, taskUrl, type Task } from './src/components/tasks'
+import { COUNTER, ROUTES } from './src/lib/track'
 
 /**
  * The docs site: static pages built from `docs/*.md`, the same files Boards
  * shows, so there's one copy of every doc. No framework and no script beyond
- * the theme file every page loads: the pages fall under the app's CSP as
+ * the theme file and the counter every page loads: the pages fall under the app's CSP as
  * they are, and render with the app's stylesheet (its `.doc` styles).
  *
  * The task pages (#120, src/components/tasks.ts) and the sitemap are built
  * here too, with the same header, footer and rules; task pages also load
- * the page-view count (ADR 0015), since search is how people reach them.
+ * Vercel's page views (ADR 0015), since search is how people reach them.
+ * Every page loads peepless's drop-in build, copied from the package to
+ * /peepless.js, for the dashboard's daily totals (src/lib/track.ts, ADR 0036).
  *
  * Only the files listed in PAGES are published. Anything else in docs/
  * (research notes) stays internal. Relative links between published docs
  * become site URLs; links to other repo files point at GitHub.
  */
 const ROOT = import.meta.dirname
+
+/** peepless's drop-in build, served same-origin so the CSP needs nothing new. */
+const PEEPLESS_JS = join(ROOT, 'node_modules/peepless/dist/peepless.js')
+/** Starts it as the app does (`startCounting`): same project, site, counter and page kinds. */
+const COUNTER_SCRIPT = `<script src="${APP_URL}peepless.js" data-project="${COUNTER.project}" data-host="${COUNTER.host}" data-endpoint="${COUNTER.endpoint}" data-ignore-param="${COUNTER.ignoreParam}" data-routes="${ROUTES.join(' ')}" defer></script>`
 const REPO_BLOB = `${SOURCE_URL}/blob/main/`
 
 interface PageSpec {
@@ -180,6 +188,7 @@ export const renderPage = (
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href="${ORIGIN}${spec.url}" />
     <script src="${APP_URL}theme.js"></script>
+    ${COUNTER_SCRIPT}
     ${fontPreloads(fonts)}
     <link rel="stylesheet" href="${css}" />
   </head>
@@ -240,6 +249,7 @@ export const renderTaskPage = (
     <meta property="og:type" content="website" />
     <script src="${APP_URL}theme.js"></script>
     <script src="${APP_URL}analytics.js" defer></script>
+    ${COUNTER_SCRIPT}
     ${fontPreloads(fonts)}
     <link rel="stylesheet" href="${css}" />
   </head>
@@ -269,7 +279,7 @@ export const renderTaskPage = (
       </section>
       <section aria-labelledby="private" class="rounded-[1.125rem] bg-paper p-6 shadow-panel">
         <h2 id="private" class="text-lg font-semibold tracking-tight text-ink">Your files stay on this device</h2>
-        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only an anonymous count of page views and exports. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check. <a class="underline" href="${PRIVACY_URL}">Privacy notice</a></p>
+        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only daily totals of visits and a few things done here, such as saving a PDF, with nothing about you. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check. <a class="underline" href="${PRIVACY_URL}">Privacy notice</a></p>
       </section>
       <nav aria-labelledby="more">
         <h2 id="more" class="label mb-3 text-ink-faint">More with Collated</h2>
@@ -313,6 +323,11 @@ export const docsSite = (base: string): Plugin => {
         const path = (req.url ?? '').split('?')[0]
         const page = PAGES.find((p) => p.url === path)
         const task = TASKS.find((t) => taskUrl(t) === path)
+        if (path === `${base}peepless.js`) {
+          res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+          res.end(readFileSync(PEEPLESS_JS))
+          return
+        }
         if (path === `${base}sitemap.xml`) {
           res.setHeader('Content-Type', 'application/xml; charset=utf-8')
           res.end(sitemap())
@@ -362,6 +377,7 @@ export const docsSite = (base: string): Plugin => {
         })
       }
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() })
+      this.emitFile({ type: 'asset', fileName: 'peepless.js', source: readFileSync(PEEPLESS_JS) })
     },
   }
 }

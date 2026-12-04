@@ -85,7 +85,7 @@ import { localeDefaults } from './core/pageSizes'
 import { DEFAULT_SPLIT, pagesUsed, planExport, type SplitOptions } from './core/split'
 import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages'
 import { download as saveFile, exportPdf, prepareExport, type Exported } from './export/exportPdf'
-import { track } from './lib/track'
+import { madeWith, trackAll, trackOnce, type Action } from './lib/track'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
 import { listenForIncoming, type Incoming } from './lib/incoming'
 import { assetStore } from './import/assetStore'
@@ -319,6 +319,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     zip: { blob: Blob; name: string } | null
     /** Sharing failed once: offer Download, with a fresh tap (a late download may be blocked). */
     shareFailed?: boolean
+    /** What saving them counts (lib/track), once they're shared or downloaded. */
+    counts: readonly Action[]
   } | null>(null)
   /** Downloads exported images: the ZIP when there are several, else the one image. */
   const saveImages = useCallback(
@@ -636,6 +638,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       if (generation.current !== started) return
       let ready: Task['ready']
       if (added.length > 0) {
+        trackOnce('files_added')
         const pageIds = added.map(() => deps.newId())
         // Images added together are one pile for Interleave (a PDF is its
         // own); the first one's id names the batch.
@@ -885,7 +888,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const addShot = useCallback(
     (file: File, corners: Quad | null) => {
       shots.current = shots.current
-        .then(() => addFiles([file], { corners: [corners], batch: scanBatch.current }))
+        .then(() => {
+          trackOnce('scanned')
+          return addFiles([file], { corners: [corners], batch: scanBatch.current })
+        })
         .catch((error: unknown) => {
           console.error(error) // a bug; the next shot still goes in
         })
@@ -964,13 +970,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         const size = formatBytes((zip?.blob ?? files[0])?.size ?? 0)
         const used = `${String(compression.dpi)} dpi`
         setLastExport({ size, used, fits: true })
+        const counts: Action[] = ['images_saved', ...madeWith(chosen)]
         if (touch && deps.canShare(files)) {
           // The share sheet needs a fresh tap: ask for one. Counted once saved.
-          setSavedImages({ files, format, zip })
+          setSavedImages({ files, format, zip, counts })
           setStatus(`${what} ready to share or download.`)
         } else {
           const name = saveImages({ files, zip })
-          track('exported')
+          trackAll(counts)
           setStatus(`Saved ${name ?? what} (${zip ? `${what}, ` : ''}${size}, ${used}).`)
         }
       } catch (error) {
@@ -1117,7 +1124,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       )
       const filename = parts ? zipFilename(settings.title) : pdfFilename(settings.title)
       deps.download(result.blob, filename)
-      track('exported')
+      const counts: Action[] = ['exported', ...madeWith(exportDoc.pages)]
+      if (text) counts.push('searchable')
+      if (print) counts.push('booklet')
+      trackAll(counts)
       const size = formatBytes(result.blob.size)
       const used = result.compression ? `${result.compression.dpi} dpi` : 'original images'
       setLastExport({ size, used, fits: result.fits })
@@ -1758,6 +1768,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const [shared, setShared] = useState<File[]>([])
   const addIncoming = useCallback(
     async (files: File[]) => {
+      trackOnce('shared_in')
       if (offer) await onRestore()
       await addFiles(files)
     },
@@ -2230,7 +2241,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
             setSavedImages(null)
             deps.share(ready.files).then(
               () => {
-                track('exported')
+                trackAll(ready.counts)
                 announce('Shared.')
               },
               (error: unknown) => {
@@ -2244,7 +2255,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           onDownload={() => {
             const name = saveImages(savedImages)
             setSavedImages(null)
-            track('exported')
+            trackAll(savedImages.counts)
             announce(`Saved ${name ?? 'the images'}.`)
           }}
           onDismiss={() => {

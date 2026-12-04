@@ -17,7 +17,7 @@ Drop the images in, drag them into order, straighten and crop any page, pick a p
 
 ## Private by design
 
-Your files never leave your device. Images are decoded, edited and assembled into a PDF locally, in a Web Worker. The only thing Collated counts is anonymous page views and exports. See the [privacy notice](https://collatedpdf.com/privacy/).
+Your files never leave your device. Images are decoded, edited and assembled into a PDF locally, in a Web Worker. The only things Collated counts are anonymous daily totals of visits and a few things done in it, such as saving a PDF, through [peepless](https://github.com/mtblck/peepless). See the [privacy notice](https://collatedpdf.com/privacy/).
 
 ## Features
 
