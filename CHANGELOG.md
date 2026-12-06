@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- A security policy for reporting problems privately, and short bug report and feature request forms when you open an issue on GitHub (#PRNUM).
 - Zoom in when you crop or black out a page: pinch with two fingers, or use the zoom buttons or Ctrl and the scroll wheel, to put corners and boxes exactly where they go on a phone (#121).
 
 ### Changed

@@ -1,8 +1,8 @@
 # Collated
 
-**Turn a stack of scans or phone photos into one tidy PDF, right in your browser.**
+**A free, private PDF toolkit that runs entirely in your browser.**
 
-Drop the images in, drag them into order, straighten and crop any page, pick a paper size, and export. Nothing is uploaded: there's no server, no account and no cookies.
+Turn a stack of scans or phone photos into one tidy PDF, or merge, split, sign, black out, OCR and shrink the PDFs you have. Drop the files in, drag them into order, straighten and crop any page, pick a paper size, and export. Nothing is uploaded: there's no server, no account and no cookies.
 
 [**Open Collated → collatedpdf.com**](https://collatedpdf.com/) · [User guide](https://collatedpdf.com/docs/) · [Changelog](CHANGELOG.md)
 
@@ -43,6 +43,12 @@ Your files never leave your device. Images are decoded, edited and assembled int
 
 Jumping straight to one job? There are task pages for [JPG to PDF](https://collatedpdf.com/jpg-to-pdf/), [Merge PDF](https://collatedpdf.com/merge-pdf/), [Scan to PDF](https://collatedpdf.com/scan-to-pdf/), [Sign a PDF](https://collatedpdf.com/sign-pdf/), [Compress a PDF](https://collatedpdf.com/compress-pdf/) and [HEIC to PDF](https://collatedpdf.com/heic-to-pdf/).
 
+## Limits
+
+- Images up to 100 megapixels, and PDFs and TIFFs up to 500 pages each. Larger files are refused with a message.
+- PDF pages come in as they look: filled-in form fields, stamps and highlights are drawn onto the page, and the form data, comments, attachments and scripts behind them are left out. Collated doesn't keep fillable forms fillable or edit the text already on a page; Fill and sign adds text on top.
+- Searchable text covers the 31 languages listed in the app, and reads each page as an image, so its accuracy depends on the scan.
+
 ## Development
 
 Requires Node 22+.
@@ -81,7 +87,7 @@ Collated is a static site on Vercel, served from the root of its own origin, [co
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## Licence
 
