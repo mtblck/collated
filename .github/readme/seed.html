@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Plays a share from another app, as scripts/verify.mjs does: posts the sample
+     files named in ?files= to Collated's /share, which only its service worker
+     answers. Served from a second local port (Collated's CSP rightly stops its own
+     pages posting): see shots.json. -->
+<meta charset="utf-8" />
+<form method="post" enctype="multipart/form-data"><input type="file" name="files" multiple /></form>
+<script>
+  const q = new URLSearchParams(location.search)
+  const form = document.forms[0]
+  // Fixed, not from the query: only the local preview build, never another address.
+  form.action = 'http://localhost:4173/share'
+  Promise.all(
+    q
+      .get('files')
+      .split(',')
+      // Plain file names from samples/ only.
+      .filter((name) => /^[\w.-]+$/.test(name))
+      .map(async (name) => {
+        const blob = await (await fetch('samples/' + name)).blob()
+        return new File([blob], name, { type: blob.type, lastModified: Date.now() })
+      }),
+  ).then((files) => {
+    const dt = new DataTransfer()
+    files.forEach((f) => dt.items.add(f))
+    form.elements[0].files = dt.files
+    // After a moment, so the page has settled before it navigates away.
+    setTimeout(() => form.submit(), 1000)
+  })
+</script>

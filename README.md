@@ -1,8 +1,8 @@
 # Collated
 
-**Turn a stack of scans or phone photos into one tidy PDF, right in your browser.**
+**A free, private PDF toolkit that runs entirely in your browser.**
 
-Drop the images in, drag them into order, straighten and crop any page, pick a paper size, and export. Nothing is uploaded: there's no server, no account and no cookies.
+Turn a stack of scans or phone photos into one tidy PDF, or merge, split, sign, black out, OCR and shrink the PDFs you have. Drop the files in, drag them into order, straighten and crop any page, pick a paper size, and export. Nothing is uploaded: there's no server, no account and no cookies.
 
 [**Open Collated → collatedpdf.com**](https://collatedpdf.com/) · [User guide](https://collatedpdf.com/docs/) · [Changelog](CHANGELOG.md)
 
@@ -17,11 +17,15 @@ Drop the images in, drag them into order, straighten and crop any page, pick a p
 
 ## Private by design
 
+<img src=".github/readme/private.gif" alt="Three photos inside a browser window on your device become one PDF, saved on the device; the dashed line to servers and cloud storage is blocked, and a note says nothing is uploaded" width="800">
+
 Your files never leave your device. Images are decoded, edited and assembled into a PDF locally, in a Web Worker. The only things Collated counts are anonymous daily totals of visits and a few things done in it, such as saving a PDF, through [peepless](https://github.com/mtblck/peepless). See the [privacy notice](https://collatedpdf.com/privacy/).
 
 ## Features
 
 ### The basics
+
+<img src=".github/readme/photos-to-pdf.gif" alt="Three phone photos of a lease come in out of order; Auto-crop all pages trims each to its paper, the first page of the lease is dragged to the front, and Export PDF saves them as one PDF" width="800">
 
 - **Add pages** from JPG, PNG, HEIC, WebP, AVIF, GIF, BMP, TIFF and PDF files. Drag them in, pick files or paste, or take a photo on a phone.
 - **Arrange** by dragging, touch or keyboard. Select several pages at once to duplicate or remove them, insert a blank page, reverse the order, or sort by name or date.
@@ -29,6 +33,8 @@ Your files never leave your device. Images are decoded, edited and assembled int
 - **Page setup:** Letter, A4 and other sizes, a custom size or Match image, orientation and margins. Defaults follow your locale.
 - **Export** a PDF at High, Balanced or Small quality with a size estimate, a filename and title, and page numbers. Or save the pages as JPG or PNG.
 - **Everyday comforts:** undo and redo, work kept across a reload, a print-resolution check, and light and dark themes.
+
+<img src=".github/readme/straighten-crop.gif" alt="A lease photographed at an angle on a wooden table: Crop to the page finds the paper's corners, and Apply crop flattens it into a straight, clean page" width="800">
 
 ### Advanced
 
@@ -41,7 +47,18 @@ Your files never leave your device. Images are decoded, edited and assembled int
 - **Archiving:** PDF/A-2b output, checked with veraPDF.
 - **Install as an app:** works offline, appears in the share sheet, and opens PDFs and images from the desktop.
 
+<p>
+  <img src=".github/readme/sign.gif" alt="Sign this page opens the last page of a lease; the name Jordan Ellis is typed as a signature, made larger, dragged onto the tenant's signature line and applied" width="49%">
+  <img src=".github/readme/black-out.gif" alt="Black out opens the first page of a lease, zooms in, and a box is dragged over the bank account number and sized to it; Apply removes the number from the page" width="49%">
+</p>
+
 Jumping straight to one job? There are task pages for [JPG to PDF](https://collatedpdf.com/jpg-to-pdf/), [Merge PDF](https://collatedpdf.com/merge-pdf/), [Scan to PDF](https://collatedpdf.com/scan-to-pdf/), [Sign a PDF](https://collatedpdf.com/sign-pdf/), [Compress a PDF](https://collatedpdf.com/compress-pdf/) and [HEIC to PDF](https://collatedpdf.com/heic-to-pdf/).
+
+## Limits
+
+- Images up to 100 megapixels, and PDFs and TIFFs up to 500 pages each. Larger files are refused with a message.
+- PDF pages come in as they look: filled-in form fields, stamps and highlights are drawn onto the page, and the form data, comments, attachments and scripts behind them are left out. Collated doesn't keep fillable forms fillable or edit the text already on a page; Fill and sign adds text on top.
+- Searchable text covers the 31 languages listed in the app, and reads each page as an image, so its accuracy depends on the scan.
 
 ## Development
 
@@ -81,7 +98,7 @@ Collated is a static site on Vercel, served from the root of its own origin, [co
 
 ## Contributing
 
-Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems privately, as [SECURITY.md](SECURITY.md) explains.
 
 ## Licence
 

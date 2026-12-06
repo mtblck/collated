@@ -1,0 +1,32 @@
+name: Bug report
+description: Something in Collated doesn't work as the guide says
+labels: [type:bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. For a security problem, don't use this form: see [SECURITY.md](https://github.com/mtblck/collated/blob/main/SECURITY.md). Please don't attach private documents: Collated never uploads your files, and an issue is public.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The smallest set of steps that shows the problem, and the kind of file (for example a 3-page PDF, or iPhone HEIC photos).
+      placeholder: |
+        1. Open https://collatedpdf.com/ and add ...
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Device and browser
+      description: For example iPhone 15, iOS 18, Safari; or Windows 11, Chrome 131. Say if Collated was installed as an app.
+    validations:
+      required: true
