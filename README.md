@@ -17,11 +17,15 @@ Turn a stack of scans or phone photos into one tidy PDF, or merge, split, sign, 
 
 ## Private by design
 
+<img src=".github/readme/private.gif" alt="Three photos inside a browser window on your device become one PDF, saved on the device; the dashed line to servers and cloud storage is blocked, and a note says nothing is uploaded" width="800">
+
 Your files never leave your device. Images are decoded, edited and assembled into a PDF locally, in a Web Worker. The only things Collated counts are anonymous daily totals of visits and a few things done in it, such as saving a PDF, through [peepless](https://github.com/mtblck/peepless). See the [privacy notice](https://collatedpdf.com/privacy/).
 
 ## Features
 
 ### The basics
+
+<img src=".github/readme/photos-to-pdf.gif" alt="Three phone photos of a lease come in out of order; Auto-crop all pages trims each to its paper, the first page of the lease is dragged to the front, and Export PDF saves them as one PDF" width="800">
 
 - **Add pages** from JPG, PNG, HEIC, WebP, AVIF, GIF, BMP, TIFF and PDF files. Drag them in, pick files or paste, or take a photo on a phone.
 - **Arrange** by dragging, touch or keyboard. Select several pages at once to duplicate or remove them, insert a blank page, reverse the order, or sort by name or date.
@@ -29,6 +33,8 @@ Your files never leave your device. Images are decoded, edited and assembled int
 - **Page setup:** Letter, A4 and other sizes, a custom size or Match image, orientation and margins. Defaults follow your locale.
 - **Export** a PDF at High, Balanced or Small quality with a size estimate, a filename and title, and page numbers. Or save the pages as JPG or PNG.
 - **Everyday comforts:** undo and redo, work kept across a reload, a print-resolution check, and light and dark themes.
+
+<img src=".github/readme/straighten-crop.gif" alt="A lease photographed at an angle on a wooden table: Crop to the page finds the paper's corners, and Apply crop flattens it into a straight, clean page" width="800">
 
 ### Advanced
 
@@ -40,6 +46,11 @@ Your files never leave your device. Images are decoded, edited and assembled int
 - **Document structure:** bookmarks by section or one per imported file, splitting into several PDFs by range or every N pages, exporting only selected pages, a file size limit, and shrinking existing PDFs.
 - **Archiving:** PDF/A-2b output, checked with veraPDF.
 - **Install as an app:** works offline, appears in the share sheet, and opens PDFs and images from the desktop.
+
+<p>
+  <img src=".github/readme/sign.gif" alt="Sign this page opens the last page of a lease; the name Jordan Ellis is typed as a signature, made larger, dragged onto the tenant's signature line and applied" width="49%">
+  <img src=".github/readme/black-out.gif" alt="Black out opens the first page of a lease, zooms in, and a box is dragged over the bank account number and sized to it; Apply removes the number from the page" width="49%">
+</p>
 
 Jumping straight to one job? There are task pages for [JPG to PDF](https://collatedpdf.com/jpg-to-pdf/), [Merge PDF](https://collatedpdf.com/merge-pdf/), [Scan to PDF](https://collatedpdf.com/scan-to-pdf/), [Sign a PDF](https://collatedpdf.com/sign-pdf/), [Compress a PDF](https://collatedpdf.com/compress-pdf/) and [HEIC to PDF](https://collatedpdf.com/heic-to-pdf/).
 

@@ -1,0 +1,212 @@
+{
+  "$about": "README loops for Collated, recorded with front-door's media skill (capture.mjs). Serve the build on :4173 (npx vite preview --port 4173) and this folder on :4174 (python3 -m http.server 4174), then run capture.mjs on this file. Setup plays a share from another app with made-up sample pages (samples/, seed.html), so the recording starts with them in.",
+  "url": "http://localhost:4173",
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "scale": 2,
+  "theme": "light",
+  "shots": [
+    {
+      "name": "photos-to-pdf",
+      "alt": "Three phone photos of a lease come in out of order; Auto-crop all pages trims each to its paper, the first page of the lease is dragged to the front, and Export PDF saves them as one PDF",
+      "setup": [
+        {
+          "goto": "/",
+          "wait": 2500
+        },
+        {
+          "goto": "http://localhost:4174/seed.html?to=http://localhost:4173&files=IMG_2041.jpg,IMG_2042.jpg,IMG_2043.jpg",
+          "until": "button:has-text('Add 3 files')"
+        },
+        {
+          "click": "button:has-text('Add 3 files')",
+          "until": "ol[aria-label='3 pages']",
+          "wait": 1200
+        }
+      ],
+      "steps": [
+        {
+          "click": "button:has-text('Auto-crop all pages')",
+          "wait": 990
+        },
+        {
+          "hover": "[aria-label='Page 2: IMG_2042.jpg']",
+          "wait": 165
+        },
+        {
+          "drag": "[aria-label='Reorder page 2']",
+          "dx": -286,
+          "dy": 0,
+          "steps": 24,
+          "wait": 660
+        },
+        {
+          "click": "button:has-text('Export · 3 pages')",
+          "until": "button:has-text('Export PDF')",
+          "wait": 495
+        },
+        {
+          "click": "button:has-text('Export PDF')",
+          "wait": 1600
+        }
+      ],
+      "hold": 1200,
+      "lead": 300
+    },
+    {
+      "name": "straighten-crop",
+      "alt": "A lease photographed at an angle on a wooden table: Crop to the page finds the paper's corners, and Apply crop flattens it into a straight, clean page",
+      "setup": [
+        {
+          "goto": "/",
+          "wait": 2500
+        },
+        {
+          "goto": "http://localhost:4174/seed.html?to=http://localhost:4173&files=IMG_2050.jpg",
+          "until": "button:has-text('Add 1 file')"
+        },
+        {
+          "click": "button:has-text('Add 1 file')",
+          "until": "ol[aria-label='1 page']",
+          "wait": 1200
+        }
+      ],
+      "steps": [
+        {
+          "click": "button:has-text('Crop to the page…')",
+          "until": "button:has-text('Apply crop')",
+          "wait": 1210
+        },
+        {
+          "click": "button:has-text('Apply crop')",
+          "wait": 1375
+        }
+      ],
+      "hold": 1200,
+      "lead": 300
+    },
+    {
+      "name": "sign",
+      "alt": "Sign this page opens the last page of a lease; the name Jordan Ellis is typed as a signature, made larger, dragged onto the tenant's signature line and applied",
+      "setup": [
+        {
+          "goto": "/",
+          "wait": 2500
+        },
+        {
+          "goto": "http://localhost:4174/seed.html?to=http://localhost:4173&files=lease-page-3.png",
+          "until": "button:has-text('Add 1 file')"
+        },
+        {
+          "click": "button:has-text('Add 1 file')",
+          "until": "ol[aria-label='1 page']",
+          "wait": 1200
+        }
+      ],
+      "steps": [
+        {
+          "scrollTo": "button:has-text('Sign this page…')",
+          "wait": 150
+        },
+        {
+          "click": "button:has-text('Sign this page…')",
+          "until": "dialog[open] label:has-text('Type')",
+          "wait": 269
+        },
+        {
+          "click": "dialog[open] label:has-text('Type')",
+          "wait": 192
+        },
+        {
+          "type": "dialog[open] input[type=text]",
+          "text": "Jordan Ellis",
+          "wait": 230,
+          "delay": 35
+        },
+        {
+          "click": "button:has-text('Use this signature')",
+          "until": "[aria-label='Signature 1']",
+          "wait": 269
+        },
+        {
+          "click": "[aria-label='Larger']",
+          "wait": 95
+        },
+        {
+          "click": "[aria-label='Larger']",
+          "wait": 192
+        },
+        {
+          "drag": "[aria-label='Signature 1']",
+          "dx": -60,
+          "dy": -192,
+          "steps": 24,
+          "wait": 346
+        },
+        {
+          "click": "dialog[open] button:has-text('Apply')",
+          "wait": 770
+        }
+      ],
+      "hold": 1000,
+      "lead": 300
+    },
+    {
+      "name": "black-out",
+      "alt": "Black out opens the first page of a lease, zooms in, and a box is dragged over the bank account number and sized to it; Apply removes the number from the page",
+      "setup": [
+        {
+          "goto": "/",
+          "wait": 2500
+        },
+        {
+          "goto": "http://localhost:4174/seed.html?to=http://localhost:4173&files=lease-page-1.png",
+          "until": "button:has-text('Add 1 file')"
+        },
+        {
+          "click": "button:has-text('Add 1 file')",
+          "until": "ol[aria-label='1 page']",
+          "wait": 1200
+        }
+      ],
+      "steps": [
+        {
+          "click": "button:has-text('Black out part of the page…')",
+          "until": "button:has-text('Add a box')",
+          "wait": 495
+        },
+        {
+          "click": "[aria-label='Zoom in']",
+          "wait": 385
+        },
+        {
+          "click": "button:has-text('Add a box')",
+          "until": "[aria-label='Box 1']",
+          "wait": 330
+        },
+        {
+          "drag": "[aria-label='Box 1']",
+          "dx": 104,
+          "dy": -14,
+          "steps": 24,
+          "wait": 220
+        },
+        {
+          "drag": "[aria-label='Box 1 size']",
+          "dx": -167,
+          "dy": -42,
+          "steps": 24,
+          "wait": 495
+        },
+        {
+          "click": "dialog[open] button:has-text('Apply')",
+          "wait": 1100
+        }
+      ],
+      "hold": 1200,
+      "lead": 300
+    }
+  ]
+}
