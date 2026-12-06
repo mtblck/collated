@@ -8,11 +8,14 @@
 <script>
   const q = new URLSearchParams(location.search)
   const form = document.forms[0]
-  form.action = q.get('to') + '/share'
+  // Fixed, not from the query: only the local preview build, never another address.
+  form.action = 'http://localhost:4173/share'
   Promise.all(
     q
       .get('files')
       .split(',')
+      // Plain file names from samples/ only.
+      .filter((name) => /^[\w.-]+$/.test(name))
       .map(async (name) => {
         const blob = await (await fetch('samples/' + name)).blob()
         return new File([blob], name, { type: blob.type, lastModified: Date.now() })
