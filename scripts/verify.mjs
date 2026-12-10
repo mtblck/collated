@@ -1715,6 +1715,8 @@ await context.close()
     'docs/privacy-and-security/',
     'docs/check-it-yourself/',
     'docs/troubleshooting/',
+    'docs/accessibility/',
+    'docs/about/',
     'privacy/',
     'terms/',
   ]
@@ -6656,12 +6658,16 @@ for (const width of [375, 390]) {
       `the footer's ${name} link opens that page by touch, ${width}px`,
     )
     const small = await p.evaluate(() =>
-      [...document.querySelectorAll('a, button, summary')]
+      [...document.querySelectorAll('a, button, summary, input')]
         .filter((el) => {
           const r = el.getBoundingClientRect()
-          return r.width > 1 && r.height > 1 && (r.width < 24 || r.height < 24)
+          const shown = r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'
+          return shown && (r.width < 24 || r.height < 24)
         })
-        .map((el) => (el.textContent ?? '').trim().slice(0, 30)),
+        .map((el) => {
+          const r = el.getBoundingClientRect()
+          return `${(el.textContent ?? '').trim().slice(0, 30)} ${String(Math.round(r.width))}×${String(Math.round(r.height))}`
+        }),
     )
     check(
       small.length === 0,

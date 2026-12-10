@@ -20,7 +20,7 @@ Every change to Collated is checked in a real browser (Chromium) before it ships
 - **Automated checks:** [axe](https://github.com/dequelabs/axe-core) looks for WCAG A and AA problems on about seventy screens and states, such as the home page in light and dark, the workspace, every export option, the crop, black-out and fill and sign editors, dialogs, error messages, the tool pages, the guide and a phone-sized screen. A change that adds a problem doesn't ship.
 - **Keyboard:** the main job, from adding files to saving the PDF, is done with the keyboard alone, including moving a page with the arrow keys and undoing. Focus is checked so it never drops to the top of the page when a menu, dialog or page closes. Every shortcut is on the [Keyboard](keyboard.md) page.
 - **Screen readers:** what a screen reader hears is checked for the main steps: files coming in, a page being picked up, moved and dropped ("Page moved to position 2 of 4"), and an undo ("Undone: removed page 1").
-- **Touch:** on phones and tablets every button and link is at least 44 by 44 pixels, measured on every control at 375 and 390 pixels wide, and the main job is done by touch alone at those sizes.
+- **Touch:** on phones and tablets every control in the app is at least 44 by 44 pixels, measured at 375 and 390 pixels wide, and the main job is done by touch alone at those sizes. On the tool pages and this guide, every button and link is at least 24 by 24 pixels.
 - **Motion and colour:** with reduced motion turned on in your device's settings, animations are cut to almost nothing. The axe checks include colour contrast, in both the light and the dark theme.
 
 ## What we know falls short
