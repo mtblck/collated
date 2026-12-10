@@ -86,10 +86,27 @@ export const NAME_HEADER = 'X-Collated-Name'
 /** The query parameter that tells the app which share to pick up. */
 export const SHARE_PARAM = 'share'
 
-const inboxPrefix = (id: string) => `/share-inbox/${encodeURIComponent(id)}/`
+/**
+ * Files dropped or chosen on a task page (#185) wait in the same cache under
+ * their own prefix, for `?drop=` (lib/incoming.ts). A share's ids can't be
+ * taken for a drop's, or the other way round: a share from another app is
+ * asked about first, and a drop was the person's own choice on our page.
+ */
+export const DROP_PARAM = 'drop'
+
+/** Where an inbox's files come from: the share target, or a task page. */
+export type InboxKind = 'share' | 'drop'
+
+const inboxPrefix = (id: string, kind: InboxKind) => `/${kind}-inbox/${encodeURIComponent(id)}/`
 /** The cache key for the `index`th file of share `id`; zero-padded so keys sort in order. */
-export const inboxKey = (id: string, index: number) =>
-  `${inboxPrefix(id)}${String(index).padStart(4, '0')}`
+export const inboxKey = (id: string, index: number, kind: InboxKind = 'share') =>
+  `${inboxPrefix(id, kind)}${String(index).padStart(4, '0')}`
+/** When a task page put a file in (ms since the epoch), so a drop never picked up can be swept. */
+export const AT_HEADER = 'X-Collated-At'
+/** A drop the app hasn't taken in this long never will be (the tab closed, or the app failed). */
+export const DROP_TTL = 10 * 60_000
+/** Whether a cached URL is a task page's drop, of any id. */
+export const isDrop = (url: string) => new URL(url).pathname.startsWith('/drop-inbox/')
 /** Whether a cached URL belongs to share `id`. */
-export const inInbox = (id: string, url: string) =>
-  new URL(url).pathname.startsWith(inboxPrefix(id))
+export const inInbox = (id: string, url: string, kind: InboxKind = 'share') =>
+  new URL(url).pathname.startsWith(inboxPrefix(id, kind))

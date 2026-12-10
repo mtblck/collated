@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- The tool pages (JPG to PDF, Merge PDF and the rest) take your files where you land: choose them with the button or drop them anywhere on the page, and Collated opens with them in, ready for that job. Each page also shows its steps as cards and answers common questions (#185).
 - Search engines can read what Collated is, a free web app, and each tool page's steps as a how-to, so results can show them (#182).
 - Links to Collated show a picture, title and description when you share them in a chat or on social media (#181).
 - The home page's words, heading and links are there before the app loads, so it reads on a slow phone connection and in search results (#180).

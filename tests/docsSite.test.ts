@@ -140,7 +140,13 @@ describe('task pages (#120)', () => {
       const scripts = (html.match(/<script\b[^>]*>/gi) ?? [])
         .filter((tag) => !tag.includes('type="application/ld+json"'))
         .map((tag) => /src="([^"]+)"/.exec(tag)?.[1])
-      expect(scripts, task.slug).toEqual(['/theme.js', '/analytics.js', '/peepless.js'])
+      // The drop zone's script (#185), except where the button opens the scanner.
+      expect(scripts, task.slug).toEqual([
+        '/theme.js',
+        '/analytics.js',
+        '/peepless.js',
+        ...(task.ready === 'scan' ? [] : ['/task-drop.js']),
+      ])
       expect(html, task.slug).not.toMatch(/\son[a-z]+=|<style|\sstyle=/i)
       for (const [, href = ''] of html.matchAll(/href="([^"]+)"/g)) {
         if (/^(https?:|#)/.test(href) || href.startsWith('/assets/') || href === '/favicon.svg')

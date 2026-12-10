@@ -4,14 +4,25 @@
  * or opened with it from the desktop (file_handlers, via the launch queue).
  * Both can arrive before React has mounted, so they wait here for the app.
  */
-import { INBOX_CACHE, NAME_HEADER, SHARE_PARAM, inInbox } from '../sw/routes'
+import {
+  AT_HEADER,
+  DROP_PARAM,
+  DROP_TTL,
+  INBOX_CACHE,
+  NAME_HEADER,
+  SHARE_PARAM,
+  inInbox,
+  isDrop,
+  type InboxKind,
+} from '../sw/routes'
 
 /**
  * What arrived: files, or a share that carried none Collated could keep.
  * Shared files are asked about before they go in (any site can post to the
  * share address); files opened from the desktop were chosen by the person.
  */
-export type Incoming = { files: File[]; from: 'share' | 'launch' } | { empty: 'share' }
+export type Incoming =
+  { files: File[]; from: 'share' | 'launch' | 'page' } | { empty: 'share' | 'page' }
 
 type Listener = (incoming: Incoming) => void
 let listener: Listener | null = null
@@ -32,10 +43,14 @@ export const listenForIncoming = (fn: Listener) => {
 }
 
 /** Takes share `id`'s files out of the inbox, in the order they were shared. */
-export const takeShared = async (id: string, storage: CacheStorage): Promise<File[]> => {
+export const takeShared = async (
+  id: string,
+  storage: CacheStorage,
+  kind: InboxKind = 'share',
+): Promise<File[]> => {
   const inbox = await storage.open(INBOX_CACHE)
   const keys = (await inbox.keys())
-    .filter((request) => inInbox(id, request.url))
+    .filter((request) => inInbox(id, request.url, kind))
     .sort((a, b) => (a.url < b.url ? -1 : 1))
   const files: File[] = []
   for (const key of keys) {
@@ -49,6 +64,22 @@ export const takeShared = async (id: string, storage: CacheStorage): Promise<Fil
   }
   await Promise.all(keys.map((key) => inbox.delete(key)))
   return files
+}
+
+/**
+ * Deletes task-page drops (#185) left behind longer than DROP_TTL: a tab
+ * closed between the page writing them and the app taking them. Newer ones
+ * may be another tab's, on its way.
+ */
+export const sweepDrops = async (storage: CacheStorage, now = Date.now()) => {
+  const inbox = await storage.open(INBOX_CACHE)
+  const old: Request[] = []
+  for (const key of await inbox.keys()) {
+    if (!isDrop(key.url)) continue
+    const at = Number((await inbox.match(key))?.headers.get(AT_HEADER))
+    if (!(now - at < DROP_TTL)) old.push(key)
+  }
+  await Promise.all(old.map((key) => inbox.delete(key)))
 }
 
 interface LaunchParams {
@@ -65,17 +96,32 @@ interface LaunchQueue {
  */
 export const startIncoming = (win: Window = window) => {
   const url = new URL(win.location.href)
-  const id = url.searchParams.get(SHARE_PARAM)
-  if (id !== null) {
-    url.searchParams.delete(SHARE_PARAM)
+  const taking: Promise<unknown>[] = []
+  // A share from another app, or files chosen on a task page (#185).
+  for (const [param, kind, from] of [
+    [SHARE_PARAM, 'share', 'share'],
+    [DROP_PARAM, 'drop', 'page'],
+  ] as const) {
+    const id = url.searchParams.get(param)
+    if (id === null) continue
+    url.searchParams.delete(param)
     win.history.replaceState(win.history.state, '', url.pathname + url.search + url.hash)
-    void takeShared(id, win.caches)
+    const take = takeShared(id, win.caches, kind)
       .catch((error: unknown) => {
         console.error(error)
         return []
       })
       .then((files) => {
-        deliver(files.length > 0 ? { files, from: 'share' } : { empty: 'share' })
+        deliver(files.length > 0 ? { files, from } : { empty: from })
+      })
+    taking.push(take)
+  }
+  // After this visit's own files are out of the inbox.
+  if ('caches' in win) {
+    void Promise.allSettled(taking)
+      .then(() => sweepDrops(win.caches))
+      .catch((error: unknown) => {
+        console.error(error)
       })
   }
   const queue = (win as Window & { launchQueue?: LaunchQueue }).launchQueue

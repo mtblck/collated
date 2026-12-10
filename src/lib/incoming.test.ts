@@ -1,11 +1,12 @@
 // @vitest-environment node
 // Node's own File and Response: jsdom's File can't be a Response body.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { INBOX_CACHE, NAME_HEADER, inboxKey } from '../sw/routes'
+import { AT_HEADER, DROP_TTL, INBOX_CACHE, NAME_HEADER, inboxKey } from '../sw/routes'
 import {
   listenForIncoming,
   resetIncoming,
   startIncoming,
+  sweepDrops,
   takeShared,
   type Incoming,
 } from './incoming'
@@ -32,11 +33,16 @@ const fakeCaches = () => {
   return { storage: { open } as unknown as CacheStorage, stores }
 }
 
-const share = async (storage: CacheStorage, id: string, files: File[]) => {
+const share = async (
+  storage: CacheStorage,
+  id: string,
+  files: File[],
+  kind: 'share' | 'drop' = 'share',
+) => {
   const inbox = await storage.open(INBOX_CACHE)
   for (const [i, f] of files.entries()) {
     await inbox.put(
-      inboxKey(id, i),
+      inboxKey(id, i, kind),
       new Response(f, {
         headers: { 'Content-Type': f.type, [NAME_HEADER]: encodeURIComponent(f.name) },
       }),
@@ -126,5 +132,57 @@ describe('files arriving from outside (#73)', () => {
     await vi.waitFor(() => {
       expect(got).toEqual([{ empty: 'share' }])
     })
+  })
+
+  it('picks up files chosen on a task page as the person’s own, keeping the task (#185)', async () => {
+    const { storage } = fakeCaches()
+    await share(storage, 'd1', [file('a.jpg'), file('b.pdf', 'application/pdf')], 'drop')
+    const replaceState = vi.fn()
+    const win = {
+      location: { href: `${ORIGIN}/?task=jpg-to-pdf&drop=d1` },
+      history: { state: null, replaceState },
+      caches: storage,
+    } as unknown as Window
+    const got: Incoming[] = []
+    listenForIncoming((incoming) => got.push(incoming))
+    startIncoming(win)
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/?task=jpg-to-pdf')
+    await vi.waitFor(() => {
+      expect(got).toHaveLength(1)
+    })
+    expect(got.map((g) => 'files' in g && g.from)).toEqual(['page'])
+    expect(got.flatMap((g) => ('files' in g ? g.files.map((f) => f.name) : []))).toEqual([
+      'a.jpg',
+      'b.pdf',
+    ])
+  })
+
+  it('never takes a share’s files for a drop, or a drop’s for a share', async () => {
+    const { storage } = fakeCaches()
+    await share(storage, 'x', [file('from-another-app.jpg')])
+    await share(storage, 'y', [file('chosen-here.jpg')], 'drop')
+    expect(await takeShared('x', storage, 'drop')).toEqual([])
+    expect(await takeShared('y', storage)).toEqual([])
+    expect((await takeShared('x', storage)).map((f) => f.name)).toEqual(['from-another-app.jpg'])
+  })
+
+  it('sweeps drops left behind, not a share or a drop still on its way (#185)', async () => {
+    const { storage } = fakeCaches()
+    const now = 1_000_000_000
+    const inbox = await storage.open(INBOX_CACHE)
+    const put = (key: string, at?: number) =>
+      inbox.put(
+        key,
+        new Response('x', { headers: at === undefined ? {} : { [AT_HEADER]: String(at) } }),
+      )
+    await put(inboxKey('old', 0, 'drop'), now - DROP_TTL - 1)
+    await put(inboxKey('undated', 0, 'drop'))
+    await put(inboxKey('new', 0, 'drop'), now - 1000)
+    await put(inboxKey('shared', 0), now - DROP_TTL * 10)
+    await sweepDrops(storage, now)
+    expect((await inbox.keys()).map((k) => new URL(k.url).pathname)).toEqual([
+      '/drop-inbox/new/0000',
+      '/share-inbox/shared/0000',
+    ])
   })
 })

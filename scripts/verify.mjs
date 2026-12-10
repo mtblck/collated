@@ -5038,8 +5038,9 @@ await context.close()
 
 // 47. Task pages (#120), by touch on a 390px phone: six static pages, each
 //     with its own title, canonical URL and one h1, fitting the screen, in the
-//     sitemap and the footer; their button opens the app with the task
-//     ready: Sign a PDF focuses the Sign button, Compress a PDF picks Small.
+//     sitemap and the footer; their button picks files and opens the app on
+//     them with the task ready (#185): Sign a PDF focuses the Sign button,
+//     Compress a PDF (a PDF dropped on the page) picks Small.
 {
   const slugs = TASK_SLUGS
   const { context: phone, page: p } = await open({
@@ -5075,12 +5076,18 @@ await context.close()
   check(p.url().endsWith('/sign-pdf/'), 'a task URL without its slash goes to the page', p.url())
   await p.screenshot({ path: join(shots, 'task-page-phone.png'), fullPage: true })
 
-  // Sign a PDF: the page's button, then the app's.
-  await p.getByRole('link', { name: 'Choose a PDF to sign' }).tap()
-  await p.getByText('Drop the PDF to sign here').waitFor()
-  check(p.url().endsWith('/?task=sign-pdf'), 'the task page opens the app with its task', p.url())
-  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'quad-3pages.pdf')])
+  // Sign a PDF: the page's own button picks the file (#185), and the app
+  // opens on it with the task ready.
+  const [chooser] = await Promise.all([
+    p.waitForEvent('filechooser'),
+    p.getByRole('button', { name: 'Choose a PDF to sign' }).tap(),
+  ])
+  await chooser.setFiles([join(fixtures, 'quad-3pages.pdf')])
   await p.waitForSelector('ol[aria-label="3 pages"]', { timeout: 20_000 })
+  check(
+    (await pageNames(p)).length === 3,
+    'a file chosen on the task page opens in the app, with no second choosing',
+  )
   const sign = p.getByRole('button', { name: 'Sign this page…' })
   await p.waitForFunction(() => document.activeElement?.hasAttribute('data-sign-start'))
   const box = await sign.boundingBox()
@@ -5102,10 +5109,24 @@ await context.close()
     isMobile: true,
   })
   await q.goto(`${URL_ROOT}compress-pdf/`, { waitUntil: 'networkidle' })
-  await q.getByRole('link', { name: 'Choose a PDF to compress' }).tap()
-  await q.getByText('Drop the PDF to compress here').waitFor()
-  await q.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'quad-3pages.pdf')])
+  // A PDF dropped anywhere on the task page (#185) opens in the app.
+  const pdf = readFileSync(join(fixtures, 'quad-3pages.pdf')).toString('base64')
+  await q.evaluate((b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))
+    const data = new DataTransfer()
+    data.items.add(new File([bytes], 'Lease.pdf', { type: 'application/pdf' }))
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      document.body.dispatchEvent(
+        new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data }),
+      )
+    }
+  }, pdf)
   await q.waitForSelector('ol[aria-label="3 pages"]', { timeout: 20_000 })
+  check(
+    !q.url().includes('drop=') && (await pageNames(q)).every((n) => n.startsWith('Lease · p')),
+    'a PDF dropped on the task page opens in the app, named as it was',
+    `${q.url()} ${(await pageNames(q)).join()}`,
+  )
   await q.getByText('Image quality is set to Small').waitFor()
   await exportMenu(q).tap()
   const small = q

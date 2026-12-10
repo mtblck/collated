@@ -586,6 +586,48 @@ describe('App', () => {
         })
       })
 
+      it('chosen on a task page, are added straight away, and joined to kept work (#185)', async () => {
+        const { backend, visit } = device()
+        await visit().upload('a.jpg')
+        await saved(backend)
+        reload()
+        const { incoming, send } = source()
+        send({ files: [file('chosen.jpg')], from: 'page' })
+        let n = 0
+        visit({ incoming, newId: () => `later${++n}` })
+        await waitFor(() => {
+          expect(pageLabels()).toEqual(['Page 1: a.jpg', 'Page 2: chosen.jpg'])
+        })
+        expect(screen.queryByRole('dialog')).toBeNull()
+        // Not counted as arriving from another app.
+        expect(counted.trackOnce).not.toHaveBeenCalledWith('shared_in')
+      })
+
+      it('chosen on a task page, still ready the task when they join kept work (#185)', async () => {
+        const { backend, visit } = device()
+        await visit().upload('a.jpg')
+        await saved(backend)
+        reload()
+        const { incoming, send } = source()
+        send({ files: [file('big.jpg')], from: 'page' })
+        const compress = TASKS.find((t) => t.slug === 'compress-pdf') ?? null
+        let n = 0
+        visit({ incoming, newId: () => `later${++n}`, task: compress, forgetTask: vi.fn() })
+        await waitFor(() => {
+          expect(pageLabels()).toEqual(['Page 1: a.jpg', 'Page 2: big.jpg'])
+        })
+        expect(screen.getByRole('alert')).toHaveTextContent('Image quality is set to Small')
+      })
+
+      it('says so when files chosen on a task page didn’t come through', async () => {
+        const { incoming, send } = source()
+        setup({ incoming })
+        send({ empty: 'page' })
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          'The files you chose didn’t come through. Choose them again here.',
+        )
+      })
+
       it('says so when a share carried nothing it could add', async () => {
         const { incoming, send } = source()
         setup({ incoming })

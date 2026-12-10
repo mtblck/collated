@@ -392,6 +392,59 @@
 .sheet-up {
   animation: sheet-up 180ms ease-out;
 }
+/* The task pages' drop zone (docs-site.ts, #185) while files are dragged
+   over the page, and their questions, folded. */
+.task-drop[aria-busy='true'] {
+  cursor: progress;
+}
+.task-drop[aria-busy='true'] [data-task-drop] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.task-drop[data-over] {
+  border-style: solid;
+  border-color: var(--c-accent);
+  background: var(--c-accent-dim);
+}
+.task-question {
+  border-top: 1px solid var(--c-rule);
+}
+.task-question:last-of-type {
+  border-bottom: 1px solid var(--c-rule);
+}
+.task-question > summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-block: 0.5rem;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--c-ink);
+}
+.task-question > summary {
+  list-style: none;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.task-question > summary::-webkit-details-marker {
+  display: none;
+}
+.task-question > summary::after {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 1.5px solid var(--c-ink-muted);
+  border-bottom: 1.5px solid var(--c-ink-muted);
+  transform: translateY(-2px) rotate(45deg);
+}
+.task-question[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.task-question > p {
+  margin-top: 0;
+}
+
 /* The prerendered home page's theme switch (#180, Chrome.tsx): theme.js sets
    data-theme before first paint, so the right icon shows from the start. */
 .theme-when-light {
