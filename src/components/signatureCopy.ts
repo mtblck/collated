@@ -43,5 +43,5 @@ export const timeText = (report: SignatureReport): string =>
   !report.time
     ? ''
     : report.time.source === 'timestamp'
-      ? `${formatTime(report.time.at)}, vouched for by a timestamp service`
+      ? `${formatTime(report.time.at)}, from a timestamp${report.time.by ? ` by ${report.time.by}` : ''}; Collated doesn’t check whether to trust it`
       : `${formatTime(report.time.at)}, by the signer’s own clock, which can be set to anything`

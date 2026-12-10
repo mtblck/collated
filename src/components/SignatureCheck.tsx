@@ -39,7 +39,8 @@ export const SignatureCheck = ({
     if (!shown && d.open) d.close()
   }, [shown])
 
-  const read = files.filter((f) => found.has(f.bytesId))
+  const locked = files.filter((f) => f.unlocked)
+  const read = files.filter((f) => !f.unlocked && found.has(f.bytesId))
   const signed = read.filter((f) => (found.get(f.bytesId)?.length ?? 0) > 0)
   const total = signed.reduce((n, f) => n + (found.get(f.bytesId)?.length ?? 0), 0)
   const summary = checking
@@ -48,9 +49,11 @@ export const SignatureCheck = ({
       ? 'Only PDFs carry digital signatures, and there are none among your pages.'
       : failed
         ? 'Some PDFs couldn’t be read. Close this and try again.'
-        : total === 0
-          ? `No digital signatures in ${read.length === 1 ? 'your PDF' : `any of your ${String(read.length)} PDFs`}.`
-          : `Found ${count(total, 'signature', 'signatures')} in ${count(signed.length, 'PDF', 'PDFs')}.`
+        : read.length === 0
+          ? 'Your PDFs needed a password, so their signatures can’t be checked here.'
+          : total === 0
+            ? `No digital signatures in ${read.length === 1 ? 'your PDF' : `any of your ${String(read.length)} PDFs`}.`
+            : `Found ${count(total, 'signature', 'signatures')} in ${count(signed.length, 'PDF', 'PDFs')}.`
 
   return (
     <dialog
@@ -129,6 +132,11 @@ export const SignatureCheck = ({
               </li>
             ))}
           </ul>
+        )}
+        {!checking && locked.length > 0 && (
+          <p className="text-sm text-ink-muted" data-signature-locked>
+            {`${locked.map((f) => f.name).join(', ')} needed a password. Collated keeps an unlocked copy, not the file as it came, so ${locked.length === 1 ? 'its' : 'their'} signatures can’t be checked here; open the original in a full PDF reader.`}
+          </p>
         )}
         {!checking && total > 0 && (
           <p className="text-sm text-ink-muted">

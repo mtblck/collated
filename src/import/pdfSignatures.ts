@@ -55,6 +55,39 @@ const hashName = (info: pkijs.SignerInfo): string | null => {
   return 'name' in found ? found.name : null
 }
 
+/** The certificate a signer info names (by issuer and serial number, or by key id), as PKI.js finds it. */
+const signerOf = async (
+  signed: pkijs.SignedData,
+  info: pkijs.SignerInfo,
+): Promise<pkijs.Certificate | null> => {
+  const certs = (signed.certificates ?? []).filter(
+    (c): c is pkijs.Certificate => c instanceof pkijs.Certificate,
+  )
+  const sid: unknown = info.sid
+  if (sid instanceof pkijs.IssuerAndSerialNumber) {
+    return (
+      certs.find((c) => c.issuer.isEqual(sid.issuer) && c.serialNumber.isEqual(sid.serialNumber)) ??
+      null
+    )
+  }
+  const block = sid as {
+    idBlock?: { isConstructed?: boolean }
+    valueBlock?: {
+      valueHexView?: Uint8Array
+      value?: { valueBlock: { valueHexView: Uint8Array } }[]
+    }
+  }
+  const keyId = block.idBlock?.isConstructed
+    ? block.valueBlock?.value?.[0]?.valueBlock.valueHexView
+    : block.valueBlock?.valueHexView
+  if (!keyId) return null
+  for (const cert of certs) {
+    const key = cert.subjectPublicKeyInfo.subjectPublicKey.valueBlock.valueHexView
+    if (same(await crypto.subtle.digest('SHA-1', plain(key)), keyId)) return cert
+  }
+  return null
+}
+
 /** A timestamp token's time, if it vouches for `imprinted` (the signature it stamps) and its own signature holds. */
 const timestampOf = async (token: pkijs.ContentInfo, imprinted: Uint8Array) => {
   try {
@@ -68,7 +101,12 @@ const timestampOf = async (token: pkijs.ContentInfo, imprinted: Uint8Array) => {
     if (!result.signatureVerified) return null
     const content = signed.encapContentInfo.eContent
     if (!content) return null
-    return pkijs.TSTInfo.fromBER(content.getValue()).genTime
+    const info = signed.signerInfos[0]
+    const stamper = info ? await signerOf(signed, info) : null
+    return {
+      at: pkijs.TSTInfo.fromBER(content.getValue()).genTime,
+      by: stamper ? nameOf(stamper.subject) : '',
+    }
   } catch {
     return null
   }
@@ -112,50 +150,45 @@ export const checkSignature = async (
   const hash = hashName(info)
   if (!hash) return unreadable(span)
   let matches: boolean
-  let signer: pkijs.Certificate | null = null
   try {
-    if (kind === 'signature' && detached) {
+    const wanted = digestAttribute(info)
+    if (kind === 'signature' && detached && wanted) {
       // What it signed first: a changed file is told apart from a bad signature.
-      const wanted = digestAttribute(info)
-      if (!wanted) return unreadable(span)
       const digest = new Uint8Array(await crypto.subtle.digest(hash, plain(data)))
-      if (!same(digest, wanted)) {
-        matches = false
-      } else {
-        const result = await signed.verify({
-          signer: 0,
-          data: plain(data),
-          extendedMode: true,
-          checkChain: false,
-        })
-        signer = result.signerCertificate ?? null
-        matches = result.signatureVerified === true
-      }
-    } else if (kind === 'timestamp') {
+      matches =
+        same(digest, wanted) &&
+        (
+          await signed.verify({
+            signer: 0,
+            data: plain(data),
+            extendedMode: true,
+            checkChain: false,
+          })
+        ).signatureVerified === true
+    } else if (detached) {
+      // A timestamp, or a signature over the bytes themselves (no signed attributes).
       const result = await signed.verify({
         signer: 0,
         data: plain(data),
         extendedMode: true,
         checkChain: false,
       })
-      signer = result.signerCertificate ?? null
       matches = result.signatureVerified === true
     } else {
       // adbe.pkcs7.sha1: the signature covers a SHA-1 digest of the signed bytes.
       const result = await signed.verify({ signer: 0, extendedMode: true, checkChain: false })
-      signer = result.signerCertificate ?? null
       const inner = signed.encapContentInfo.eContent?.getValue()
       const digest = await crypto.subtle.digest('SHA-1', plain(data))
       matches = result.signatureVerified === true && !!inner && same(digest, inner)
     }
   } catch (error) {
     // PKI.js throws when what was signed doesn't match, as well as when it can't read.
-    const reason = error as { signatureVerified?: boolean | null; signerCertificate?: unknown }
+    const reason = error as { signatureVerified?: boolean | null }
     if (reason.signatureVerified === false) matches = false
     else return unreadable(span)
   }
-  signer ??=
-    signed.certificates?.find((c): c is pkijs.Certificate => c instanceof pkijs.Certificate) ?? null
+  // The certificate the signature names, not just the first in the set (it may be a CA's).
+  const signer = await signerOf(signed, info).catch(() => null)
 
   // When: a timestamp's time if one vouches for this signature, else what the signer's device said.
   let time: SignatureReport['time'] = null
@@ -169,7 +202,8 @@ export const checkSignature = async (
           }
         })()
       : null
-    if (genTime && matches) time = { at: genTime, source: 'timestamp' }
+    if (genTime && matches)
+      time = { at: genTime, source: 'timestamp', by: signer ? nameOf(signer.subject) : '' }
   } else {
     const token = info.unsignedAttrs?.attributes.find((a) => a.type === TIMESTAMP_TOKEN)
     if (token?.values[0]) {
@@ -178,7 +212,7 @@ export const checkSignature = async (
           new pkijs.ContentInfo({ schema: token.values[0] }),
           info.signature.valueBlock.valueHexView,
         )
-        if (stamped) time = { at: stamped, source: 'timestamp' }
+        if (stamped) time = { ...stamped, source: 'timestamp' }
       } catch {
         // An unreadable timestamp vouches for nothing.
       }
@@ -187,18 +221,20 @@ export const checkSignature = async (
       const attr = info.signedAttrs?.attributes.find((a) => a.type === SIGNING_TIME)
       const value = (attr?.values[0] as { toDate?: () => Date } | undefined)?.toDate?.()
       const at = value ?? pdfDate(span.claimedTime)
-      if (at && Number.isFinite(at.getTime())) time = { at, source: 'device' }
+      if (at && Number.isFinite(at.getTime())) time = { at, source: 'device', by: '' }
     }
   }
 
-  const when = time?.at ?? new Date()
-  const idDates: SignatureReport['idDates'] = !signer
-    ? 'ok'
-    : when < signer.notBefore.value
-      ? 'not-yet'
-      : when > signer.notAfter.value
-        ? 'expired'
-        : 'ok'
+  // With no time at all, there's nothing to hold the ID's dates against.
+  const when = time?.at
+  const idDates: SignatureReport['idDates'] =
+    !signer || !when
+      ? 'ok'
+      : when < signer.notBefore.value
+        ? 'not-yet'
+        : when > signer.notAfter.value
+          ? 'expired'
+          : 'ok'
   return {
     kind,
     verdict: !matches ? 'changed' : span.wholeFile ? 'intact' : 'added-to',

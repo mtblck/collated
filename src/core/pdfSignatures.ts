@@ -175,8 +175,10 @@ export const findSignatures = (bytes: Uint8Array): SignatureSpan[] => {
     if (a !== 0 || b <= 0 || c <= b || d < 0 || c + d > bytes.length || seen.has(key)) continue
     if (bytes[b] !== 0x3c || bytes[c - 1] !== 0x3e) continue
     seen.add(key)
-    const hex = latin1(bytes.subarray(b + 1, c - 1)).replace(/\s+/g, '')
-    if (!/^[0-9a-f]*$/i.test(hex) || hex.length % 2 !== 0) continue
+    const digits = latin1(bytes.subarray(b + 1, c - 1)).replace(/\s+/g, '')
+    if (!/^[0-9a-f]*$/i.test(digits)) continue
+    // A missing last digit counts as 0.
+    const hex = digits.length % 2 ? `${digits}0` : digits
     const der = new Uint8Array(hex.length / 2)
     for (let k = 0; k < der.length; k++) der[k] = parseInt(hex.slice(k * 2, k * 2 + 2), 16)
     const length = derLength(der)
@@ -246,8 +248,11 @@ export interface SignatureReport {
   issuer: string
   /** The ID names itself as its issuer: anyone could have made it. */
   selfMade: boolean
-  /** When it was signed, and who says so. */
-  time: { at: Date; source: 'device' | 'timestamp' } | null
+  /**
+   * When it was signed, and who says so: the signer's clock, or a timestamp
+   * whose own signature checks out, by `by` (a service Collated can't vouch for).
+   */
+  time: { at: Date; source: 'device' | 'timestamp'; by: string } | null
   /** When the signing time fell outside the ID's dates. */
   idDates: 'ok' | 'expired' | 'not-yet'
   reason: string

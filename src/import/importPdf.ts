@@ -372,6 +372,7 @@ export const importPdf = async (
       )
     }
     let kept: Uint8Array | null = bytes
+    const unlocked = asked.password !== null
     if (asked.password !== null) {
       kept = unlock ? await unlock(bytes, asked.password).catch(() => null) : null
       asked.password = null
@@ -406,6 +407,7 @@ export const importPdf = async (
           byteLength: kept.byteLength,
           capturedAt: file.lastModified,
           ...(form ? { form: true as const } : {}),
+          ...(unlocked ? { unlocked: true as const } : {}),
         })
       } else {
         // Locked, and pdf-lib couldn't copy it: keep what pdf.js draws.

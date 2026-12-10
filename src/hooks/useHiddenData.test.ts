@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { asset, page } from '../../tests/helpers'
 import type { HiddenItem } from '../core/hiddenData'
 import { blankPage, type Asset, type Slot } from '../core/model'
-import { hiddenFiles, useHiddenData, type InspectPdf } from './useHiddenData'
+import { hiddenFiles, signatureFiles, useHiddenData, type InspectPdf } from './useHiddenData'
 
 const assets: Record<string, Asset> = {
   p1: asset('p1', { format: 'pdf', bytesId: 'doc', pdfPage: 0, name: 'report · p1' }),
@@ -17,6 +17,30 @@ const slot = (assetId: string): Slot => {
 }
 const author: HiddenItem = { label: 'Author', value: 'Jordan', after: 'Left out' }
 
+describe('signatureFiles (#220)', () => {
+  it('lists only PDFs, saying which are unlocked copies', () => {
+    const locked = {
+      ...assets,
+      l1: asset('l1', {
+        format: 'pdf',
+        bytesId: 'lk',
+        pdfPage: 0,
+        name: 'lease.pdf',
+        unlocked: true,
+      }),
+    }
+    expect(
+      signatureFiles([page('a', 'p1'), page('b', 'photo'), page('c', 'l1')], locked).map((f) => [
+        f.name,
+        f.unlocked,
+      ]),
+    ).toEqual([
+      ['report', false],
+      ['lease.pdf', true],
+    ])
+  })
+})
+
 describe('hiddenFiles', () => {
   it('lists each file once, in page order, named as it came in', () => {
     const pages = [
@@ -26,9 +50,9 @@ describe('hiddenFiles', () => {
       page('d', 'p1'),
     ]
     expect(hiddenFiles(pages, assets)).toEqual([
-      { bytesId: 'doc', name: 'report', format: 'pdf', converted: false },
-      { bytesId: 'photo', name: 'photo.jpg', format: 'jpeg', converted: false },
-      { bytesId: 'shot', name: 'shot.png', format: 'png', converted: false },
+      { bytesId: 'doc', name: 'report', format: 'pdf', converted: false, unlocked: false },
+      { bytesId: 'photo', name: 'photo.jpg', format: 'jpeg', converted: false, unlocked: false },
+      { bytesId: 'shot', name: 'shot.png', format: 'png', converted: false, unlocked: false },
     ])
   })
   it('lists a multi-page TIFF once, and says converted pictures kept only their pixels', () => {
@@ -38,8 +62,8 @@ describe('hiddenFiles', () => {
       heic: asset('heic', { name: 'IMG_0001.HEIC' }),
     }
     expect(hiddenFiles([page('a', 't1'), page('b', 't2'), page('c', 'heic')], tiff)).toEqual([
-      { bytesId: 't1', name: 'scan', format: 'png', converted: true },
-      { bytesId: 'heic', name: 'IMG_0001.HEIC', format: 'jpeg', converted: true },
+      { bytesId: 't1', name: 'scan', format: 'png', converted: true, unlocked: false },
+      { bytesId: 'heic', name: 'IMG_0001.HEIC', format: 'jpeg', converted: true, unlocked: false },
     ])
   })
 })

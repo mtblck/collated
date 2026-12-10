@@ -37,6 +37,19 @@ export const LICENSE_FILES: Record<string, string> = {
   // The TIFF decoder and its inflate (#113): MIT, with no notice in the bundle.
   'UTIF-LICENSE.txt': fromPackage('utif2', 'LICENSE'),
   'pako-LICENSE.txt': fromPackage('pako', 'LICENSE'),
+  // Checking digital signatures (#220): BSD-3-Clause and MIT, notices to keep.
+  'pkijs-LICENSE.txt': fromPackage('pkijs', 'LICENSE'),
+  'asn1js-LICENSE.txt': fromPackage('asn1js', 'LICENSE'),
+  'bytestreamjs-LICENSE.txt': fromPackage('bytestreamjs', 'LICENSE'),
+  // @noble/hashes doesn't export its package.json; it sits beside the others.
+  'noble-hashes-LICENSE.txt': join(
+    dirname(fromPackage('pkijs', 'package.json')),
+    '..',
+    '@noble',
+    'hashes',
+    'LICENSE',
+  ),
+  'peculiar-utils-LICENSE.txt': fromPackage('@peculiar/utils', 'LICENSE'),
   // Arimo, embedded in PDF/A exports (#116), vendored with scripts/make-archive-font.py.
   'arimo-OFL.txt': vendored('arimo-OFL.txt'),
   'tesseract-worker-NOTICES.txt': fromPackage('tesseract.js', 'dist/worker.min.js.LICENSE.txt'),

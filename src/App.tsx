@@ -2282,7 +2282,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   // More menu, or the check-signatures task page.
   const [signaturesOpen, setSignaturesOpen] = useState(false)
   const readSignatures = useCallback(async (file: HiddenFile) => {
-    if (file.format !== 'pdf' || file.converted) return []
+    // An unlocked copy isn't the file that was signed (the dialog says so).
+    if (file.format !== 'pdf' || file.converted || file.unlocked) return []
     const { checkPdfSignatures } = await import('./import/pdfSignatures')
     return checkPdfSignatures(assetStore.get(file.bytesId))
   }, [])

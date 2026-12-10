@@ -13,6 +13,8 @@ export interface HiddenFile {
    * locked PDF's pages): only its pixels were kept, so there's nothing to read.
    */
   converted: boolean
+  /** A PDF that needed a password: what's kept is Collated's unlocked copy (#220). */
+  unlocked: boolean
 }
 
 /** Reads a PDF's hidden data (import/hiddenData.ts, loaded only when used). */
@@ -46,6 +48,7 @@ export const hiddenFiles = (
         name: fileName(asset),
         format: asset.format,
         converted: !keptAsIs(asset),
+        unlocked: asset.unlocked === true,
       })
     }
   }
