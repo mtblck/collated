@@ -59,6 +59,39 @@ describe('checking a PDF’s signatures (#220)', () => {
     expect(report?.verdict).toBe('unreadable')
   })
 
+  it('dates a signature by a timestamp token only when the token is over that signature', async () => {
+    const [stamped] = await checkPdfSignatures(fixture('signed-timestamped'))
+    expect(stamped).toMatchObject({ verdict: 'intact', signer: 'Ana Garcia' })
+    expect(stamped?.time).toMatchObject({ source: 'timestamp', by: 'Collated test TSA' })
+    // A real token, but over some other signature: it vouches for nothing here.
+    const [wrong] = await checkPdfSignatures(fixture('signed-wrong-timestamp'))
+    expect(wrong?.verdict).toBe('intact')
+    expect(wrong?.time?.source).toBe('device')
+  })
+
+  it('reads a document timestamp as a timestamp, not a signature', async () => {
+    const [report, ...rest] = await checkPdfSignatures(fixture('timestamp'))
+    expect(rest).toEqual([])
+    expect(report).toMatchObject({
+      kind: 'timestamp',
+      verdict: 'intact',
+      signer: 'Collated test TSA',
+    })
+    expect(report?.time).toMatchObject({ source: 'timestamp', by: 'Collated test TSA' })
+  })
+
+  it('finds the signer by key id as well as by issuer and serial', async () => {
+    const [report] = await checkPdfSignatures(fixture('signed-keyid'))
+    expect(report).toMatchObject({ verdict: 'intact', signer: 'Ana Garcia' })
+  })
+
+  it('checks older adbe.pkcs7.sha1 signatures, and catches a change in one', async () => {
+    const [intact] = await checkPdfSignatures(fixture('signed-sha1'))
+    expect(intact).toMatchObject({ verdict: 'intact', signer: 'Ana Garcia' })
+    const [tampered] = await checkPdfSignatures(fixture('signed-sha1-tampered'))
+    expect(tampered).toMatchObject({ verdict: 'changed', signer: 'Ana Garcia' })
+  })
+
   it('reads PDF strings, dates and DER lengths', () => {
     expect(pdfStringAt('/Name (A \\(B\\) \\101)', 6)).toBe('A (B) A')
     expect(pdfStringAt(' <FEFF0041004E>', 0)).toBe('AN')
