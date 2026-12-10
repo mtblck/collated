@@ -24,6 +24,7 @@ It compares the words each PDF holds, the ones you could select and copy, in rea
 - Text that only moved, to the next page or a new line, isn't a change.
 - A change only in layout, colour, a picture or a signature drawn on the page isn't listed.
 - Curly and straight quotes and dashes count as the same; capitals and other punctuation don't.
+- A hyphen between letters is left out, so a word split across two lines still matches: "non-refundable" and "nonrefundable" count as the same.
 - A scan or photo has no words until they're read. Export it with **Make text searchable** first, then compare that PDF.
 - Two files that share almost no words are too different to compare word by word, and Collated says so.
 
