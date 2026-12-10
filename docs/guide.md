@@ -20,3 +20,7 @@ Collated turns a stack of scanned pages or phone photos into one PDF. You add th
 - [Accessibility](guide/accessibility.md): what we test, what falls short, and how to report a problem.
 - [Who makes Collated](guide/about.md): who's behind it, why, and how to get in touch.
 - [Collated and the upload sites](guide/compare.md): how Collated compares with iLovePDF, Smallpdf, PDF24 and Sejda, and what it doesn't do yet.
+- [Is it safe to upload PDFs?](guide/is-it-safe-to-upload.md): what happens when you upload, what has gone wrong, and how to choose a tool.
+- [PDF tools for renters](guide/for-renters.md): ID, payslips and the lease in one PDF, with what they don't need blacked out.
+- [PDF tools for students](guide/for-students.md): photos of your work into one PDF under the upload limit.
+- [PDF tools for small offices](guide/for-small-offices.md): client paperwork scanned, redacted, stamped and numbered without uploading it.

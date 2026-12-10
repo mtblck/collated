@@ -7,7 +7,7 @@ order: 13
 
 _Checked December 2026._
 
-Most free PDF sites work by uploading your files to their servers, doing the job there and keeping a copy for a while so you can download the result. Collated does the job in your browser instead, so your files never leave your device. Here is how that compares, from what each service says on its own pages, with a link to each page we read. Their plans and policies change, so follow the links for the current terms.
+Most free PDF sites work by uploading your files to their servers, doing the job there and keeping a copy for a while so you can download the result. Collated does the job in your browser instead, so your files never leave your device. Here is how that compares, from what each service says on its own pages, with a link to each page we read. Their plans and policies change, so follow the links for the current terms. For what has gone wrong with upload sites before, see [Is it safe to upload PDFs?](is-it-safe-to-upload.md).
 
 ## Collated
 
