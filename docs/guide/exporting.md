@@ -59,11 +59,11 @@ Adds a number to every page: bottom centre, bottom right or top right, starting 
 
 ## Header and footer
 
-**Header and footer** puts a line of text in the top or bottom margin of every page, at the left, centre or right. Type `{page}` for the page's number (counted like page numbers, from their start), `{pages}` for the last page's number, `{date}` for the day you export (as 2026-12-10) and `{file}` for the file's name, such as `Page {page} of {pages}`. Text too long for its place is made smaller to fit. Where it shares a place with the page number or a Bates number, they go on one line in that order.
+**Header and footer** puts a line of text in the top or bottom margin of every page, at the left, centre or right. Type `{page}` for the page's number (counted like page numbers, from their start), `{pages}` for the last page's number, `{date}` for the day you export (as 2026-12-10) and `{file}` for the PDF's file name without `.pdf` (with JPG or PNG, the name the PDF would have), such as `Page {page} of {pages}`. Text too long for its place is made smaller to fit, and cut short with … if it still runs into the text beside it. Where it shares a place with the page number or a Bates number, they go on one line in that order.
 
 ## Bates numbers
 
-**Bates numbers** stamp every page with a prefix, a number padded with zeros and an optional suffix, such as `ABC000001`, as legal documents are numbered. Choose the prefix, the number to start at, how many digits, and where it goes; the first page's number shows under the options. When you split the export, the numbers carry on from one file to the next.
+**Bates numbers** stamp every page with a prefix, a number padded with zeros and an optional suffix, such as `ABC000001`, as legal documents are numbered. Choose the prefix, the number to start at, how many digits, and where it goes; the first page's number shows under the options. Pages are numbered in the order they're saved: with **Selected pages** or a split, only the pages saved count, and the numbers carry on from one file to the next. The pages on screen show the numbers for the whole document.
 
 The header and footer text and the Bates numbers belong to this document: they aren't remembered for the next one. Like the watermark, they're written with the PDF's built-in font, so they take Latin letters, including accents.
 

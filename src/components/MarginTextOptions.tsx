@@ -108,7 +108,7 @@ export const MarginTextOptions = ({
             <p id={`${id}-margin-hint`} className="text-xs text-ink-muted">
               Type <code>{'{page}'}</code>, <code>{'{pages}'}</code>, <code>{'{date}'}</code> or{' '}
               <code>{'{file}'}</code> for the page’s number, the last page’s number, the day you
-              export and the file’s name. Not kept for your next document.
+              export and the PDF’s file name. Not kept for your next document.
             </p>
           </div>
         )}
@@ -210,7 +210,7 @@ export const MarginTextOptions = ({
                 ))}
               </select>
             </div>
-            <p className="text-xs text-ink-muted" aria-live="polite">
+            <p className="text-xs text-ink-muted">
               First page: <span className="font-medium text-ink">{batesText(bates, 0)}</span>.
               {splitting ? ' The numbers carry on across the files.' : ''} Not kept for your next
               document.
@@ -218,11 +218,10 @@ export const MarginTextOptions = ({
           </div>
         )}
       </div>
-      {problem && (
-        <p className="mt-2 text-xs text-accent" role="status">
-          {problem}
-        </p>
-      )}
+      {/* Always there, so a problem that appears is announced. */}
+      <p className={problem ? 'mt-2 text-xs text-accent' : 'sr-only'} role="status">
+        {problem}
+      </p>
     </>
   )
 }

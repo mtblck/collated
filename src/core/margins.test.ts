@@ -114,6 +114,17 @@ describe('marginMarks', () => {
     expect(marks.map((m) => m.text)).toEqual([['Confidential', 'X009', '3'].join(JOIN)])
   })
 
+  it('composes accents, so the font can write them', () => {
+    const marks = marginMarks(
+      { ...off, headerFooter: footer({ 'top-center': 'Re\u0301sume\u0301' }) },
+      0,
+      facts,
+      letter,
+      0,
+    )
+    expect(marks[0]?.text).toBe('Résumé')
+  })
+
   it('keeps one line, without control characters, and drops blank text', () => {
     const marks = marginMarks(
       { ...off, headerFooter: footer({ 'top-center': 'A\tB\nC', 'top-right': '   ' }) },
@@ -153,5 +164,10 @@ describe('marginMarks', () => {
       36,
     )
     expect(huge[0]?.size).toBe(MARGIN_MIN_SIZE)
+    // Still too wide at the smallest size: cut short to its room.
+    const cut = huge[0]
+    if (!cut) throw new Error('no mark')
+    expect(cut.text.endsWith('…')).toBe(true)
+    expect(textWidth(cut.text, cut.size)).toBeLessThanOrEqual((612 - 36 - 16) / 3)
   })
 })

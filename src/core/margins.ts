@@ -71,11 +71,24 @@ export const fillPlaceholders = (
   text.replace(/\{(page|pages|date|file)\}/g, (_, key: keyof typeof values) => String(values[key]))
 
 /**
+ * The text, cut short with an ellipsis if it's still wider than `room` at
+ * `size`, so it doesn't run into its neighbours. Left whole when that would
+ * leave less than three characters (a page number on a tiny page).
+ */
+const fitWithin = (text: string, size: number, room: number) => {
+  if (textWidth(text, size) <= room) return text
+  const chars = Array.from(text)
+  while (chars.length && textWidth(`${chars.join('').trimEnd()}…`, size) > room) chars.pop()
+  return chars.length < 3 ? text : `${chars.join('').trimEnd()}…`
+}
+
+/**
  * Everything printed in a page's margins (#212): the header and footer's
  * text, the Bates number and the page number, in that order where they share
  * a position. Each line sits in the margin band like page numbers do, and
  * shrinks to fit its share of the width (a third when the row has more than
- * one), down to `MARGIN_MIN_SIZE`. The preview and the export both draw
+ * one), down to `MARGIN_MIN_SIZE`; past that, a line sharing its row is
+ * cut short with an ellipsis. The preview and the export both draw
  * exactly these.
  */
 export const marginMarks = (
@@ -88,9 +101,13 @@ export const marginMarks = (
   const { pageNumbers, headerFooter, bates } = settings
   const pieces = new Map<MarginPosition, string[]>()
   const add = (at: MarginPosition, given: string) => {
-    // One line: control characters (a pasted tab or line break) go.
-    // eslint-disable-next-line no-control-regex
-    const text = given.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim()
+    // One line, composed: control characters (a pasted tab or line break)
+    // go, and accents join their letters as the font has them.
+    const text = given
+      .normalize('NFC')
+      // eslint-disable-next-line no-control-regex
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .trim()
     if (text) pieces.set(at, [...(pieces.get(at) ?? []), text])
   }
   if (headerFooter.show) {
@@ -112,13 +129,14 @@ export const marginMarks = (
   for (const at of MARGIN_POSITIONS) {
     const said = pieces.get(at)
     if (!said) continue
-    const text = said.join(JOIN)
+    const joined = said.join(JOIN)
     const [row, side] = at.split('-') as ['top' | 'bottom', 'left' | 'center' | 'right']
     const shared = MARGIN_POSITIONS.filter((p) => p.startsWith(row) && pieces.has(p)).length > 1
     const room = shared ? (across - 2 * GAP) / 3 : across
-    const width = textWidth(text, NUMBER_SIZE)
+    const width = textWidth(joined, NUMBER_SIZE)
     const size =
       width > room ? Math.max(MARGIN_MIN_SIZE, (NUMBER_SIZE * room) / width) : NUMBER_SIZE
+    const text = shared ? fitWithin(joined, size, room) : joined
     const baseline = row === 'top' ? inset + size / 3 : page.height - inset + size / 3
     const x = side === 'left' ? inset : side === 'right' ? page.width - inset : page.width / 2
     marks.push({ text, x, baseline, align: side, size })
