@@ -19,3 +19,4 @@ Collated turns a stack of scanned pages or phone photos into one PDF. You add th
 - [Troubleshooting](guide/troubleshooting.md): when something doesn't look right.
 - [Accessibility](guide/accessibility.md): what we test, what falls short, and how to report a problem.
 - [Who makes Collated](guide/about.md): who's behind it, why, and how to get in touch.
+- [Collated and the upload sites](guide/compare.md): how Collated compares with iLovePDF, Smallpdf, PDF24 and Sejda, and what it doesn't do yet.

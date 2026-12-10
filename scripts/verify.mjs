@@ -1717,6 +1717,7 @@ await context.close()
     'docs/troubleshooting/',
     'docs/accessibility/',
     'docs/about/',
+    'docs/compare/',
     'privacy/',
     'terms/',
   ]
@@ -6715,6 +6716,63 @@ for (const width of [375, 390]) {
     `every link in /llms.txt answers (${String(new Set(links).size)})`,
     broken.join(', '),
   )
+}
+
+// 66. The comparison page (#205), by touch on a 375px and a 390px phone: the
+//     footer and the All tools page lead to it (All tools to its "doesn't do
+//     yet" list), every link and button is at least 24 px each way (as step
+//     57), nothing scrolls sideways, and axe finds nothing.
+for (const width of [375, 390]) {
+  const { context, page: p } = await open({
+    viewport: { width, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  const footerLink = p.locator('footer').getByRole('link', { name: 'Compared with upload sites' })
+  await footerLink.scrollIntoViewIfNeeded()
+  await Promise.all([p.waitForURL(/\/docs\/compare\/$/), footerLink.tap()])
+  await p.waitForLoadState('networkidle')
+  check(
+    (await p.getByRole('heading', { level: 1 }).innerText()) === 'Collated and the upload sites',
+    `the footer's comparison link opens the page by touch, ${width}px`,
+  )
+  const small = await p.evaluate(() =>
+    [...document.querySelectorAll('a, button, summary, input')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect()
+        const shown = r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'
+        return shown && (r.width < 24 || r.height < 24)
+      })
+      .map((el) => {
+        const r = el.getBoundingClientRect()
+        return `${(el.textContent ?? '').trim().slice(0, 30)} ${String(Math.round(r.width))}×${String(Math.round(r.height))}`
+      }),
+  )
+  check(
+    small.length === 0,
+    `every link and button on the comparison page is at least 24 px each way, ${width}px`,
+    small.join(', '),
+  )
+  const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+  check(wide <= width, `the comparison page doesn't scroll sideways, ${width}px`, String(wide))
+  await axe(p, `comparison page, ${width}px`)
+  await p.goto(`${URL_ROOT}tools/`, { waitUntil: 'networkidle' })
+  const toolsLink = p.getByRole('link', { name: 'what Collated doesn’t do yet' })
+  await toolsLink.scrollIntoViewIfNeeded()
+  await Promise.all([
+    p.waitForURL(/\/docs\/compare\/#what-collated-doesnt-do-yet$/),
+    toolsLink.tap(),
+  ])
+  const heading = p.locator('#what-collated-doesnt-do-yet')
+  await heading.waitFor()
+  const box = await heading.boundingBox()
+  check(
+    box !== null && box.y >= 0 && box.y < 812,
+    `All tools leads to what Collated doesn't do yet, on screen, ${width}px`,
+    JSON.stringify(box),
+  )
+  await context.close()
 }
 
 checkSameOrigin()

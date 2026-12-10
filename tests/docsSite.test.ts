@@ -256,6 +256,42 @@ describe('llms.txt (#207)', () => {
   })
 })
 
+describe('Comparison page (#205)', () => {
+  const spec = PAGES.find((p) => p.url === '/docs/compare/')
+  if (!spec) throw new Error('no comparison page in PAGES')
+  const { html } = renderPage(spec, '/assets/x.css')
+  const body = html.slice(html.indexOf('<main'), html.indexOf('</main>'))
+
+  it('is dated, and every link out goes to the service it describes or to Collated', () => {
+    expect(body).toMatch(/Checked [A-Z][a-z]+ 20\d\d/)
+    const out = [...body.matchAll(/href="(https:[^"]+)"/g)].map(
+      ([, href = '']) => new URL(href).host,
+    )
+    expect(out.length).toBeGreaterThan(10)
+    for (const host of out) {
+      expect([
+        'www.ilovepdf.com',
+        'smallpdf.com',
+        'tools.pdf24.org',
+        'www.sejda.com',
+        'github.com',
+      ]).toContain(host)
+    }
+  })
+
+  it('says what Collated does not do yet, and names the trademarks', () => {
+    expect(body).toContain('id="what-collated-doesnt-do-yet"')
+    expect(body).toMatch(/trademarks of their owners/)
+  })
+
+  it('is linked from the footer and the All tools page', () => {
+    expect(FOOTER.flatMap((c) => c.links.map((l) => l.href))).toContain('/docs/compare/')
+    expect(renderToolsPage('/assets/x.css').html).toContain(
+      'href="/docs/compare/#what-collated-doesnt-do-yet"',
+    )
+  })
+})
+
 describe('All tools page (#203)', () => {
   const { html, url } = renderToolsPage('/assets/x.css')
   const body = html.slice(html.indexOf('<main'), html.indexOf('</main>'))

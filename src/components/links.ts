@@ -28,6 +28,8 @@ export const PRIVACY_URL = `${BASE}privacy/`
 /** How to check that files never leave the device (#200). */
 export const CHECK_URL = `${DOCS_URL}check-it-yourself/`
 export const TERMS_URL = `${BASE}terms/`
+/** How Collated compares with the upload-based PDF sites (#205). */
+export const COMPARE_URL = `${DOCS_URL}compare/`
 /** The privacy notice's section on counting (#199). */
 export const COUNTED_URL = `${PRIVACY_URL}#what-we-count-and-why`
 /** The accessibility statement and who makes Collated (#206). */
@@ -65,6 +67,7 @@ export const FOOTER: readonly { title: string; links: readonly FooterLink[] }[] 
     links: [
       { label: 'Source code', href: SOURCE_URL, external: true },
       { label: 'Check it yourself', href: CHECK_URL },
+      { label: 'Compared with upload sites', href: COMPARE_URL },
       { label: 'Report a problem', href: ISSUES_URL, external: true },
     ],
   },
