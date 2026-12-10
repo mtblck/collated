@@ -264,7 +264,8 @@ const unescape = (html: string) =>
 describe('heading ids (#199)', () => {
   it('slug headings as GitHub does, so in-page links land', () => {
     expect(headingId('What we count, and why')).toBe('what-we-count-and-why')
-    expect(headingId('<code>Keep</code> work &amp; more')).toBe('keep-work--more')
+    expect(headingId('`Keep` work & more')).toBe('keep-work--more')
+    expect(headingId('<script>x</script> PDF/A')).toBe('scriptxscript-pdfa')
     expect(headingId('The collated_work database')).toBe('the-collated_work-database')
     const privacy = rendered.find((r) => r.page.source === 'privacy.md')
     expect(privacy?.html).toContain('<h2 id="what-we-count-and-why">')

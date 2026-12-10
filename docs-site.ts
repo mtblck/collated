@@ -167,11 +167,13 @@ const resolveLink = (from: string, href: string) => {
   return hash ? `${url}#${hash}` : url
 }
 
-/** A heading's id from its HTML, as GitHub slugs it: "What we count, and why" → what-we-count-and-why. */
-export const headingId = (html: string) =>
-  html
-    .replace(/<[^>]+>/g, '')
-    .replace(/&[a-z#0-9]+;/gi, '')
+/**
+ * A heading's id from its markdown text, as GitHub slugs it: "What we count,
+ * and why" → what-we-count-and-why. Only letters, digits, spaces, `_` and
+ * `-` survive, so nothing from the heading can reach the attribute but those.
+ */
+export const headingId = (text: string) =>
+  text
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .trim()
@@ -239,10 +241,10 @@ export const renderPage = (
     renderer: {
       // An id on each heading, as GitHub makes them, so in-page links such as
       // the privacy notice's #what-the-hosting-sees land (#199).
-      heading({ tokens, depth }) {
+      heading({ tokens, depth, text }) {
         const inner = this.parser.parseInline(tokens)
         // Repeats get -1, -2 as on GitHub; the page's own ids are taken.
-        const base = headingId(inner)
+        const base = headingId(text)
         let id = base
         for (let n = 1; usedIds.has(id); n++) id = `${base}-${String(n)}`
         usedIds.add(id)
