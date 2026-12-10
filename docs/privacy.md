@@ -15,7 +15,7 @@ We count visits and which of Collated's features are used, so we know whether pe
 
 - **Counted:** with peepless, daily totals of page views and visits: the kind of page, the kind of site a visit came from (such as a search engine), the country, and which features are used, such as saving a PDF or blacking something out. Vercel Web Analytics also records each page view with the page, the referring site, the browser and device type, and the city, without cookies.
 - **Never counted or sent:** your files, their names, the words in them, your title, your settings, or anything you type.
-- **How:** Vercel Web Analytics and peepless, an open-source counter. The details are under [What the hosting sees](#what-the-hosting-sees).
+- **How:** Vercel Web Analytics and peepless, an open-source counter. The details are under [What the hosting sees](#what-the-hosting-sees), and [Check it yourself](guide/check-it-yourself.md) shows how to see every request in your own browser.
 
 ## Your documents
 

@@ -1713,6 +1713,7 @@ await context.close()
     'docs/exporting/',
     'docs/keyboard/',
     'docs/privacy-and-security/',
+    'docs/check-it-yourself/',
     'docs/troubleshooting/',
     'privacy/',
     'terms/',
@@ -6422,11 +6423,12 @@ for (const [label, viewport] of [
       )
       check(
         got !== null &&
-          got.links.length === 3 &&
+          got.links.length === 4 &&
+          got.links.some((l) => l.href === '/docs/check-it-yourself/') &&
           got.links.some((l) => l.href === '/privacy/#what-we-count-and-why') &&
           got.links.every((l) => l.height >= 44) &&
           got.links.some((l) => l.href === '/privacy/'),
-        `/${path}: the privacy proof links to the privacy notice, what we count and the source, each at least 44px tall, ${size}`,
+        `/${path}: the privacy proof links to how to check it, the privacy notice, what we count and the source, each at least 44px tall, ${size}`,
         JSON.stringify(got?.links),
       )
       if (phone)
