@@ -36,4 +36,6 @@ One choice instead of two from search. The pages now run one small script
 of ours (same origin, under the CSP as it is). Anything that changes the
 inbox's names in sw/routes.ts changes the task pages too: they import them.
 docs/privacy.md says files wait in Cache Storage for the moment it takes
-the app to open.
+the app to open. Each carries when it was put in; the app deletes drops
+older than ten minutes when it starts (`sweepDrops`), and the page removes
+what it wrote if the rest can't be kept, and takes one choice at a time.

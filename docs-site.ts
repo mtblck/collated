@@ -341,11 +341,11 @@ export const renderTaskPage = (
           <p class="max-w-xl text-lg leading-relaxed text-ink-muted">${escape(task.lead)}</p>
           <p class="label flex items-center gap-2 text-ink-faint"><span class="inline-block size-1.5 rounded-full bg-accent" aria-hidden="true"></span>Free · no account · nothing uploaded</p>
         </div>
-        <div data-drop-zone class="task-drop relative flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border border-dashed border-control/70 bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
+        <div${task.ready === 'scan' ? '' : ' data-drop-zone'} class="task-drop relative flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border ${task.ready === 'scan' ? 'border-rule' : 'border-dashed border-control/70'} bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
           ${SHEETS}
           <p class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">${escape(task.ready === 'scan' ? 'Scan pages with your phone’s camera' : task.drop)}</p>
           <a href="${app}"${task.ready === 'scan' ? '' : ' data-task-drop'} class="min-h-12 px-6 text-base ${BUTTON}">${escape(task.ready === 'scan' ? 'Open the scanner' : task.action)}</a>
-          <p class="label text-ink-faint">PDF · JPEG · PNG · HEIC · TIFF · WebP · AVIF · GIF</p>
+          ${task.ready === 'scan' ? '' : '<p class="label text-ink-faint">PDF · JPEG · PNG · HEIC · TIFF · WebP · AVIF · GIF</p>\n          <p data-drop-status role="status" class="text-sm text-ink-muted empty:hidden"></p>'}
         </div>
       </section>
       <section aria-labelledby="how" class="flex flex-col gap-6">

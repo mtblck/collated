@@ -1,11 +1,12 @@
 // @vitest-environment node
 // Node's own File and Response: jsdom's File can't be a Response body.
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { INBOX_CACHE, NAME_HEADER, inboxKey } from '../sw/routes'
+import { AT_HEADER, DROP_TTL, INBOX_CACHE, NAME_HEADER, inboxKey } from '../sw/routes'
 import {
   listenForIncoming,
   resetIncoming,
   startIncoming,
+  sweepDrops,
   takeShared,
   type Incoming,
 } from './incoming'
@@ -163,5 +164,25 @@ describe('files arriving from outside (#73)', () => {
     expect(await takeShared('x', storage, 'drop')).toEqual([])
     expect(await takeShared('y', storage)).toEqual([])
     expect((await takeShared('x', storage)).map((f) => f.name)).toEqual(['from-another-app.jpg'])
+  })
+
+  it('sweeps drops left behind, not a share or a drop still on its way (#185)', async () => {
+    const { storage } = fakeCaches()
+    const now = 1_000_000_000
+    const inbox = await storage.open(INBOX_CACHE)
+    const put = (key: string, at?: number) =>
+      inbox.put(
+        key,
+        new Response('x', { headers: at === undefined ? {} : { [AT_HEADER]: String(at) } }),
+      )
+    await put(inboxKey('old', 0, 'drop'), now - DROP_TTL - 1)
+    await put(inboxKey('undated', 0, 'drop'))
+    await put(inboxKey('new', 0, 'drop'), now - 1000)
+    await put(inboxKey('shared', 0), now - DROP_TTL * 10)
+    await sweepDrops(storage, now)
+    expect((await inbox.keys()).map((k) => new URL(k.url).pathname)).toEqual([
+      '/drop-inbox/new/0000',
+      '/share-inbox/shared/0000',
+    ])
   })
 })

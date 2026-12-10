@@ -1769,7 +1769,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const addIncoming = useCallback(
     async (files: File[], from: 'share' | 'launch' | 'page') => {
       if (from !== 'page') trackOnce('shared_in')
+      // Restoring forgets the task; files from its page still get it readied.
+      const task = from === 'page' ? taskRef.current : null
       if (offer) await onRestore()
+      if (task) taskRef.current = task
       await addFiles(files)
     },
     [addFiles, offer, onRestore],

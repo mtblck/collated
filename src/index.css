@@ -394,6 +394,13 @@
 }
 /* The task pages' drop zone (docs-site.ts, #185) while files are dragged
    over the page, and their questions, folded. */
+.task-drop[aria-busy='true'] {
+  cursor: progress;
+}
+.task-drop[aria-busy='true'] [data-task-drop] {
+  opacity: 0.6;
+  pointer-events: none;
+}
 .task-drop[data-over] {
   border-style: solid;
   border-color: var(--c-accent);

@@ -5,11 +5,14 @@
  * Both can arrive before React has mounted, so they wait here for the app.
  */
 import {
+  AT_HEADER,
   DROP_PARAM,
+  DROP_TTL,
   INBOX_CACHE,
   NAME_HEADER,
   SHARE_PARAM,
   inInbox,
+  isDrop,
   type InboxKind,
 } from '../sw/routes'
 
@@ -63,6 +66,22 @@ export const takeShared = async (
   return files
 }
 
+/**
+ * Deletes task-page drops (#185) left behind longer than DROP_TTL: a tab
+ * closed between the page writing them and the app taking them. Newer ones
+ * may be another tab's, on its way.
+ */
+export const sweepDrops = async (storage: CacheStorage, now = Date.now()) => {
+  const inbox = await storage.open(INBOX_CACHE)
+  const old: Request[] = []
+  for (const key of await inbox.keys()) {
+    if (!isDrop(key.url)) continue
+    const at = Number((await inbox.match(key))?.headers.get(AT_HEADER))
+    if (!(now - at < DROP_TTL)) old.push(key)
+  }
+  await Promise.all(old.map((key) => inbox.delete(key)))
+}
+
 interface LaunchParams {
   files: readonly { kind: string; getFile?: () => Promise<File> }[]
 }
@@ -77,6 +96,7 @@ interface LaunchQueue {
  */
 export const startIncoming = (win: Window = window) => {
   const url = new URL(win.location.href)
+  const taking: Promise<unknown>[] = []
   // A share from another app, or files chosen on a task page (#185).
   for (const [param, kind, from] of [
     [SHARE_PARAM, 'share', 'share'],
@@ -86,13 +106,22 @@ export const startIncoming = (win: Window = window) => {
     if (id === null) continue
     url.searchParams.delete(param)
     win.history.replaceState(win.history.state, '', url.pathname + url.search + url.hash)
-    void takeShared(id, win.caches, kind)
+    const take = takeShared(id, win.caches, kind)
       .catch((error: unknown) => {
         console.error(error)
         return []
       })
       .then((files) => {
         deliver(files.length > 0 ? { files, from } : { empty: from })
+      })
+    taking.push(take)
+  }
+  // After this visit's own files are out of the inbox.
+  if ('caches' in win) {
+    void Promise.allSettled(taking)
+      .then(() => sweepDrops(win.caches))
+      .catch((error: unknown) => {
+        console.error(error)
       })
   }
   const queue = (win as Window & { launchQueue?: LaunchQueue }).launchQueue

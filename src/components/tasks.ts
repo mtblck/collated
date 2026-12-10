@@ -182,7 +182,7 @@ export const TASKS: readonly Task[] = [
 export const QUESTIONS: readonly { question: string; answer: string }[] = [
   {
     question: 'Is it free?',
-    answer: 'Yes. There’s no account to make, and nothing is added to your PDF.',
+    answer: 'Yes. There’s no account to make, and no watermark on your PDF.',
   },
   {
     question: 'Are my files uploaded?',
