@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- The home page and every tool page show four facts at a glance: 0 bytes of your files uploaded, free, no account, and offline once loaded, with links to the privacy notice and the source code to check them (#198).
 - Each tool page answers questions about its own job, such as which pictures JPG to PDF takes or whether a blacked-out word can be copied, and search engines can read them as an FAQ (#197).
 - Make text searchable now reads PDFs of scanned pages too: a PDF page that is only a picture, with no text in it, gets searchable, copyable text like your photos, and still goes into the file as it was (#194).
 - Eight more tool pages: PDF to JPG, Split a PDF, Black out (redact) a PDF, Make scans searchable (OCR), Password-protect a PDF, Watermark a PDF, Print a PDF as a booklet and Convert to PDF/A. Most open Collated ready for the job, such as with JPG chosen in Export or the Black out button at hand, and say what they set, for that work only (#186).
