@@ -6448,6 +6448,13 @@ for (const [label, viewport] of [
 //     you type, says how many match, clears on Escape and is focused by /;
 //     without scripts the whole list is there and the field stays hidden.
 {
+  // Every task page, from the sitemap: the pages that aren't the app, All
+  // tools, the guide or the legal pages.
+  const sitemapXml = await (await fetch(`${URL_ROOT}sitemap.xml`)).text()
+  const tools = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)]
+    .map((m) => new URL(m[1]).pathname)
+    .filter((path) => !/^\/((tools|docs|privacy|terms)\/.*)?$/.test(path)).length
+  check(tools >= 24, `the sitemap lists every task page (${String(tools)})`)
   for (const viewport of [
     { width: 320, height: 700 },
     { width: 390, height: 844 },
@@ -6463,7 +6470,7 @@ for (const [label, viewport] of [
       as.map((a) => Math.round(a.getBoundingClientRect().height)),
     )
     check(
-      sizes.length === 24 && sizes.every((h) => h >= 44),
+      sizes.length === tools && sizes.every((h) => h >= 44),
       `/tools/ lists every tool, each at least 44px tall, ${size}`,
       JSON.stringify(sizes),
     )
@@ -6490,7 +6497,7 @@ for (const [label, viewport] of [
     const status = (await p.locator('[data-tool-count]').textContent())?.trim()
     check(
       JSON.stringify(shown) === JSON.stringify(['/password-protect-pdf/', '/unlock-pdf/']) &&
-        status === '2 of 24 tools match' &&
+        status === `2 of ${String(tools)} tools match` &&
         (await p.locator('main h2:visible').count()) === 1,
       `typing narrows the tools and their groups, and says how many match, ${size}`,
       `${JSON.stringify(shown)} ${String(status)}`,
@@ -6506,7 +6513,7 @@ for (const [label, viewport] of [
     await p.keyboard.press('Escape')
     check(
       (await field.inputValue()) === '' &&
-        (await cards.evaluateAll((as) => as.filter((a) => a.checkVisibility()).length)) === 24,
+        (await cards.evaluateAll((as) => as.filter((a) => a.checkVisibility()).length)) === tools,
       `Escape clears the search and shows every tool again, ${size}`,
     )
     await axe(p, `All tools, ${size}`)
@@ -6515,7 +6522,7 @@ for (const [label, viewport] of [
   const { context, page: p } = await open({ javaScriptEnabled: false })
   await p.goto(`${URL_ROOT}tools/`)
   check(
-    (await p.locator('main [data-tool] a:visible').count()) === 24 &&
+    (await p.locator('main [data-tool] a:visible').count()) === tools &&
       !(await p.locator('#tool-search').isVisible()),
     'without scripts, /tools/ lists every tool and hides the search it can’t run',
   )
