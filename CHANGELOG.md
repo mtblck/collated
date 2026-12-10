@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Make text searchable now reads PDFs of scanned pages too: a PDF page that is only a picture, with no text in it, gets searchable, copyable text like your photos, and still goes into the file as it was (#194).
 - Eight more tool pages: PDF to JPG, Split a PDF, Black out (redact) a PDF, Make scans searchable (OCR), Password-protect a PDF, Watermark a PDF, Print a PDF as a booklet and Convert to PDF/A. Most open Collated ready for the job, such as with JPG chosen in Export or the Black out button at hand, and say what they set, for that work only (#186).
 - The tool pages (JPG to PDF, Merge PDF and the rest) take your files where you land: choose them with the button or drop them anywhere on the page, and Collated opens with them in, ready for that job. Each page also shows its steps as cards and answers common questions (#185).
 - Search engines can read what Collated is, a free web app, and each tool page's steps as a how-to, so results can show them (#182).

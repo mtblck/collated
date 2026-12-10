@@ -6,7 +6,7 @@ import { displayedToBlob } from './filterCanvas'
 import { recognizeWords } from './ocr'
 
 /** OCR reads at up to this many pixels on the long side: ~300 dpi for Letter. */
-const OCR_EDGE = 2600
+export const OCR_EDGE = 2600
 
 /**
  * A page's words, recognised from its full-resolution image as displayed
@@ -36,15 +36,20 @@ export const forgetPageWords = () => {
   cache.clear()
 }
 
+/** A PDF page drawn upright and uncropped, or a function that draws it. */
+export type Drawing = Uint8Array | (() => Promise<Uint8Array>)
+
 /**
  * `drawn`: a PDF page exported as a drawing (it hides a layer, see
  * export/layered.ts) is read from that drawing, which is upright and uncropped.
+ * A function draws it only when the words aren't known yet: a PDF page that's
+ * only a picture (#194) is drawn just to be read.
  */
 export const pageWords = (
   asset: Asset,
   page: Pick<Page, 'corners' | 'turns' | 'angle' | 'redactions'>,
   language: OcrLanguage,
-  drawn?: Uint8Array,
+  drawn?: Drawing,
 ): Promise<OcrWord[]> => {
   const rotation = pageRotation(page)
   const corners = drawn ? null : page.corners
@@ -57,7 +62,8 @@ export const pageWords = (
     return hit.words
   }
   const words = (async () => {
-    const bytes = drawn ?? assetStore.get(asset.bytesId)
+    const bytes =
+      typeof drawn === 'function' ? await drawn() : (drawn ?? assetStore.get(asset.bytesId))
     const { blob, width, height } = await displayedToBlob(
       new Blob([bytes as Uint8Array<ArrayBuffer>]),
       corners,

@@ -27,14 +27,14 @@ import { pageOrientation } from './lib/orientation'
 import { describeAutoRotate, uprightTurns, type Osd } from './core/orientation'
 import type { PaperGuess } from './core/paper'
 import type { Quad } from './core/perspective'
-import { forgetPageWords, pageWords } from './lib/pageText'
+import { OCR_EDGE, forgetPageWords, pageWords, type Drawing } from './lib/pageText'
 import { forgetPageThumbs } from './hooks/usePageThumb'
 import { useTouchDevice } from './hooks/useTouchDevice'
 import { NARROW, PHONE, useMediaQuery } from './hooks/useMediaQuery'
 import { IconButton } from './components/controls'
 import { cx } from './components/cx'
 import { CloseIcon } from './components/Icons'
-import { forgetLayered, layeredImage } from './export/layered'
+import { forgetLayered, layeredImage, pictureOnlyPage } from './export/layered'
 import type { OcrWord } from './core/textLayer'
 import type { OcrLanguage } from './core/ocrLanguages'
 import type { SplitPart } from './core/splitBuild'
@@ -144,19 +144,24 @@ export interface AppDeps {
   detectOrientation: (asset: Asset, picture: Slot) => Promise<Osd | null>
   /**
    * Recognises a page's words in `language` (fractions of its content image); from
-   * `drawn` instead for a PDF page exported as a drawing.
+   * `drawn` instead for a PDF page exported as a drawing, or a picture-only one (#194).
    */
   recognizeText: (
     asset: Asset,
     page: Slot,
     language: OcrLanguage,
-    drawn?: Uint8Array,
+    drawn?: Drawing,
   ) => Promise<OcrWord[]>
   /**
    * A PDF page drawn as the preview shows it, if it hides a layer (else
    * null), or whatever it hides with `force`.
    */
   drawnPage: (asset: Asset, force?: boolean) => Promise<Uint8Array | null>
+  /**
+   * A PDF page with no text of its own (a picture of a page, #194), as a
+   * function that draws it for OCR; null if it has text.
+   */
+  pictureOnlyPage: (asset: Asset) => Promise<(() => Promise<Uint8Array>) | null>
   storage: Pick<Storage, 'getItem' | 'setItem'> | undefined
   locale: string
   /** Loads the export code ahead of time (see exportPdf.ts). */
@@ -204,6 +209,7 @@ const defaultDeps = (): AppDeps => ({
   detectOrientation: pageOrientation,
   recognizeText: pageWords,
   drawnPage: (asset, force) => layeredImage(asset, force),
+  pictureOnlyPage: (asset) => pictureOnlyPage(asset, OCR_EDGE),
   storage: safeStorage(),
   locale: navigator.language,
   prepareExport,
@@ -1078,13 +1084,22 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     setSupportNote(false)
     try {
       // OCR first, page by page, so progress is visible. Vector PDF pages
-      // are skipped (their text is real); one that hides a layer, or any
-      // for PDF/A, is exported as a drawing, so it's read from that drawing (#52).
+      // with text are skipped (their text is real); one that hides a layer, or
+      // any for PDF/A, is exported as a drawing, so it's read from that
+      // drawing (#52); one that's only a picture is read from a drawing too,
+      // but goes in as it is (#194).
       let text: Record<string, OcrWord[]> | undefined
       if (settings.ocr) {
         text = {}
         // Each picture of a combined page is read on its own (#76).
-        const readable: { key: string; slot: Slot; asset: Asset; drawn?: Uint8Array }[] = []
+        const readable: {
+          key: string
+          slot: Slot
+          asset: Asset
+          drawn?: Drawing
+          /** Read only to add words (#194): if that fails, it goes in without. */
+          optional?: boolean
+        }[] = []
         // PDF/A draws every PDF page first (#116): count them, so the wait shows.
         const pdfSlots = settings.pdfa
           ? exportPages.flatMap(picturesOf).filter((s) => assets[s.assetId]?.format === 'pdf')
@@ -1105,13 +1120,19 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
               // PDF/A draws every PDF page (#116).
               const drawn = await deps.drawnPage(asset, settings.pdfa || isRedacted(slot))
               if (drawn) readable.push({ key, slot, asset, drawn })
+              else {
+                if (!pdfSlots) setStatus('Looking for PDF pages with no text…')
+                const picture = await deps.pictureOnlyPage(asset)
+                if (picture) readable.push({ key, slot, asset, drawn: picture, optional: true })
+              }
             }
           }
         }
-        for (const [i, { key, slot, asset, drawn }] of readable.entries()) {
+        for (const [i, { key, slot, asset, drawn, optional }] of readable.entries()) {
           setStatus(`Reading text on picture ${i + 1} of ${readable.length}…`)
           setExporting({ busy: true, done: i, total: readable.length, phase: 'ocr' })
-          text[key] = await deps.recognizeText(asset, slot, settings.ocrLanguage, drawn)
+          const reading = deps.recognizeText(asset, slot, settings.ocrLanguage, drawn)
+          text[key] = await (optional ? reading.catch(() => []) : reading)
         }
       }
       // Pages the export finds it must draw after all are read then.

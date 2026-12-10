@@ -77,6 +77,14 @@ const setup = (overrides: Partial<AppDeps> = {}) => {
     drawnPage: vi.fn((a: { name: string }) =>
       Promise.resolve(a.name.startsWith('layers') ? new Uint8Array([0xff, 0xd8, 7]) : null),
     ),
+    // PDF pages named "picture" have no text of their own (#194).
+    pictureOnlyPage: vi.fn((a: { name: string }) =>
+      Promise.resolve(
+        a.name.startsWith('picture')
+          ? () => Promise.resolve(new Uint8Array([0xff, 0xd8, 8]))
+          : null,
+      ),
+    ),
     recognizeText: vi.fn(() =>
       Promise.resolve([{ text: 'Hello', x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.15, baseline: 0.15 }]),
     ),
@@ -1603,6 +1611,50 @@ describe('App', () => {
       // Then back to building: the status doesn't stay on reading.
       expect(status()).toHaveTextContent('Building PDF…')
     }
+  })
+
+  it('reads PDF pages that are only pictures, from a drawing, and still copies them (#194)', async () => {
+    const exportPdf = vi.fn<AppDeps['exportPdf']>(() =>
+      Promise.resolve({ blob: new Blob(['%PDF']), compression: null, fits: true }),
+    )
+    const { user, deps, upload } = setup({ exportPdf })
+    await upload('picture-scan.pdf', 'form.pdf')
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Make text searchable (OCR)', hidden: true }),
+    )
+    await user.click(exportButton())
+    await waitFor(() => {
+      expect(exportPdf).toHaveBeenCalled()
+    })
+    // picture-scan.pdf's three pages are read, from a drawing; form.pdf's text is its own.
+    const calls = vi.mocked(deps.recognizeText ?? vi.fn()).mock.calls
+    expect(calls).toHaveLength(3)
+    expect(calls.map((call) => (call[0] as { name: string }).name.slice(0, 7))).toEqual([
+      'picture',
+      'picture',
+      'picture',
+    ])
+    expect(calls.every((call) => typeof call[3] === 'function')).toBe(true)
+    expect(Object.keys(exportPdf.mock.calls[0]?.[2]?.text ?? {})).toHaveLength(3)
+  })
+
+  it('exports a picture-only PDF page without words if it can’t be read (#194)', async () => {
+    const exportPdf = vi.fn<AppDeps['exportPdf']>(() =>
+      Promise.resolve({ blob: new Blob(['%PDF']), compression: null, fits: true }),
+    )
+    const { user, upload } = setup({
+      exportPdf,
+      recognizeText: vi.fn(() => Promise.reject(new Error('canvas too big'))),
+    })
+    await upload('picture-scan.pdf')
+    await user.click(
+      await screen.findByRole('checkbox', { name: 'Make text searchable (OCR)', hidden: true }),
+    )
+    await user.click(exportButton())
+    await waitFor(() => {
+      expect(exportPdf).toHaveBeenCalled()
+    })
+    expect(Object.values(exportPdf.mock.calls[0]?.[2]?.text ?? {})).toEqual([[], [], []])
   })
 
   it('shows an error if the export fails and stays usable', async () => {

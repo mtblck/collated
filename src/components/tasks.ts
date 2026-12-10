@@ -281,7 +281,7 @@ export const TASKS: readonly Task[] = [
     ],
     notes: [
       'The first time, it downloads the language’s recognition data, up to about 4 MB, from Collated’s own site.',
-      'Pages from a PDF that already has text keep their own. A PDF that holds only pictures of pages isn’t read yet.',
+      'Pages from a PDF that already has text keep their own. A PDF of scanned pictures, with no text in it, is read like your photos.',
       'Recognised text can have mistakes, and anyone with the file can search and copy it.',
     ],
     guide: { slug: 'exporting', label: 'Exporting' },

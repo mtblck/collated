@@ -27,7 +27,7 @@ import { tmpdir } from 'node:os'
 import { dirname, extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import AxeBuilder from '@axe-core/playwright'
-import { PDFDocument, PDFName, StandardFonts } from '@cantoo/pdf-lib'
+import { PDFDocument, PDFName, StandardFonts, degrees } from '@cantoo/pdf-lib'
 import { unzipSync } from 'fflate'
 import { chromium } from 'playwright'
 
@@ -6266,6 +6266,113 @@ for (const [label, viewport] of [
     await axe(p, `docs page with the shared header, ${size}`)
     await context.close()
   }
+}
+
+// 60. Picture-only PDF pages (#194), by touch on a 390px phone: a scanned
+//     page with no text of its own (a sideways photo, /Rotate 90 to stand it
+//     up) is read with OCR and its words land over the printed ones; the
+//     page still goes in as itself (its own sideways picture, not a
+//     drawing); a page with real text isn't read again.
+{
+  const { context: phone, page: p } = await open({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const scan = await PDFDocument.create()
+  const photo = await scan.embedJpg(readFileSync(join(fixtures, 'text-page-sideways.jpg')))
+  const scale = 792 / Math.max(photo.width, photo.height)
+  const pictured = scan.addPage([photo.width * scale, photo.height * scale])
+  pictured.drawImage(photo, {
+    x: 0,
+    y: 0,
+    width: photo.width * scale,
+    height: photo.height * scale,
+  })
+  pictured.setRotation(degrees(90))
+  const typed = scan.addPage([612, 792])
+  typed.drawText('Typed heading 7713', {
+    x: 72,
+    y: 700,
+    size: 24,
+    font: await scan.embedFont(StandardFonts.Helvetica),
+  })
+  const dir = mkdtempSync(join(tmpdir(), 'collated-verify-picture-pdf-'))
+  const scanPath = join(dir, 'scanned.pdf')
+  writeFileSync(scanPath, await scan.save())
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [scanPath])
+  await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 20_000 })
+  await exportMenu(p).tap()
+  const panel = p.getByRole('dialog', { name: 'Export options' })
+  const ocr = panel.getByRole('checkbox', { name: 'Make text searchable (OCR)' })
+  if (!(await ocr.isChecked())) await ocr.tap()
+  const [d] = await Promise.all([
+    p.waitForEvent('download', { timeout: 120_000 }),
+    panel.getByRole('button', { name: 'Export PDF' }).tap(),
+  ])
+  const out = join(dir, 'searchable.pdf')
+  await d.saveAs(out)
+  if (hasPoppler) {
+    const page1 = execFileSync('pdftotext', ['-f', '1', '-l', '1', out, '-'])
+      .toString()
+      .replace(/\s+/g, ' ')
+    check(
+      ['quick brown fox jumps over the lazy dog', 'Invoice number 4417'].every((t) =>
+        page1.includes(t),
+      ),
+      'a PDF page that is only a picture is read with OCR',
+      page1.slice(0, 200),
+    )
+    const page2 = execFileSync('pdftotext', ['-f', '2', '-l', '2', out, '-']).toString()
+    check(
+      page2.split('Typed heading 7713').length === 2,
+      'a PDF page with its own text isn’t read again',
+      page2.trim(),
+    )
+    const images = execFileSync('pdfimages', ['-list', '-f', '1', '-l', '1', out])
+      .toString()
+      .trim()
+      .split('\n')
+      .slice(2)
+      .map((line) => line.trim().split(/\s+/))
+    check(
+      images.length === 1 && Number(images[0][3]) > Number(images[0][4]),
+      'the picture-only page goes in as itself: its own sideways picture, not a drawing',
+      JSON.stringify(images),
+    )
+    const bbox = execFileSync('pdftotext', ['-f', '1', '-l', '1', '-bbox', out, '-']).toString()
+    const fox =
+      /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">fox<\/word>/.exec(bbox)
+    const prefix = out.replace(/\.pdf$/, '')
+    execFileSync('pdftoppm', ['-png', '-r', '72', '-f', '1', '-l', '1', '-singlefile', out, prefix])
+    const ink = fox
+      ? await p.evaluate(
+          async ([src, box]) => {
+            const img = new Image()
+            img.src = `data:image/png;base64,${src}`
+            await img.decode()
+            const c = document.createElement('canvas')
+            c.width = img.width
+            c.height = img.height
+            const g = c.getContext('2d')
+            g.drawImage(img, 0, 0)
+            const [x0, y0, x1, y1] = box.map(Math.round)
+            const { data } = g.getImageData(x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0))
+            let dark = 0
+            for (let i = 0; i < data.length; i += 4) if (data[i] < 128) dark += 1
+            return dark / (data.length / 4)
+          },
+          [readFileSync(`${prefix}.png`).toString('base64'), fox.slice(1, 5).map(Number)],
+        )
+      : 0
+    check(
+      ink > 0.08,
+      `on the picture-only page, "fox" sits over the printed word (${(ink * 100).toFixed(0)}% ink)`,
+    )
+  }
+  await p.screenshot({ path: join(shots, 'ocr-picture-pdf-phone.png') })
+  await phone.close()
 }
 
 checkSameOrigin()
