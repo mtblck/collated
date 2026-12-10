@@ -56,6 +56,7 @@ const request = (
   parts?: SplitPart[],
   outline?: OutlineItem[],
   print?: Imposition,
+  sign?: ExportRequest['sign'],
 ): ExportRequest => {
   const used = usedAssetIds(state)
   const assets = Object.fromEntries(Object.entries(state.assets).filter(([id]) => used.has(id)))
@@ -84,6 +85,7 @@ const request = (
     },
     bytes,
     ...(parts ? { parts } : {}),
+    ...(sign ? { sign } : {}),
   }
 }
 
@@ -211,6 +213,8 @@ export const exportPdf = (
     outline?: OutlineItem[]
     /** Prints the pages as a booklet or poster (#119), each part on its own. */
     print?: Imposition
+    /** Signs each PDF with a digital ID (#220). */
+    sign?: ExportRequest['sign']
   } = {},
 ): Promise<Exported> => {
   const { parts, outline, print } = options
@@ -223,7 +227,7 @@ export const exportPdf = (
   // Without PDF pages there's nothing to draw first: post straight away.
   if (!hasPdf) {
     return send(
-      request(state, options.password, options.text, {}, parts, outline, print),
+      request(state, options.password, options.text, {}, parts, outline, print, options.sign),
       type,
       onProgress,
     ).then(finish)
@@ -231,7 +235,7 @@ export const exportPdf = (
   const buildDrawn = async () => {
     const drawn = await drawLayered(state, onProgress)
     const first = await send(
-      request(state, options.password, options.text, drawn, parts, outline, print),
+      request(state, options.password, options.text, drawn, parts, outline, print, options.sign),
       type,
       onProgress,
     )
@@ -254,7 +258,7 @@ export const exportPdf = (
     }
     return finish(
       await send(
-        request(state, options.password, text, drawn, parts, outline, print),
+        request(state, options.password, text, drawn, parts, outline, print, options.sign),
         type,
         onProgress,
       ),

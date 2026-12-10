@@ -103,6 +103,8 @@ import { SentDialog } from './components/SentReport'
 import { LeakCheck } from './components/LeakCheck'
 import { HiddenData } from './components/HiddenData'
 import { SignatureCheck } from './components/SignatureCheck'
+import type { SigningProps } from './components/SignWithId'
+import type { DigitalId } from './core/digitalId'
 import { FormFill } from './components/FormFill'
 import type { Answers, FormField } from './core/formFields'
 import {
@@ -1000,7 +1002,61 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   // Normalised so the same password typed on another keyboard or system
   // (composed vs decomposed accents, full-width forms) opens the file.
   // PDF/A files can't be locked (#116): what's typed is kept, not used.
-  const lockPassword = settings.pdfa ? '' : password.normalize('NFKC')
+  // Signing with a digital ID (#220, ADR 0053): the ID lives only here, in
+  // this tab's memory, its key non-extractable; Start over forgets it.
+  const [digitalId, setDigitalId] = useState<DigitalId | null>(null)
+  const [idOpening, setIdOpening] = useState(false)
+  const [idError, setIdError] = useState<string | null>(null)
+  const [signReason, setSignReason] = useState('')
+  const [signPlace, setSignPlace] = useState('')
+  // Bumped by Remove ID and Start over, so an open still running then is dropped.
+  const idTicket = useRef(0)
+  const openId = useCallback(async (file: File, secret: string) => {
+    idTicket.current += 1
+    const ticket = idTicket.current
+    const started = generation.current
+    const stale = () => idTicket.current !== ticket || generation.current !== started
+    setIdOpening(true)
+    setIdError(null)
+    try {
+      // An ID is a few kilobytes; anything much bigger isn't one.
+      if (file.size > 1_000_000) throw new Error('That file is too big to be a digital ID.')
+      const bytes = new Uint8Array(await file.arrayBuffer())
+      const { openDigitalId } = await import('./core/digitalId')
+      const opened = await openDigitalId(bytes, secret)
+      if (stale()) return
+      setDigitalId(opened)
+    } catch (error) {
+      if (stale()) return
+      setIdError(
+        error instanceof Error && error.name === 'DigitalIdError'
+          ? error.message
+          : error instanceof Error && error.message.startsWith('That file')
+            ? error.message
+            : 'That ID couldn’t be opened.',
+      )
+    } finally {
+      if (!stale()) setIdOpening(false)
+    }
+  }, [])
+  const forgetId = useCallback(() => {
+    idTicket.current += 1
+    setDigitalId(null)
+    setIdOpening(false)
+    setIdError(null)
+  }, [])
+  const signing: SigningProps = {
+    id: digitalId,
+    opening: idOpening,
+    error: idError,
+    onOpen: (file, secret) => void openId(file, secret),
+    onRemove: forgetId,
+    reason: signReason,
+    onReason: setSignReason,
+    place: signPlace,
+    onPlace: setSignPlace,
+  }
+  const lockPassword = settings.pdfa || digitalId ? '' : password.normalize('NFKC')
   const passwordError =
     new TextEncoder().encode(lockPassword).length > PASSWORD_MAX_BYTES
       ? `Too long: a PDF password can use at most ${PASSWORD_MAX_BYTES} bytes (about ${PASSWORD_MAX_BYTES} plain letters, fewer with accents or other scripts), and anything after that would be silently ignored.`
@@ -1341,6 +1397,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         },
         {
           ...(lockPassword ? { password: lockPassword } : {}),
+          ...(digitalId
+            ? {
+                sign: {
+                  id: { key: digitalId.key, chain: digitalId.chain },
+                  details: { reason: signReason.trim(), location: signPlace.trim() },
+                },
+              }
+            : {}),
           ...(text ? { text } : {}),
           ...(readDrawn ? { readDrawn } : {}),
           ...(parts ? { parts } : {}),
@@ -1358,7 +1422,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       const used = result.compression ? `${result.compression.dpi} dpi` : 'original images'
       setLastExport({ size, used, fits: result.fits })
       setStatus(
-        `Saved ${filename} (${parts ? `${String(parts.length)} PDFs, ` : ''}${print ? `as a ${print.kind}, ` : ''}${size}, ${used}${text ? ', searchable' : ''}${settings.pdfa ? ', PDF/A' : ''}${lockPassword ? ', password-protected' : ''}).`,
+        `Saved ${filename} (${parts ? `${String(parts.length)} PDFs, ` : ''}${print ? `as a ${print.kind}, ` : ''}${size}, ${used}${text ? ', searchable' : ''}${settings.pdfa ? ', PDF/A' : ''}${lockPassword ? ', password-protected' : ''}${digitalId ? (digitalId.signer ? `, signed as ${digitalId.signer}` : ', signed with your digital ID') : ''}).`,
       )
       if (!result.fits && settings.maxBytes !== null) {
         notify(
@@ -1398,6 +1462,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     exportPages,
     lockPassword,
     passwordError,
+    digitalId,
+    signReason,
+    signPlace,
     split.format,
     split.print,
     onExportImages,
@@ -2047,6 +2114,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     selectOnly(null)
     setSelecting(false)
     setPassword('')
+    forgetId()
+    setSignReason('')
+    setSignPlace('')
     setSplit(DEFAULT_SPLIT)
     setSavedImages(null)
     setLastExport(null)
@@ -2061,6 +2131,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     deps.locale,
     deps.storage,
     deps.work,
+    forgetId,
     pages.length,
     requestFocus,
     reset,
@@ -2350,6 +2421,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       password={password}
       onPassword={setPassword}
       passwordError={passwordError}
+      signing={signing}
       hasForm={hasForm}
       split={split}
       onSplit={(patch) => {

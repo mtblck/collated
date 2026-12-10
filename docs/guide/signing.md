@@ -80,4 +80,14 @@ A drawn signature is a picture. A **digital signature** is different: made with 
 - **When:** from a timestamp service, if the signature has one; otherwise from the signer's own clock, which can be set to anything.
 - **The ID:** a self-made ID shows only that whoever holds it signed, since anyone can make one in any name. Collated doesn't look up whether an ID's issuer is trusted, because that would mean sending something; a full PDF reader such as Acrobat can.
 
-The check runs on your device. The PDF you export doesn't carry the signatures, because any change to a file breaks them: keep the original to show them.
+The check runs on your device. The PDF you export doesn't carry the signatures, because any change to a file breaks them: keep the original to show them. If you sign it with your own digital ID, it carries only your signature.
+
+## Signing with a digital ID
+
+To sign the PDF itself with your digital ID (a .p12 or .pfx file and its password, from your workplace, a government, a certificate company or made yourself), open **Export options** and, under **Sign with a digital ID**, choose **Choose ID file…**, type its password and choose **Use this ID**. The panel says whose ID it is, and if you like, add a **Reason** and a **Place**. Every PDF you export is then signed with it, a split's parts each on their own. Readers such as Acrobat name you as the signer and show if anything changes after; the signature itself is invisible on the page, so draw or type one in Fill and sign if you want it seen.
+
+- **Your ID stays in the tab.** It and its password are never saved or sent, and the key is kept where even Collated can't read it back. **Remove ID**, **Start over** or closing the tab forgets it.
+- **A self-made ID** shows only that whoever holds it signed; an ID from an authority your reader trusts shows who you are.
+- **Not with a password:** a signed PDF can't be locked with a password here yet. With an ID in use, the password isn't used.
+- **Older IDs:** files locked with Triple DES or RC2, common in older Windows and macOS exports, can't be opened in a browser. Export the ID again with AES (Windows calls it AES256-SHA256; OpenSSL 3 uses it by default).
+- RSA and the common elliptic-curve keys (P-256, P-384, P-521) work, signed with SHA-256.

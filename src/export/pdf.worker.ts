@@ -35,8 +35,8 @@ self.onmessage = async ({ data }: MessageEvent<ExportRequest | UnlockRequest | I
     /** One PDF, at smaller steps until it fits the size limit (each part of a split on its own). */
     const buildOne = (input: BuildInput, onProgress: (done: number, total: number) => void) => {
       return buildWithin(
-        (compression) =>
-          buildPdf(
+        async (compression) => {
+          const pdf = await buildPdf(
             { ...input, compression },
             {
               getBytes: (id) => {
@@ -53,7 +53,13 @@ self.onmessage = async ({ data }: MessageEvent<ExportRequest | UnlockRequest | I
               shrinkImage: shrinkToJpeg,
               onProgress,
             },
-          ),
+          )
+          // Signed last, so a size limit counts the signature (#220).
+          if (!data.sign) return pdf
+          // PKI.js only for exports that sign (#220): its own chunk.
+          const { signPdf } = await import('../core/pdfSign')
+          return signPdf(pdf, data.sign.id, data.sign.details)
+        },
         compressionFor(settings.quality),
         settings.maxBytes,
         (n) => {

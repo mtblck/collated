@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Sign with a digital ID: in Export options, choose your .p12 or .pfx file and its password, and the PDF you export is digitally signed, so readers name you as its signer and show any later change. Your ID stays in the tab, never saved or sent. A new Digitally sign a PDF page starts there (#220).
 - Check signatures: More, Check signatures lists each digital signature in your PDFs, who its ID names, when it was signed, and whether the file changed since, with what a self-made ID does and doesn't prove. It's checked on your device. A new Check a PDF's digital signature page starts there (#220).
 - Make a fillable form: in Fill and sign, Field puts a text box, tick box, list or signature box on any page, scan or photo. Drag it into place, size it by its corner and say what it asks. The PDF you export has real form fields anyone can fill in, in Acrobat, Preview, a browser or Collated. A new Make a fillable PDF form page starts there (#219).
 - Export can keep a PDF's own form fillable: tick Keep the form fillable in Export and its fields stay in the PDF with your answers in them, placed wherever the page went, so anyone can still type into them in any PDF reader. Off, as before, the answers are drawn onto the page (#216).

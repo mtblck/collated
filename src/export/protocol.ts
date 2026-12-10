@@ -1,6 +1,7 @@
 import type { Compression } from '../core/compression'
 import type { BuildInput } from '../core/pdf'
 import type { PdfImageInfo } from '../core/pdfImages'
+import type { SigningDetails, SigningId } from '../core/pdfSign'
 import type { SplitPart } from '../core/splitBuild'
 
 export interface ExportRequest {
@@ -12,6 +13,12 @@ export interface ExportRequest {
    * with one ZIP of them. `input.pages` then holds every page used.
    */
   parts?: SplitPart[]
+  /**
+   * Signs each PDF built with this ID (#220), the last step, so a size limit
+   * counts the signature. The key is a non-extractable CryptoKey, cloned
+   * for the worker; it's never stored.
+   */
+  sign?: { id: SigningId; details: SigningDetails }
 }
 
 /**

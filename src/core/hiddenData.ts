@@ -299,7 +299,7 @@ export const extraItems = (extras: PdfExtras): HiddenItem[] => {
       label: 'Digital signatures',
       value: `${count(extras.signatures ?? 0, 'signature', 'signatures')} (More, Check signatures shows who signed)`,
       after:
-        'Left out: any change to a file breaks its signatures, so keep the original to show them',
+        'Left out: any change to a file breaks its signatures, so keep the original to show them. Sign with your own digital ID and the export carries only yours',
     })
   }
   if (extras.earlierVersions > 0) {

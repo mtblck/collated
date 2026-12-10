@@ -41,6 +41,10 @@ export const EXPORT_READY: Partial<
     patch: (was) => ({ ...was, format: 'pdf', mode: 'ranges' }),
     note: 'Export splits by page ranges. Type them in Export options, like 1-3, 4-.',
   },
+  certify: {
+    patch: (was) => ({ ...was, format: 'pdf' }),
+    note: 'To sign, open Export options and choose your ID under Sign with a digital ID, then Export.',
+  },
   booklet: {
     patch: (was) => ({ ...was, format: 'pdf', print: { ...was.print, kind: 'booklet' } }),
     note: 'Export prints the pages as a booklet. You can change it under Print as in Export options.',

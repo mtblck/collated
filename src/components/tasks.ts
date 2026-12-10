@@ -37,6 +37,8 @@ export type TaskReady =
   | 'hidden'
   /** The check of the PDFs' digital signatures opens (#220). */
   | 'signatures'
+  /** The export is a PDF, and a notice points to Sign with a digital ID (#220). */
+  | 'certify'
   /** The first page with a form is selected and its Fill in the form button focused (#216). */
   | 'form'
 
@@ -968,6 +970,44 @@ export const TASKS: readonly Task[] = [
     related: ['fill-pdf-form', 'sign-pdf', 'scan-to-pdf'],
   },
   {
+    slug: 'digitally-sign-pdf',
+    group: 'sign',
+    summary: 'Sign a PDF with your .p12 or .pfx digital ID.',
+    heading: 'Digitally sign a PDF',
+    title: 'Digitally sign a PDF with a certificate, privately',
+    description:
+      'Sign a PDF with your digital ID (.p12 or .pfx certificate) so any later change shows. In your browser: the PDF, the ID and its password are never uploaded.',
+    lead: 'A digital signature seals a PDF with your ID: readers name you as its signer, and any change after signing shows. Collated signs on your device, so your ID never leaves it.',
+    action: 'Choose the PDF to sign',
+    steps: [
+      'Choose the PDF, or the pages to make one, or drop them on the page.',
+      'Open Export options and, under Sign with a digital ID, choose your .p12 or .pfx file and type its password.',
+      'Add a reason and a place if you want them, then choose Export.',
+    ],
+    notes: [
+      'Your ID and its password stay in the browser tab: never saved or sent, and the key can’t be read back out. Closing the tab, Start over or Remove ID forgets it.',
+      'The signature is invisible on the page; PDF readers list it in their signature panel. To show a signature on the page too, draw or type one in Fill and sign first.',
+      'A self-made ID shows only that whoever holds it signed. One issued by a trusted authority is what readers such as Acrobat show as trusted.',
+      'IDs locked with older encryption (Triple DES or RC2) can’t be opened in a browser: export them again with AES.',
+    ],
+    questions: [
+      {
+        question: 'What is a digital ID?',
+        answer:
+          'A certificate with its private key, usually a .p12 or .pfx file with a password, issued by a company, a government or your workplace, or made yourself.',
+      },
+      {
+        question: 'Can I lock the signed PDF with a password too?',
+        answer:
+          'Not yet: a PDF signed in Collated has no password. Sign it, or lock it, one or the other.',
+      },
+    ],
+    guide: { slug: 'signing', label: 'Filling in and signing a page' },
+    drop: 'Drop the PDF to sign here',
+    ready: 'certify',
+    related: ['check-pdf-signature', 'sign-pdf', 'password-protect-pdf'],
+  },
+  {
     slug: 'check-pdf-signature',
     group: 'sign',
     summary: 'See who signed a PDF and if it changed since.',
@@ -1003,7 +1043,7 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'signing', label: 'Filling in and signing a page' },
     drop: 'Drop the signed PDF here',
     ready: 'signatures',
-    related: ['sign-pdf', 'fill-pdf-form', 'remove-pdf-metadata'],
+    related: ['digitally-sign-pdf', 'sign-pdf', 'fill-pdf-form'],
   },
   {
     slug: 'remove-pdf-metadata',
