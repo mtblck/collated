@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { blankPage, DEFAULT_TRANSFORM, type Page } from '../core/model'
 import { TASKS, taskUrl } from '../components/tasks'
-import { DOCS_URL, PRIVACY_URL, TERMS_URL } from '../components/links'
+import { DOCS_URL, PRIVACY_URL, TERMS_URL, TOOLS_URL } from '../components/links'
 import { madeWith, ROUTES } from './track'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -55,6 +55,7 @@ describe('ROUTES', () => {
   it('sends every page as its kind, never its address', () => {
     const kinds: [string, string][] = [
       ['/', '/'],
+      [TOOLS_URL, '/tools/*'],
       [DOCS_URL, '/docs/*'],
       [`${DOCS_URL}exporting/`, '/docs/*'],
       [PRIVACY_URL, '/privacy/*'],

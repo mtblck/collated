@@ -21,6 +21,8 @@ export const SHARE_IMAGE = {
   height: 630,
   alt: 'The Collated logo, two stacked pages, over the words “Photos and scans into one PDF, on your device.”',
 } as const
+/** Every task page, grouped by job, with a search (#203). */
+export const TOOLS_URL = `${BASE}tools/`
 export const DOCS_URL = `${BASE}docs/`
 export const PRIVACY_URL = `${BASE}privacy/`
 /** How to check that files never leave the device (#200). */
@@ -39,7 +41,10 @@ export const FOOTER: readonly { title: string; links: readonly FooterLink[] }[] 
   {
     // The task pages (#120): how search finds what Collated does.
     title: 'Tools',
-    links: TASKS.map((task) => ({ label: task.heading, href: taskUrl(task) })),
+    links: [
+      { label: 'All tools', href: TOOLS_URL },
+      ...TASKS.map((task) => ({ label: task.heading, href: taskUrl(task) })),
+    ],
   },
   {
     title: 'Collated',

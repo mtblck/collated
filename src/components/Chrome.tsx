@@ -12,6 +12,7 @@ import {
   SOURCE_URL,
   SPONSORS_URL,
   SUPPORT_URL,
+  TOOLS_URL,
 } from './links'
 import { savedWhen } from './format'
 import { PROOF } from './proof'
@@ -47,7 +48,7 @@ const StaticThemeToggle = () => (
 )
 
 const NAV_LINK =
-  'inline-flex items-center rounded-full px-3 py-1.5 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink pointer-coarse:min-h-11'
+  'inline-flex items-center rounded-full px-3 py-1.5 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink pointer-coarse:min-h-11 max-[359px]:px-2'
 
 const TrustNote = ({ className }: { className?: string }) => (
   <p className={cx('label items-center gap-2 text-ink-faint', className)}>
@@ -195,8 +196,8 @@ export const Header = ({
 
 /**
  * The landing view's header row, the one header of every page outside the
- * workspace: the wordmark, the privacy note, Docs, Source and the theme
- * switch. The docs, task and 404 pages render it to static HTML (docs-site.ts,
+ * workspace: the wordmark, the privacy note, Tools, Docs, Source and the
+ * theme switch. The docs, task and 404 pages render it to static HTML (docs-site.ts,
  * `siteHeader`), where the wordmark links home;
  * verify checks they all match the home page.
  */
@@ -204,6 +205,7 @@ export const SiteRow = ({
   static: isStatic = false,
   home = true,
   docs = false,
+  tools = false,
 }: {
   /** Static HTML, no React behind it: the theme switch is theme.js's. */
   static?: boolean
@@ -211,6 +213,8 @@ export const SiteRow = ({
   home?: boolean
   /** On the guide's first page (DOCS_URL), Docs is the current page. */
   docs?: boolean
+  /** On the All tools page (TOOLS_URL, #203), Tools is the current page. */
+  tools?: boolean
 }) => (
   <div className={cx(HEADER_ROW, 'mx-auto flex max-w-6xl flex-wrap')}>
     {home ? (
@@ -221,7 +225,13 @@ export const SiteRow = ({
       </a>
     )}
     <TrustNote className="ml-auto hidden md:flex" />
-    <nav aria-label="About Collated" className="ml-auto flex items-center gap-1 md:ml-4">
+    <nav
+      aria-label="About Collated"
+      className="ml-auto flex items-center gap-1 max-[359px]:gap-0 md:ml-4"
+    >
+      <a className={NAV_LINK} href={TOOLS_URL} aria-current={tools ? 'page' : undefined}>
+        Tools
+      </a>
       <a className={NAV_LINK} href={DOCS_URL} aria-current={docs ? 'page' : undefined}>
         Docs
       </a>

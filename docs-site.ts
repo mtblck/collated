@@ -13,10 +13,18 @@ import {
   SHARE_IMAGE,
   SOURCE_URL,
   TERMS_URL,
+  TOOLS_URL,
 } from './src/components/links'
 import { HEADER_RULE, HEADER_STICKY, THEME_COLOR } from './src/components/brand'
 import { LandingShell, ProofStrip, SiteRow } from './src/components/Chrome'
-import { TASKS, taskAppUrl, taskQuestions, taskUrl, type Task } from './src/components/tasks'
+import {
+  TASKS,
+  TOOL_GROUPS,
+  taskAppUrl,
+  taskQuestions,
+  taskUrl,
+  type Task,
+} from './src/components/tasks'
 import { appData, jsonLd, jsonText, taskData } from './src/components/structuredData'
 import { COUNTER, ROUTES } from './src/lib/track'
 
@@ -203,11 +211,12 @@ export const fontPreloads = (fonts: readonly string[]) =>
 /**
  * The home page's header row (SiteRow) on a static page: the same wordmark,
  * note, links and theme switch, with a rule under it because content scrolls
- * beneath. On the guide's first page, Docs is the current page.
+ * beneath. On the guide's first page, Docs is the current page; on the All
+ * tools page, Tools is.
  */
-const siteHeader = ({ docs = false }: { docs?: boolean } = {}) =>
+const siteHeader = ({ docs = false, tools = false }: { docs?: boolean; tools?: boolean } = {}) =>
   `<header class="${HEADER_STICKY} ${HEADER_RULE}">${renderToStaticMarkup(
-    createElement(SiteRow, { static: true, home: false, docs }),
+    createElement(SiteRow, { static: true, home: false, docs, tools }),
   )}</header>`
 
 /** Renders one page's HTML; `css` is the app stylesheet's URL, `fonts` the faces to preload. */
@@ -414,6 +423,74 @@ export const renderTaskPage = (
   return { url, title: task.title, html }
 }
 
+const TOOLS_TITLE = 'All tools'
+const TOOLS_DESCRIPTION =
+  'Every PDF and scan tool in Collated, grouped by job: convert, organise pages, scan, sign, protect and print. Free, in your browser, nothing uploaded.'
+
+/**
+ * The All tools page (#203): every task page, grouped by job, each with its
+ * one-line summary. Plain HTML that reads without JavaScript; /tool-search.js
+ * (src/toolSearch.ts) shows the search field and filters as you type.
+ */
+export const renderToolsPage = (css: string, fonts: readonly string[] = []): RenderedPage => {
+  const groups = TOOL_GROUPS.map((group) => {
+    const tasks = TASKS.filter((t) => t.group === group.id)
+    if (!tasks.length) throw new Error(`docs-site: no tools in ${group.id}`)
+    const items = tasks
+      .map(
+        (t) =>
+          `<li data-tool="${escape([t.heading, t.summary, t.title, t.description, group.label, t.slug.replace(/-/g, ' ')].join(' '))}"><a class="tool-card flex h-full min-h-11 flex-col gap-1 rounded-[1.125rem] bg-paper p-5 shadow-panel hover:bg-[color-mix(in_oklab,var(--c-paper),var(--c-ink)_5%)]" href="${taskUrl(t)}"><span class="font-medium text-ink">${escape(t.heading)}</span><span class="text-sm leading-relaxed text-ink-muted">${escape(t.summary)}</span></a></li>`,
+      )
+      .join('')
+    return `<section aria-labelledby="${group.id}" data-tool-group class="flex flex-col gap-4">
+        <h2 id="${group.id}" class="text-xl font-semibold tracking-tight text-ink">${escape(group.label)}</h2>
+        <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${items}</ul>
+      </section>`
+  }).join('\n      ')
+  const html = `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="${THEME_COLOR.light}" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="${THEME_COLOR.dark}" media="(prefers-color-scheme: dark)" />
+    <title>${TOOLS_TITLE} · Collated</title>
+    <meta name="description" content="${escape(TOOLS_DESCRIPTION)}" />
+    <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="${ORIGIN}${TOOLS_URL}" />
+    ${shareTags({ title: `${TOOLS_TITLE} · Collated`, description: TOOLS_DESCRIPTION, url: TOOLS_URL })}
+    <script src="${APP_URL}theme.js"></script>
+    <script src="${APP_URL}analytics.js" defer></script>
+    ${COUNTER_SCRIPT}
+    <script src="${APP_URL}tool-search.js" defer></script>
+    ${fontPreloads(fonts)}
+    <link rel="stylesheet" href="${css}" />
+  </head>
+  <body>
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
+    ${siteHeader({ tools: true })}
+    <main id="main" class="mx-auto flex max-w-6xl flex-col gap-12 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+      <div class="flex flex-col items-start gap-5">
+        <h1 class="text-display font-semibold text-ink">${TOOLS_TITLE}</h1>
+        <p class="max-w-2xl text-lg leading-relaxed text-ink-muted">Everything Collated does with PDFs, photos and scans. Each tool opens Collated ready for that job, and all of them run in your browser, so your files stay on this device.</p>
+        <div data-tool-search hidden class="flex w-full max-w-md flex-col gap-2">
+          <label for="tool-search" class="text-sm font-medium text-ink">Search tools</label>
+          <input id="tool-search" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/" aria-describedby="tool-count" class="tool-search min-h-12 w-full rounded-full border border-control bg-paper px-5 text-base text-ink placeholder:text-ink-faint" placeholder="Try “combine” or “HEIC”" />
+          <p id="tool-count" data-tool-count role="status" class="text-sm text-ink-muted">${String(TASKS.length)} tools</p>
+        </div>
+      </div>
+      ${groups}
+      <p data-tool-none hidden class="text-ink-muted">Try other words, or <a class="underline" href="${DOCS_URL}">look in the guide</a>: some jobs are a setting rather than a tool of their own.</p>
+    </main>
+    <footer class="border-t border-rule">
+      <div class="${FOOTER_GRID}">${footerHtml()}</div>
+    </footer>
+  </body>
+</html>
+`
+  return { url: TOOLS_URL, title: TOOLS_TITLE, html }
+}
+
 /**
  * The page for an address that isn't one (#183), served by Vercel with
  * status 404 for any path nothing else matches, so at any depth: every URL
@@ -482,9 +559,9 @@ const sheet = (place: string, lines: number) =>
     .join('')}</div>`
 const SHEETS = `<div class="relative h-44 w-64 sm:h-52 sm:w-72" aria-hidden="true">${sheet('top-4 left-3 aspect-[17/22] h-[82%] -rotate-[9deg]', 11)}${sheet('top-6 right-2 aspect-[17/22] h-[82%] rotate-[8deg]', 8)}${sheet('top-0 left-1/2 aspect-[17/22] h-[92%] -translate-x-1/2', 11)}</div>`
 
-/** Every public page, for search engines: the app, the task pages and the docs. */
+/** Every public page, for search engines: the app, All tools, the task pages and the docs. */
 export const sitemap = () => {
-  const urls = [APP_URL, ...TASKS.map(taskUrl), ...PAGES.map((p) => p.url)]
+  const urls = [APP_URL, TOOLS_URL, ...TASKS.map(taskUrl), ...PAGES.map((p) => p.url)]
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((url) => `  <url><loc>${ORIGIN}${url}</loc></url>`).join('\n')}
@@ -493,14 +570,15 @@ ${urls.map((url) => `  <url><loc>${ORIGIN}${url}</loc></url>`).join('\n')}
 }
 
 /**
- * The task pages' drop zone (#185): src/taskDrop.ts as one classic script,
- * /task-drop.js, as service-worker.ts builds sw.js. It shares the inbox's
- * names with the app (sw/routes.ts) and carries nothing else of it.
+ * A static page's own script as one classic file, as service-worker.ts
+ * builds sw.js: the task pages' drop zone (#185, src/taskDrop.ts, which shares
+ * the inbox's names with the app, sw/routes.ts) and All tools' search (#203).
+ * They carry nothing else of the app.
  */
-export const buildTaskDrop = async () => {
+const buildScript = async (entry: string) => {
   const { rolldown } = await import('rolldown')
   const bundle = await rolldown({
-    input: join(ROOT, 'src', 'taskDropEntry.ts'),
+    input: join(ROOT, 'src', entry),
     platform: 'browser',
     logLevel: 'warn',
   })
@@ -508,13 +586,16 @@ export const buildTaskDrop = async () => {
     const { output } = await bundle.generate({ format: 'iife', minify: true })
     const [chunk, ...rest] = output
     if (rest.some((o) => o.type === 'chunk')) {
-      throw new Error('docs-site: taskDropEntry.ts must build to a single script')
+      throw new Error(`docs-site: ${entry} must build to a single script`)
     }
     return chunk.code
   } finally {
     await bundle.close()
   }
 }
+
+export const buildTaskDrop = () => buildScript('taskDropEntry.ts')
+export const buildToolSearch = () => buildScript('toolSearchEntry.ts')
 
 const ROOT_DIV = '<div id="root"></div>'
 
@@ -567,8 +648,14 @@ export const docsSite = (base: string): Plugin => {
           res.end(readFileSync(PEEPLESS_JS))
           return
         }
-        if (path === `${base}task-drop.js`) {
-          void buildTaskDrop().then((code) => {
+        const script =
+          path === `${base}task-drop.js`
+            ? buildTaskDrop
+            : path === `${base}tool-search.js`
+              ? buildToolSearch
+              : null
+        if (script) {
+          void script().then((code) => {
             res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
             res.end(code)
           }, next)
@@ -577,6 +664,11 @@ export const docsSite = (base: string): Plugin => {
         if (path === `${base}sitemap.xml`) {
           res.setHeader('Content-Type', 'application/xml; charset=utf-8')
           res.end(sitemap())
+          return
+        }
+        if (path === TOOLS_URL) {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.end(renderToolsPage(cssUrl).html)
           return
         }
         if (!page && !task) {
@@ -631,9 +723,15 @@ export const docsSite = (base: string): Plugin => {
           source: renderTaskPage(task, cssUrl, fonts).html,
         })
       }
+      this.emitFile({
+        type: 'asset',
+        fileName: fileFor(base, TOOLS_URL),
+        source: renderToolsPage(cssUrl, fonts).html,
+      })
       this.emitFile({ type: 'asset', fileName: '404.html', source: renderNotFound(cssUrl, fonts) })
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() })
       this.emitFile({ type: 'asset', fileName: 'task-drop.js', source: await buildTaskDrop() })
+      this.emitFile({ type: 'asset', fileName: 'tool-search.js', source: await buildToolSearch() })
       this.emitFile({ type: 'asset', fileName: 'peepless.js', source: readFileSync(PEEPLESS_JS) })
     },
   }

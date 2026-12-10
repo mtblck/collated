@@ -11,6 +11,7 @@ import {
   renderNotFound,
   renderPage,
   renderTaskPage,
+  renderToolsPage,
   sitemap,
 } from '../docs-site'
 import { HEADER_ROW, THEME_COLOR, WORDMARK, WORDMARK_LINK } from '../src/components/brand'
@@ -21,9 +22,17 @@ import {
   PRIVACY_URL,
   SHARE_IMAGE,
   SOURCE_URL,
+  TOOLS_URL,
 } from '../src/components/links'
 import { PROOF } from '../src/components/proof'
-import { TASKS, taskAppUrl, taskFrom, taskQuestions, taskUrl } from '../src/components/tasks'
+import {
+  TASKS,
+  TOOL_GROUPS,
+  taskAppUrl,
+  taskFrom,
+  taskQuestions,
+  taskUrl,
+} from '../src/components/tasks'
 
 const docs = join(import.meta.dirname, '..', 'docs')
 const rendered = PAGES.map((page) => ({
@@ -162,6 +171,7 @@ describe('task pages (#120)', () => {
     const published = new Set([
       '/',
       ...PAGES.map((p) => p.url),
+      TOOLS_URL,
       ...TASKS.map(taskUrl),
       ...TASKS.map(taskAppUrl),
     ])
@@ -210,6 +220,51 @@ describe('task pages (#120)', () => {
     expect(readFileSync(join(docs, '..', 'public', 'robots.txt'), 'utf8')).toContain(
       'Sitemap: https://collatedpdf.com/sitemap.xml',
     )
+  })
+})
+
+describe('All tools page (#203)', () => {
+  const { html, url } = renderToolsPage('/assets/x.css')
+  const body = html.slice(html.indexOf('<main'), html.indexOf('</main>'))
+
+  it('lists every task page once, under its group, in TOOL_GROUPS order', () => {
+    expect(url).toBe(TOOLS_URL)
+    for (const task of TASKS) {
+      expect(body.split(`href="${taskUrl(task)}"`).length - 1, task.slug).toBe(1)
+    }
+    const order = TOOL_GROUPS.map((g) => body.indexOf(`<h2 id="${g.id}"`))
+    expect(order.every((at) => at > 0)).toBe(true)
+    expect([...order].sort((a, b) => a - b)).toEqual(order)
+    for (const task of TASKS) {
+      const group = TOOL_GROUPS.findIndex((g) => g.id === task.group)
+      const at = body.indexOf(`href="${taskUrl(task)}"`)
+      expect(at > (order[group] ?? Infinity), task.slug).toBe(true)
+      expect(at < (order[group + 1] ?? Infinity), task.slug).toBe(true)
+    }
+  })
+
+  it('reads without JavaScript: the search starts hidden, and the page loads only its own script', () => {
+    expect(body).toMatch(/<div data-tool-search hidden/)
+    expect(body).toMatch(/<p data-tool-none hidden/)
+    const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((m) => m[1])
+    expect(scripts).toEqual(['/theme.js', '/analytics.js', '/peepless.js', '/tool-search.js'])
+    expect(html).not.toMatch(/\son[a-z]+=|<style|\sstyle=/i)
+  })
+
+  it('is in the header, the footer and the sitemap, with Tools as the current page here', () => {
+    expect(html).toMatch(/<a[^>]*href="\/tools\/"[^>]*aria-current="page"[^>]*>Tools<\/a>/)
+    expect(FOOTER[0]?.links[0]).toEqual({ label: 'All tools', href: TOOLS_URL })
+    expect(sitemap()).toContain(`<loc>${ORIGIN}${TOOLS_URL}</loc>`)
+    for (const { html: page } of rendered) expect(page).toContain(`href="${TOOLS_URL}"`)
+  })
+
+  it('gives each tool a short summary of its own', () => {
+    const summaries = TASKS.map((t) => t.summary)
+    expect(new Set(summaries).size).toBe(TASKS.length)
+    for (const s of summaries) {
+      expect(s.length, s).toBeLessThanOrEqual(60)
+      expect(s, s).toMatch(/\.$/)
+    }
   })
 })
 

@@ -2970,13 +2970,13 @@ describe('App', () => {
   })
 
   describe('header and toolbar', () => {
-    it('links to the docs and the source, not to the portfolio', () => {
+    it('links to all tools, the docs and the source, not to the portfolio', () => {
       setup()
       const nav = screen.getByRole('navigation', { name: 'About Collated' })
       const hrefs = within(nav)
         .getAllByRole('link')
         .map((a) => a.getAttribute('href'))
-      expect(hrefs).toEqual(['/docs/', 'https://github.com/mtblck/collated'])
+      expect(hrefs).toEqual(['/tools/', '/docs/', 'https://github.com/mtblck/collated'])
       for (const link of within(nav)
         .getAllByRole('link')
         .filter((a) => a.getAttribute('href')?.startsWith('https:'))) {
