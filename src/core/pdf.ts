@@ -421,17 +421,45 @@ const drawMarkText = (
   height: number,
 ) => {
   const { r, g, b } = colourOf(mark.colour)
+  if (mark.frame !== undefined) {
+    // A rubber stamp's frame (#213), in the box's own points (y down from its top-left).
+    const { box, frame } = mark
+    const origin = fromMiddle(box, -box.width / 2, -box.height / 2, height)
+    const u = fromMiddle(box, 1 - box.width / 2, -box.height / 2, height)
+    const v = fromMiddle(box, -box.width / 2, 1 - box.height / 2, height)
+    page.pushOperators(
+      pushGraphicsState(),
+      concatTransformationMatrix(
+        u.x - origin.x,
+        u.y - origin.y,
+        v.x - origin.x,
+        v.y - origin.y,
+        origin.x,
+        origin.y,
+      ),
+      setLineWidth(frame),
+      setStrokingRgbColor(r, g, b),
+      rectangle(
+        frame / 2,
+        frame / 2,
+        Math.max(0, box.width - frame),
+        Math.max(0, box.height - frame),
+      ),
+      stroke(),
+      popGraphicsState(),
+    )
+  }
   for (const line of mark.lines) {
     if (!line.text) continue
     const at = fromMiddle(
       mark.box,
-      -mark.box.width / 2,
+      (line.x ?? 0) - mark.box.width / 2,
       line.baseline - mark.box.height / 2,
       height,
     )
     page.drawText(line.text, {
       ...at,
-      size: mark.size,
+      size: line.size ?? mark.size,
       font,
       color: rgb(r, g, b),
       rotate: degrees(-mark.box.rotation),

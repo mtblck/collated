@@ -98,6 +98,18 @@ const marks: Mark[] = [
     colour: '#1d4ed8',
   },
   { id: 's1', kind: 'tick', x: 0.3, y: 0.7, angle: 0, width: 60 / 612, colour: '#c0262d' },
+  // A rubber stamp (#213): its frame and both sizes of text.
+  {
+    id: 'l1',
+    kind: 'label',
+    text: 'Reçu',
+    date: '5 Nov 2026',
+    x: 0.7,
+    y: 0.6,
+    angle: -8,
+    size: 20 / 612,
+    colour: '#c0262d',
+  },
   {
     id: 'm1',
     kind: 'signature',

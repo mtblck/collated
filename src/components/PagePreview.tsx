@@ -184,18 +184,36 @@ export const PagePreview = ({
                   style={style}
                 >
                   {placed.kind === 'text' ? (
-                    <text
-                      fill={placed.colour}
-                      fontFamily={WATERMARK_FONT}
-                      fontSize={placed.size}
-                      style={{ fontKerning: 'none', whiteSpace: 'pre' }}
-                    >
-                      {placed.lines.map((line, i) => (
-                        <tspan key={i} x={0} y={line.baseline}>
-                          {line.text}
-                        </tspan>
-                      ))}
-                    </text>
+                    <>
+                      {placed.frame !== undefined && (
+                        <rect
+                          x={placed.frame / 2}
+                          y={placed.frame / 2}
+                          width={Math.max(0, box.width - placed.frame)}
+                          height={Math.max(0, box.height - placed.frame)}
+                          fill="none"
+                          stroke={placed.colour}
+                          strokeWidth={placed.frame}
+                        />
+                      )}
+                      <text
+                        fill={placed.colour}
+                        fontFamily={WATERMARK_FONT}
+                        fontSize={placed.size}
+                        style={{ fontKerning: 'none', whiteSpace: 'pre' }}
+                      >
+                        {placed.lines.map((line, i) => (
+                          <tspan
+                            key={i}
+                            x={line.x ?? 0}
+                            y={line.baseline}
+                            {...(line.size === undefined ? {} : { fontSize: line.size })}
+                          >
+                            {line.text}
+                          </tspan>
+                        ))}
+                      </text>
+                    </>
                   ) : (
                     <g
                       transform={`scale(${String(box.width)} ${String(box.height)})`}

@@ -239,6 +239,11 @@ export const TASKS: readonly Task[] = [
         answer:
           'Only on this device, and it’s never sent anywhere. Tick Save on this device for next time to keep it for your next document. A signature on a page is kept with that document while Keep work after a reload is on.',
       },
+      {
+        question: 'Can I stamp a page or add a logo?',
+        answer:
+          'Yes. In the same editor, Stamp adds Approved, Draft, Paid, Copy, Confidential or your own words in a frame, with the date if you like, and Picture puts any picture from your device on the page.',
+      },
     ],
     related: ['redact-pdf', 'watermark-pdf', 'password-protect-pdf'],
   },

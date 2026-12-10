@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Fill and sign can stamp a page: Approved, Draft, Paid, Copy, Confidential or your own words, in a frame, with today's date if you like. It can also put any picture on a page, such as a logo, sized and turned like a signature. Only the picture's pixels are kept (#213).
 - Export options can add a header and footer: text at the top or bottom of every page, left, centre or right, with the page's number, the page count, the date or the file's name filled in. Bates numbers stamp every page with a prefix and a zero-padded number, such as ABC000001, and carry on across the files of a split. Neither is kept for your next document (#212).
 - Export options can give your PDF an author, subject and keywords, under Author, subject and keywords below the title. PDF readers show them in the document's properties. Left empty, the PDF says nothing, and they aren't kept for your next document (#211).
 - What's hidden in your files, in the More menu and on the Remove hidden data page, lists what each file you add carries besides what shows: the author, the software that made it, dates, comments, form fields, attached files, scripts, earlier saved versions, and a photo's camera, time and location. Next to each it says what the PDF you export has instead. It reads your files on your device and sends nothing (#210).
