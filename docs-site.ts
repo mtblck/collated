@@ -16,7 +16,7 @@ import {
 } from './src/components/links'
 import { HEADER_RULE, HEADER_STICKY, THEME_COLOR } from './src/components/brand'
 import { LandingShell, SiteRow } from './src/components/Chrome'
-import { QUESTIONS, TASKS, taskAppUrl, taskUrl, type Task } from './src/components/tasks'
+import { TASKS, taskAppUrl, taskQuestions, taskUrl, type Task } from './src/components/tasks'
 import { appData, jsonLd, jsonText, taskData } from './src/components/structuredData'
 import { COUNTER, ROUTES } from './src/lib/track'
 
@@ -363,10 +363,12 @@ export const renderTaskPage = (
         </section>
         <section aria-labelledby="questions" class="doc">
           <h2 id="questions">Questions</h2>
-          ${QUESTIONS.map(
-            (q) =>
-              `<details class="task-question"><summary>${escape(q.question)}</summary><p>${escape(q.answer)}</p></details>`,
-          ).join('')}
+          ${taskQuestions(task)
+            .map(
+              (q) =>
+                `<details class="task-question"><summary>${escape(q.question)}</summary><p>${escape(q.answer)}</p></details>`,
+            )
+            .join('')}
         </section>
       </div>
       <section aria-labelledby="private" class="rounded-[1.125rem] bg-paper p-6 shadow-panel">

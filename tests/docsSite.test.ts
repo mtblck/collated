@@ -14,7 +14,7 @@ import {
 } from '../docs-site'
 import { HEADER_ROW, THEME_COLOR, WORDMARK, WORDMARK_LINK } from '../src/components/brand'
 import { FOOTER, ORIGIN, SHARE_IMAGE, SOURCE_URL } from '../src/components/links'
-import { TASKS, taskAppUrl, taskFrom, taskUrl } from '../src/components/tasks'
+import { TASKS, taskAppUrl, taskFrom, taskQuestions, taskUrl } from '../src/components/tasks'
 
 const docs = join(import.meta.dirname, '..', 'docs')
 const rendered = PAGES.map((page) => ({
@@ -246,6 +246,13 @@ describe('share previews (#181)', () => {
   })
 })
 
+/** HTML text back to plain text, for the few entities docs-site.ts writes. */
+const unescape = (html: string) =>
+  html.replace(
+    /&(amp|lt|gt|quot|#39);/g,
+    (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '',
+  )
+
 describe('structured data (#182)', () => {
   const blocks = (html: string) =>
     [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(
@@ -257,7 +264,7 @@ describe('structured data (#182)', () => {
       const html = renderTaskPage(task, '/assets/x.css').html
       const [data, ...more] = blocks(html)
       expect(more).toEqual([])
-      const [howTo, crumbs] = (data?.['@graph'] ?? []) as Record<string, unknown>[]
+      const [howTo, faq, crumbs] = (data?.['@graph'] ?? []) as Record<string, unknown>[]
       expect(howTo?.['@type']).toBe('HowTo')
       expect(howTo?.name).toBe(task.heading)
       expect(howTo?.url).toBe(`https://collatedpdf.com${taskUrl(task)}`)
@@ -265,6 +272,20 @@ describe('structured data (#182)', () => {
       expect(steps.map((s) => s.text)).toEqual(task.steps)
       // Each step's link lands on its list item.
       for (const step of steps) expect(html).toContain(`id="${step.url.split('#')[1] ?? ''}"`)
+      // The FAQ is exactly the questions the page shows, in order (#197).
+      expect(faq?.['@type']).toBe('FAQPage')
+      const asked = (faq?.mainEntity as { name: string; acceptedAnswer: { text: string } }[]).map(
+        (q) => ({ question: q.name, answer: q.acceptedAnswer.text }),
+      )
+      expect(asked).toEqual(taskQuestions(task))
+      const shown = [
+        ...html.matchAll(
+          /<details class="task-question"><summary>([^<]*)<\/summary><p>([^<]*)<\/p><\/details>/g,
+        ),
+      ].map(([, question = '', answer = '']) => ({ question, answer }))
+      expect(
+        shown.map((q) => ({ question: unescape(q.question), answer: unescape(q.answer) })),
+      ).toEqual(asked)
       expect(crumbs?.['@type']).toBe('BreadcrumbList')
       // Data, not a review: nothing rated.
       expect(html).not.toMatch(/aggregateRating|"review"/)
@@ -281,6 +302,15 @@ describe('structured data (#182)', () => {
     expect(data.offers).toMatchObject({ price: '0' })
     expect(index.replace(/\s+/g, ' ')).toContain(`content="${String(data.description)}"`)
     expect(data.featureList).toEqual(TASKS.map((t) => t.heading))
+  })
+
+  it('every task asks its own questions, and none twice (#197)', () => {
+    for (const task of TASKS) {
+      expect(task.questions.length, task.slug).toBeGreaterThanOrEqual(2)
+      const all = taskQuestions(task).map((q) => q.question)
+      expect(new Set(all).size, task.slug).toBe(all.length)
+      expect(all.length, task.slug).toBeLessThanOrEqual(7)
+    }
   })
 
   it('no text can close the block early', () => {

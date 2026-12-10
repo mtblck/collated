@@ -28,6 +28,12 @@ export type TaskReady =
   /** Export prints a booklet. */
   | 'booklet'
 
+/** A question and its answer, as a task page shows it. */
+export interface Question {
+  question: string
+  answer: string
+}
+
 export interface Task {
   slug: string
   /** The page's h1. */
@@ -49,6 +55,12 @@ export interface Task {
   /** The app's drop target while this task is open. */
   drop: string
   ready?: TaskReady
+  /**
+   * This task's own questions (#197), shown before the ones every task page
+   * asks (`QUESTIONS`) and given to search engines as an FAQ. Answers must stay
+   * true to the app.
+   */
+  questions: readonly Question[]
   /** Slugs of the tasks linked under More tools, most related first. */
   related: readonly string[]
 }
@@ -75,6 +87,18 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'adding-pages', label: 'Adding pages' },
     drop: 'Drop your images here',
+    questions: [
+      {
+        question: 'Which pictures can I use?',
+        answer:
+          'JPG, PNG, WebP, AVIF, GIF, BMP, TIFF and iPhone HEIC photos. PDFs can go in alongside them.',
+      },
+      {
+        question: 'Do my photos lose quality?',
+        answer:
+          'No. JPEGs go into the PDF as they are. If the file is too big, a smaller image quality in Export shrinks it.',
+      },
+    ],
     related: ['heic-to-pdf', 'merge-pdf', 'compress-pdf'],
   },
   {
@@ -98,6 +122,21 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'arranging-pages', label: 'Arranging pages' },
     drop: 'Drop the PDFs to merge here',
+    questions: [
+      {
+        question: 'Can I merge PDFs with photos or scans?',
+        answer:
+          'Yes. Photos and scans become pages too, and you can put them anywhere among the PDF’s pages.',
+      },
+      {
+        question: 'Do the pages lose quality?',
+        answer: 'No. Pages from a PDF stay as sharp as the original, and their text stays text.',
+      },
+      {
+        question: 'What about a PDF with a password?',
+        answer: 'Collated asks for its password once. The merged PDF doesn’t need it.',
+      },
+    ],
     related: ['split-pdf', 'compress-pdf', 'pdf-booklet'],
   },
   {
@@ -122,6 +161,18 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'adding-pages', label: 'Adding pages' },
     drop: 'Scan pages, or drop photos of them here',
     ready: 'scan',
+    questions: [
+      {
+        question: 'Do I need a scanner app?',
+        answer:
+          'No. Collated uses your phone’s camera in the browser, and asks for it only when you choose Scan pages.',
+      },
+      {
+        question: 'Can I search the text of my scans?',
+        answer:
+          'Yes. Turn on Make text searchable, and the text is read on this device, so you can search and copy it.',
+      },
+    ],
     related: ['ocr-pdf', 'jpg-to-pdf', 'compress-pdf'],
   },
   {
@@ -146,6 +197,18 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'signing', label: 'Filling in and signing a page' },
     drop: 'Drop the PDF to sign here',
     ready: 'sign',
+    questions: [
+      {
+        question: 'Is this a digital signature?',
+        answer:
+          'No. It’s a picture of your signature, like signing a printout, not a certificate-based digital signature.',
+      },
+      {
+        question: 'Is my signature kept?',
+        answer:
+          'Only if you choose to keep it for next time, and only on this device. It’s never sent anywhere.',
+      },
+    ],
     related: ['redact-pdf', 'watermark-pdf', 'password-protect-pdf'],
   },
   {
@@ -169,6 +232,18 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF to compress here',
     ready: 'small',
+    questions: [
+      {
+        question: 'How small will it get?',
+        answer:
+          'That depends on the pictures inside. Small is 150 dpi, right for email and screens. For a hard limit, give a size under Keep the file under in Export.',
+      },
+      {
+        question: 'Will the text get blurry?',
+        answer:
+          'No. Only pictures are compressed, and only when that makes them smaller. Text stays sharp and searchable.',
+      },
+    ],
     related: ['merge-pdf', 'pdf-to-jpg', 'split-pdf'],
   },
   {
@@ -191,6 +266,17 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'adding-pages', label: 'Adding pages' },
     drop: 'Drop your HEIC photos here',
+    questions: [
+      {
+        question: 'Does it work on Windows and Android?',
+        answer:
+          'Yes, in any current browser. The HEIC decoder runs in the browser, so you don’t need Safari or a Mac.',
+      },
+      {
+        question: 'Can I get JPGs instead of a PDF?',
+        answer: 'Yes. Export can save each page as a JPG.',
+      },
+    ],
     related: ['jpg-to-pdf', 'scan-to-pdf', 'compress-pdf'],
   },
   {
@@ -215,6 +301,17 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF to turn into images here',
     ready: 'images',
+    questions: [
+      {
+        question: 'Should I choose JPG or PNG?',
+        answer:
+          'JPG for photos and scans: the files are smaller. PNG for pages that are mostly text: every letter stays sharp, but the files are larger.',
+      },
+      {
+        question: 'How sharp are the images?',
+        answer: 'Up to 300 dpi, set by the image quality in Export.',
+      },
+    ],
     related: ['jpg-to-pdf', 'split-pdf', 'compress-pdf'],
   },
   {
@@ -239,6 +336,16 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF to split here',
     ready: 'split',
+    questions: [
+      {
+        question: 'Can I save just a few pages?',
+        answer: 'Yes. Select them and choose Selected pages in Export to save them as one PDF.',
+      },
+      {
+        question: 'How do the files come out?',
+        answer: 'One file saves as a PDF. Several come together in one ZIP.',
+      },
+    ],
     related: ['merge-pdf', 'pdf-to-jpg', 'pdf-booklet'],
   },
   {
@@ -263,6 +370,17 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'arranging-pages', label: 'Arranging pages' },
     drop: 'Drop the PDF to black out here',
     ready: 'redact',
+    questions: [
+      {
+        question: 'Can someone copy the text from under a box?',
+        answer:
+          'No. What’s under each box is removed, and a PDF page with a box goes in as a picture, so none of its text can be copied.',
+      },
+      {
+        question: 'Is my original file changed?',
+        answer: 'No. The file you started from isn’t changed: you save a new one.',
+      },
+    ],
     related: ['watermark-pdf', 'password-protect-pdf', 'sign-pdf'],
   },
   {
@@ -287,6 +405,18 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop your scans or photos here',
     ready: 'ocr',
+    questions: [
+      {
+        question: 'Which languages can it read?',
+        answer:
+          'English and 30 others, including Arabic, Hebrew, Persian, Russian, Chinese, Japanese and Korean. Pick the language in Export.',
+      },
+      {
+        question: 'Is anything downloaded?',
+        answer:
+          'The first time you use a language, its recognition data, up to about 4 MB, comes from Collated’s own site. Your scans are never sent.',
+      },
+    ],
     related: ['scan-to-pdf', 'pdf-to-pdfa', 'jpg-to-pdf'],
   },
   {
@@ -310,6 +440,18 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF to lock here',
+    questions: [
+      {
+        question: 'How strong is the lock?',
+        answer:
+          'The PDF is encrypted with AES-256, and opens in any PDF reader once the password is given.',
+      },
+      {
+        question: 'What if I forget the password?',
+        answer:
+          'The file can’t be opened. The password isn’t saved anywhere, so nobody can recover it.',
+      },
+    ],
     related: ['redact-pdf', 'watermark-pdf', 'sign-pdf'],
   },
   {
@@ -333,6 +475,17 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF or photos to watermark here',
+    questions: [
+      {
+        question: 'Can it go on only some pages?',
+        answer: 'Yes. It can go on every page, or only on the pages you select.',
+      },
+      {
+        question: 'Can the watermark be cut out of a photo?',
+        answer:
+          'Not if you turn on Burn into image pages: it’s drawn into photos and scans, so there’s no clean copy underneath.',
+      },
+    ],
     related: ['redact-pdf', 'password-protect-pdf', 'sign-pdf'],
   },
   {
@@ -357,6 +510,17 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF to print as a booklet here',
     ready: 'booklet',
+    questions: [
+      {
+        question: 'How do I print it?',
+        answer:
+          'Print the PDF on both sides, flipping on the short edge. Then stack the sheets, fold them and staple along the fold.',
+      },
+      {
+        question: 'What if the pages don’t fill the booklet?',
+        answer: 'Blank pages are added at the end to make a multiple of four.',
+      },
+    ],
     related: ['merge-pdf', 'split-pdf', 'compress-pdf'],
   },
   {
@@ -380,6 +544,16 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the files to convert here',
     ready: 'pdfa',
+    questions: [
+      {
+        question: 'Which kind of PDF/A does it make?',
+        answer: 'PDF/A-2b, which is accepted wherever PDF/A is asked for.',
+      },
+      {
+        question: 'Can a PDF/A have a password?',
+        answer: 'No. An archive must open without one, so PDF/A files are never locked.',
+      },
+    ],
     related: ['ocr-pdf', 'merge-pdf', 'compress-pdf'],
   },
 ]
@@ -388,7 +562,7 @@ export const TASKS: readonly Task[] = [
  * Asked on every task page (#185). True of every task: keep them so, and
  * keep them true to docs/privacy.md.
  */
-export const QUESTIONS: readonly { question: string; answer: string }[] = [
+export const QUESTIONS: readonly Question[] = [
   {
     question: 'Is it free?',
     answer: 'Yes. There’s no account to make, and no watermark on your PDF.',
@@ -407,6 +581,12 @@ export const QUESTIONS: readonly { question: string; answer: string }[] = [
     question: 'Does it work offline?',
     answer: 'Once Collated has loaded, yes: it keeps working without a connection.',
   },
+]
+
+/** Every question a task page asks: its own, then the ones all task pages ask. */
+export const taskQuestions = (task: Pick<Task, 'questions'>): readonly Question[] => [
+  ...task.questions,
+  ...QUESTIONS,
 ]
 
 /** A task page's URL: `/sign-pdf/`. */
