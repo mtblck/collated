@@ -198,7 +198,7 @@ export const ExportOptions = ({
     ? 'Not in PDF/A: an archive file has its answers printed onto the pages.'
     : split.print.kind !== 'pages'
       ? 'Not in a booklet or poster: their sheets have the answers printed on.'
-      : 'Anyone can still type into its fields, in any PDF reader. Pages you straighten or black out have their answers printed on.'
+      : 'Anyone can still type into its fields, in any PDF reader. Pages you sign, watermark, straighten or black out have their answers printed on.'
   const locked = password !== '' && !archive
   const planId = `${panelId}-plan`
   const planError = 'error' in plan ? plan.error : null

@@ -54,7 +54,14 @@ import {
 import { redactionShapes, wordsClear } from './redact'
 import { FULL_IMAGE, apply, homography, type Quad } from './perspective'
 import { NeedsDrawing, embedSanitized, reachesHiddenLayer, sanitizedPage } from './pdfSanitize'
-import { applyMatrix, drawnMatrix, keepFields, keptWidget, quarterTurn } from './formKeep'
+import {
+  applyMatrix,
+  drawnMatrix,
+  keepFields,
+  keepableWidgets,
+  type Box,
+  type Matrix,
+} from './formKeep'
 import { shrinkPageImages, type ShrinkImage } from './pdfImages'
 import { stripJpegMetadata } from './jpegClean'
 import { headerSize } from './imageInfo'
@@ -741,7 +748,7 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
       const srcPage = sanitizedPage(
         src,
         src.getPage(asset.pdfPage ?? 0),
-        keeps.has(asset.id) ? (annot) => keptWidget(src, annot) !== null : undefined,
+        keeps.get(asset.id)?.size ? (annot) => keeps.get(asset.id)?.has(annot) === true : undefined,
       )
       // Fail closed: a page that could hide something is never copied.
       if (reachesHiddenLayer(src, srcPage)) throw new NeedsDrawing([asset.id])
@@ -836,13 +843,72 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
   }
   if (mustDraw.length) throw new NeedsDrawing(mustDraw)
 
+  /**
+   * Where a PDF page's fields go when kept (#216): the matrix `drawPage`
+   * draws its visible box with, and the part of the output page it shows in
+   * (its picture's clip and the page's own visible box), or null if none.
+   */
+  const fieldPlacement = (
+    srcPage: PDFPage,
+    layout: Layout,
+    asset: BuildInput['assets'][string],
+  ): { placed: Matrix; clip: Box | null } => {
+    const shownBox = visibleBox(srcPage)
+    const placed = drawnMatrix(shownBox, placement(layout, asset.storedTurns))
+    const box = layout.content
+    const [ax, ay] = applyMatrix(placed, shownBox.left, shownBox.bottom)
+    const [bx, by] = applyMatrix(placed, shownBox.right, shownBox.top)
+    const left = Math.max(box.x, Math.min(ax, bx))
+    const right = Math.min(box.x + box.width, Math.max(ax, bx))
+    const bottom = Math.max(layout.page.height - box.y - box.height, Math.min(ay, by))
+    const top = Math.min(layout.page.height - box.y, Math.max(ay, by))
+    return {
+      placed,
+      clip:
+        right > left && top > bottom
+          ? { x: left, y: bottom, width: right - left, height: top - bottom }
+          : null,
+    }
+  }
+  /**
+   * What we draw on an output page that a kept field would cover (readers
+   * draw fields above the page): the whole page if it has Fill and sign
+   * marks or a watermark, else its page number, header, footer and Bates
+   * text. Fields under them are drawn on instead.
+   */
+  const coveredBoxes = async (
+    page: BuildInput['pages'][number],
+    index: number,
+    sheet: ReturnType<typeof layoutSheet>,
+  ): Promise<Box[]> => {
+    const whole = { x: 0, y: 0, width: sheet.page.width, height: sheet.page.height }
+    if ((page.marks ?? []).length) return [whole]
+    const margins = marginMarks(settings, index, facts, sheet.page, sheet.content.x)
+    const mark = watermarkMark(
+      settings.watermark,
+      page.id,
+      sheet.page,
+      sheet.content.x,
+      usesFoot(margins, sheet.page),
+    )
+    if (mark) return [whole]
+    if (!margins.length) return []
+    font ??= await standardFont()
+    const measure = font
+    return margins.map((m) => {
+      const width = measure.widthOfTextAtSize(m.text, m.size)
+      const x = m.align === 'left' ? m.x : m.align === 'center' ? m.x - width / 2 : m.x - width
+      return { x, y: sheet.page.height - m.baseline - m.size * 0.3, width, height: m.size * 1.3 }
+    })
+  }
+
   // A PDF's own form, kept fillable (#216, ADR 0050): only on pages copied
-  // as vectors, each placement a right-angle turn (a straightened page's
-  // fields would sit askew), and not in a booklet or poster, whose sheets
-  // draw the pages again. Anywhere else the answers are drawn on the page.
-  const keeps = new Set<string>()
+  // as vectors, not in a booklet or poster (their sheets draw the pages
+  // again). Per page, the widgets that can be kept where it lands
+  // (`keepableWidgets`); a page shown more than once keeps only those that can
+  // be kept everywhere. The rest are drawn on, as without the choice.
+  const keeps = new Map<string, Set<PDFDict>>()
   if (settings.keepForm && !pdfa && !input.print) {
-    const askew = new Set<string>()
     for (const [index, page] of pages.entries()) {
       const pictures = picturesOf(page)
       if (pictures.some((slot) => !assets[slot.assetId])) continue
@@ -852,16 +918,21 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
         page,
         page.blank ? sizeModel(pages, index) : undefined,
       )
-      pictures.forEach((slot, i) => {
+      const covered = await coveredBoxes(page, index, sheet)
+      for (const [i, slot] of pictures.entries()) {
         const asset = assets[slot.assetId]
         const layout = sheet.pictures[i]
-        if (asset?.format !== 'pdf' || drawings.has(asset.id) || !layout) return
-        const turn = (layout.image.rotation + asset.storedTurns * 90) % 90
-        if (Math.abs(turn) > 0.01 && Math.abs(Math.abs(turn) - 90) > 0.01) askew.add(asset.id)
-        else keeps.add(asset.id)
-      })
+        if (asset?.format !== 'pdf' || drawings.has(asset.id) || !layout) continue
+        const src = await source(asset.bytesId)
+        const srcPage = src.getPage(asset.pdfPage ?? 0)
+        const { placed, clip } = fieldPlacement(srcPage, layout, asset)
+        const here = clip
+          ? keepableWidgets(src, srcPage, placed, clip, covered)
+          : new Set<PDFDict>()
+        const before = keeps.get(asset.id)
+        keeps.set(asset.id, before ? new Set([...before].filter((w) => here.has(w))) : here)
+      }
     }
-    for (const id of askew) keeps.delete(id)
   }
 
   for (const [index, page] of pages.entries()) {
@@ -997,29 +1068,12 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
         if (content.kind === 'page') pdfPage.drawPage(content.page, draw)
         else pdfPage.drawImage(content.image, draw)
         pdfPage.pushOperators(popGraphicsState())
-        if (content.kind === 'page' && keeps.has(stored.id)) {
+        const kept = keeps.get(stored.id)
+        if (content.kind === 'page' && kept?.size) {
           const src = await source(stored.bytesId)
           const srcPage = src.getPage(stored.pdfPage ?? 0)
-          const shownBox = visibleBox(srcPage)
-          const placed = drawnMatrix(shownBox, at)
-          if (quarterTurn(placed) !== null) {
-            // Where fields can show: the picture's clip and the source page's
-            // own visible box, both on this page.
-            const [ax, ay] = applyMatrix(placed, shownBox.left, shownBox.bottom)
-            const [bx, by] = applyMatrix(placed, shownBox.right, shownBox.top)
-            const left = Math.max(box.x, Math.min(ax, bx))
-            const right = Math.min(box.x + box.width, Math.max(ax, bx))
-            const bottom = Math.max(layout.page.height - box.y - box.height, Math.min(ay, by))
-            const top = Math.min(layout.page.height - box.y, Math.max(ay, by))
-            if (right > left && top > bottom) {
-              keepFields(doc, src, srcPage, pdfPage, placed, {
-                x: left,
-                y: bottom,
-                width: right - left,
-                height: top - bottom,
-              })
-            }
-          }
+          const { placed } = fieldPlacement(srcPage, layout, stored)
+          keepFields(doc, src, srcPage, pdfPage, placed, kept)
         }
       }
       for (const m of marks) {

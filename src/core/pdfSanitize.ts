@@ -444,6 +444,15 @@ const DROPPED_KEYS = [
 
 /** One scrubber per source document: what it has cleaned stays cleaned. */
 const scrubbers = new WeakMap<PDFDocument, Scrubber>()
+/**
+ * Scrubs an object of a source PDF as a kept page's are (resources pruned to
+ * what each content uses, image metadata removed), in place. For what the
+ * export copies outside a page: kept form fields (#216).
+ */
+export const scrubObject = (doc: PDFDocument, object: PDFObject | undefined) => {
+  scrubberFor(doc).visit(object)
+}
+
 const scrubberFor = (doc: PDFDocument) => {
   let scrubber = scrubbers.get(doc)
   if (!scrubber) {

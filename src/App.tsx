@@ -2280,12 +2280,12 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
 
   const workspace = pages.length > 0 || importing !== null
 
+  /** Some page shows a PDF page with form fields: the export can keep them fillable. */
+  const hasForm = pages.some((p) => picturesOf(p).some((slot) => assets[slot.assetId]?.form))
   /**
    * The workspace toolbar: one bar in the header wider than a phone; on a
    * phone, its top part there and the dock along the bottom (DocumentBar).
    */
-  /** Some page shows a PDF page with form fields: the export can keep them fillable. */
-  const hasForm = pages.some((p) => picturesOf(p).some((slot) => assets[slot.assetId]?.form))
   const documentBar = (part: BarPart) => (
     <DocumentBar
       part={part}

@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { buildPdf, type BuildInput } from '../core/pdf'
-import { scaledDA } from '../core/formKeep'
+import { freeName, scaledDA } from '../core/formKeep'
 import type { Page, Settings } from '../core/model'
 import { asset, page, settings } from '../../tests/helpers'
 import { fieldsOf, filledBytes } from './pdfForm'
@@ -142,6 +142,55 @@ describe('keeping a PDF’s form fillable (#216)', () => {
     expect(names).not.toContain('applicant.full_name')
     const flat = await build(bytes, { size: 'image' }, pages)
     expect(difference(raster(kept), raster(flat))).toBeLessThan(0.002)
+  })
+
+  it('draws on the fields of a page with a signature or text on it, which they would cover', async () => {
+    const bytes = await filled()
+    const pages = [
+      page('p1', 'a1', {
+        marks: [
+          {
+            id: 'm',
+            kind: 'text',
+            text: 'Signed',
+            x: 0.5,
+            y: 0.5,
+            size: 0.02,
+            angle: 0,
+            colour: '#000000',
+          },
+        ],
+      }),
+      page('p2', 'a2'),
+    ]
+    const kept = await build(bytes, { size: 'image', keepForm: true }, pages)
+    const names = (await PDFDocument.load(kept))
+      .getForm()
+      .getFields()
+      .map((f) => f.getName())
+    expect(names).toContain('notes')
+    expect(names).not.toContain('applicant.full_name')
+  })
+
+  it('keeps a field that is only partly shown drawn on, not lost', async () => {
+    const bytes = await filled()
+    // Scaled up 3×, page 1's fields run off the page: they're drawn as before.
+    const pages = [page('p1', 'a1', { scale: 3 }), page('p2', 'a2')]
+    const kept = await build(bytes, { size: 'letter', keepForm: true }, pages)
+    const flat = await build(bytes, { size: 'letter' }, pages)
+    expect(difference(raster(kept), raster(flat))).toBeLessThan(0.005)
+  })
+
+  it('gives a field from another form a name of its own', () => {
+    const a = {}
+    const b = {}
+    const fields = new Map([['name', { src: a }]])
+    const groups = new Map([['person', {}]])
+    expect(freeName('name', a, fields, groups)).toBe('name')
+    expect(freeName('name', b, fields, groups)).toBe('name 2')
+    expect(freeName('name.first', b, fields, groups)).toBe('name 2.first')
+    expect(freeName('person', b, fields, groups)).toBe('person 2')
+    expect(freeName('person.age', b, fields, groups)).toBe('person.age')
   })
 
   it('scales a field’s text size with the page, and leaves auto size alone', () => {

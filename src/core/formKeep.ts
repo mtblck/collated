@@ -11,7 +11,7 @@ import {
   type PDFDocument,
   type PDFObject,
 } from '@cantoo/pdf-lib'
-import { copierFor, placedAppearance } from './pdfSanitize'
+import { copierFor, placedAppearance, scrubObject } from './pdfSanitize'
 
 /**
  * Keeping a PDF's form fillable (#216, ADR 0050). The export draws each
@@ -156,14 +156,101 @@ export const keptWidget = (doc: PDFDocument, annot: PDFDict): KeptWidget | null 
   return { annot, name: clean.join('.'), field }
 }
 
-/** Per output document, the fields built so far and the source each name came from. */
+/** A rectangle in page space: x, y the lower left corner. */
+export interface Box {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const overlap = (a: Box, b: Box) =>
+  Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
+  Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
+
+/** The widget's rectangle, through `placement`, as an upright box; null if malformed. */
+const placedRect = (src: PDFDocument, annot: PDFDict, placement: Matrix): Box | null => {
+  const rect = numbersOf(src, annot.get(PDFName.of('Rect')))
+  if (rect.length !== 4 || rect.some((n) => !Number.isFinite(n))) return null
+  const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = rect
+  const corners = [
+    applyMatrix(placement, x0, y0),
+    applyMatrix(placement, x1, y0),
+    applyMatrix(placement, x1, y1),
+    applyMatrix(placement, x0, y1),
+  ]
+  const xs = corners.map(([x]) => x)
+  const ys = corners.map(([, y]) => y)
+  const box = {
+    x: Math.min(...xs),
+    y: Math.min(...ys),
+    width: Math.max(...xs) - Math.min(...xs),
+    height: Math.max(...ys) - Math.min(...ys),
+  }
+  return box.width > 0 && box.height > 0 && Object.values(box).every(Number.isFinite) ? box : null
+}
+
+/** Each normal appearance of the widget (one, or one per state), by state name. */
+const appearances = (src: PDFDocument, annot: PDFDict) => {
+  const ap = dictOf(src, annot.get(PDFName.of('AP')))
+  const normal = ap?.get(PDFName.of('N'))
+  const states = dictOf(src, normal)
+  if (states) return { states: [...states.entries()].map(([state, ref]) => ({ state, ref })) }
+  return { single: normal }
+}
+
+/**
+ * Which of a source page's widgets can be kept fillable where `placement`
+ * puts the page: a keepable field (`keptWidget`), a sound rectangle at least
+ * half inside `clip` (the part of the output page the source page shows in),
+ * an appearance that can be placed, and nothing of ours drawn over it
+ * (`covered`: a reader draws fields above the page, so they would hide it).
+ * Everything else is drawn on the page as before. An empty set if the
+ * placement is not a right-angle turn.
+ */
+export const keepableWidgets = (
+  src: PDFDocument,
+  srcPage: PDFPage,
+  placement: Matrix,
+  clip: Box,
+  covered: readonly Box[],
+): Set<PDFDict> => {
+  const kept = new Set<PDFDict>()
+  if (quarterTurn(placement) === null) return kept
+  const annots = lookup(src, srcPage.node.get(PDFName.of('Annots')))
+  if (!(annots instanceof PDFArray)) return kept
+  for (const entry of annots.asArray()) {
+    try {
+      const annot = dictOf(src, entry)
+      if (!annot || !keptWidget(src, annot)) continue
+      const box = placedRect(src, annot, placement)
+      if (!box || overlap(box, clip) < (box.width * box.height) / 2) continue
+      if (covered.some((c) => overlap(box, c) > 0)) continue
+      const look = appearances(src, annot)
+      const refs = look.states ? look.states.map((s) => s.ref) : [look.single]
+      if (refs.length === 0) continue
+      const placeable = refs.every(
+        (ref) => ref instanceof PDFRef && placedAppearance(src, srcPage.node, annot, ref) !== null,
+      )
+      if (placeable) kept.add(annot)
+    } catch {
+      // A damaged widget is drawn as it is, or as nothing, like before.
+    }
+  }
+  return kept
+}
+
+/** Per output document, the fields built so far. */
 interface Form {
+  /** Terminal fields by full name, with the source they came from. */
   fields: Map<string, { src: PDFDocument; ref: PDFRef; dict: PDFDict }>
   /** Non-terminal fields by their dotted name. */
   groups: Map<string, { dict: PDFDict; ref: PDFRef }>
   roots: PDFArray
   dr: PDFDict
   acroForm: PDFDict
+  /** Sources whose default resources are in `dr` already. */
+  merged: Set<PDFDocument>
 }
 const forms = new WeakMap<PDFDocument, Form>()
 
@@ -174,19 +261,28 @@ const formOf = (out: PDFDocument): Form => {
     const dr = out.context.obj({})
     const acroForm = out.context.obj({ Fields: roots, DR: dr })
     out.catalog.set(PDFName.of('AcroForm'), out.context.register(acroForm))
-    form = { fields: new Map(), groups: new Map(), roots, dr, acroForm }
+    form = { fields: new Map(), groups: new Map(), roots, dr, acroForm, merged: new Set() }
     forms.set(out, form)
   }
   return form
 }
 
-/** The form's default resources and text style, copied from the source once each. */
-const mergeDefaults = (out: PDFDocument, src: PDFDocument, form: Form) => {
+/** The source form's own default text style, if it has one. */
+const formDA = (src: PDFDocument) => {
   const acro = dictOf(src, src.catalog.get(PDFName.of('AcroForm')))
-  if (!acro) return
+  const da = lookup(src, acro?.get(PDFName.of('DA')))
+  return da instanceof PDFString || da instanceof PDFHexString ? da.decodeText() : undefined
+}
+
+/** The form's default resources (its fonts), copied from each source once, scrubbed. */
+const mergeDefaults = (out: PDFDocument, src: PDFDocument, form: Form) => {
+  if (form.merged.has(src)) return
+  form.merged.add(src)
+  const acro = dictOf(src, src.catalog.get(PDFName.of('AcroForm')))
+  const dr = acro?.get(PDFName.of('DR'))
+  scrubObject(src, dr)
   const copier = copierFor(src, out)
-  const dr = dictOf(src, acro.get(PDFName.of('DR')))
-  for (const [kind, entries] of dr?.entries() ?? []) {
+  for (const [kind, entries] of dictOf(src, dr)?.entries() ?? []) {
     const from = dictOf(src, entries)
     if (!from) continue
     let to = form.dr.lookupMaybe(kind, PDFDict)
@@ -195,15 +291,10 @@ const mergeDefaults = (out: PDFDocument, src: PDFDocument, form: Form) => {
       form.dr.set(kind, to)
     }
     // The first font of a name wins: a field's own appearance doesn't need
-    // these, only a reader redrawing it as you type.
+    // these, only a reader redrawing it as you type, and each widget carries
+    // its own text style.
     for (const [name, value] of from.entries()) {
       if (!to.has(name)) to.set(name, copier.copy(value))
-    }
-  }
-  if (!form.acroForm.has(PDFName.of('DA'))) {
-    const da = lookup(src, acro.get(PDFName.of('DA')))
-    if (da instanceof PDFString || da instanceof PDFHexString) {
-      form.acroForm.set(PDFName.of('DA'), PDFString.of(da.decodeText()))
     }
   }
 }
@@ -216,34 +307,56 @@ export const scaledDA = (da: string, scale: number) =>
   })
 
 /**
- * The field a kept widget joins in `out`: one per full name and source, so
- * the same page shown twice shares its answers, while two different forms
- * that use the same name stay apart (the second gets " 2" on its name).
+ * The name a field from `src` takes in `form`: its own, unless that would
+ * clash with another source's field (or put a field where a group is, or
+ * under a field), in which case its first part gets " 2", " 3"… So the same
+ * page shown twice shares its answers, while two forms using one name stay
+ * apart.
  */
-const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidget) => {
-  let name = kept.name
-  for (let n = 2; ; n++) {
-    const found = form.fields.get(name)
-    if (!found || found.src === src) break
-    name = `${kept.name} ${String(n)}`
+export const freeName = (
+  name: string,
+  src: unknown,
+  fields: ReadonlyMap<string, { src: unknown }>,
+  groups: ReadonlyMap<string, unknown>,
+) => {
+  const fits = (candidate: string) => {
+    const parts = candidate.split('.')
+    for (let i = 1; i < parts.length; i++) {
+      if (fields.has(parts.slice(0, i).join('.'))) return false
+    }
+    if (groups.has(candidate)) return false
+    const found = fields.get(candidate)
+    return !found || found.src === src
   }
+  const [first = '', ...rest] = name.split('.')
+  for (let n = 1; ; n++) {
+    const candidate = [n === 1 ? first : `${first} ${String(n)}`, ...rest].join('.')
+    if (fits(candidate)) return candidate
+  }
+}
+
+const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidget) => {
+  const name = freeName(kept.name, src, form.fields, form.groups)
   const found = form.fields.get(name)
   if (found) return found
   const copier = copierFor(src, out)
   const parts = name.split('.')
   let parent: { dict: PDFDict; ref: PDFRef } | undefined
+  const attach = (dict: PDFDict, ref: PDFRef) => {
+    if (parent) {
+      dict.set(PDFName.of('Parent'), parent.ref)
+      parent.dict.lookup(PDFName.of('Kids'), PDFArray).push(ref)
+    } else {
+      form.roots.push(ref)
+    }
+  }
   for (let i = 0; i < parts.length - 1; i++) {
     const path = parts.slice(0, i + 1).join('.')
     let group = form.groups.get(path)
     if (!group) {
       const dict = out.context.obj({ T: PDFString.of(parts[i] ?? ''), Kids: [] })
       group = { dict, ref: out.context.register(dict) }
-      if (parent) {
-        dict.set(PDFName.of('Parent'), parent.ref)
-        parent.dict.lookup(PDFName.of('Kids'), PDFArray).push(group.ref)
-      } else {
-        form.roots.push(group.ref)
-      }
+      attach(dict, group.ref)
       form.groups.set(path, group)
     }
     parent = group
@@ -255,12 +368,7 @@ const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidg
     if (value !== undefined) dict.set(PDFName.of(key), copier.copy(value))
   }
   const ref = out.context.register(dict)
-  if (parent) {
-    dict.set(PDFName.of('Parent'), parent.ref)
-    parent.dict.lookup(PDFName.of('Kids'), PDFArray).push(ref)
-  } else {
-    form.roots.push(ref)
-  }
+  attach(dict, ref)
   const made = { src, ref, dict }
   form.fields.set(name, made)
   return made
@@ -269,11 +377,10 @@ const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidg
 const fmt = (n: number) => String(Math.round(n * 1e6) / 1e6)
 
 /**
- * Rebuilds the kept widgets of `srcPage` on `outPage`, drawn where
- * `placement` (source page space → output page space, a right angle turn at
- * most) puts them. Widgets that would land mostly outside `clip` (the
- * picture's printable area, in output page space) are left out, as their
- * drawing would have been clipped away. Returns how many were kept.
+ * Rebuilds `kept` (from `keepableWidgets`, for the same placement) on
+ * `outPage`, where `placement` (source page space → output page space)
+ * puts them. The source page's drawing left them out (`sanitizedPage`'s
+ * `skip`), so every one is rebuilt.
  */
 export const keepFields = (
   out: PDFDocument,
@@ -281,111 +388,91 @@ export const keepFields = (
   srcPage: PDFPage,
   outPage: PDFPage,
   placement: Matrix,
-  clip: { x: number; y: number; width: number; height: number },
-): number => {
-  const turn = quarterTurn(placement)
-  if (turn === null) return 0
-  const annots = lookup(src, srcPage.node.get(PDFName.of('Annots')))
-  if (!(annots instanceof PDFArray)) return 0
+  kept: ReadonlySet<PDFDict>,
+) => {
+  const turn = quarterTurn(placement) ?? 0
   const scale = Math.sqrt(Math.abs(placement[0] * placement[3] - placement[1] * placement[2]))
   const copier = copierFor(src, out)
-  let kept = 0
-  for (const entry of annots.asArray()) {
-    const annot = dictOf(src, entry)
-    const widget = annot && keptWidget(src, annot)
-    if (!annot || !widget) continue
-    try {
-      const rect = numbersOf(src, annot.get(PDFName.of('Rect')))
-      if (rect.length !== 4 || rect.some((n) => !Number.isFinite(n))) continue
-      const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = rect
-      const corners = [
-        applyMatrix(placement, x0, y0),
-        applyMatrix(placement, x1, y0),
-        applyMatrix(placement, x1, y1),
-        applyMatrix(placement, x0, y1),
-      ]
-      const xs = corners.map(([x]) => x)
-      const ys = corners.map(([, y]) => y)
-      const left = Math.min(...xs)
-      const bottom = Math.min(...ys)
-      const width = Math.max(...xs) - left
-      const height = Math.max(...ys) - bottom
-      if (!(width > 0 && height > 0)) continue
-      const overlapX = Math.min(left + width, clip.x + clip.width) - Math.max(left, clip.x)
-      const overlapY = Math.min(bottom + height, clip.y + clip.height) - Math.max(bottom, clip.y)
-      if (Math.max(0, overlapX) * Math.max(0, overlapY) < (width * height) / 2) continue
-
-      // Each appearance, wrapped in one that draws it turned and scaled into
-      // the new rectangle (a reader maps the wrapper's box straight onto it).
-      const toRect = multiply(placement, [1, 0, 0, 1, -left, -bottom])
-      const wrap = (ref: PDFObject | undefined) => {
-        if (!(ref instanceof PDFRef)) return undefined
-        const placed = placedAppearance(src, srcPage.node, annot, ref)
-        if (!placed) return undefined
-        const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = placed.matrix
-        const m = multiply([a, b, c, d, e, f], toRect)
-        const content = `q ${m.map(fmt).join(' ')} cm /Look Do Q`
-        const look = out.context.flateStream(content, {
-          Type: 'XObject',
-          Subtype: 'Form',
-          BBox: [0, 0, width, height],
-          Resources: { XObject: { Look: copier.copy(placed.ref) } },
-        })
-        return out.context.register(look)
-      }
-      const ap = dictOf(src, annot.get(PDFName.of('AP')))
-      const normal = ap?.get(PDFName.of('N'))
-      const states = dictOf(src, normal)
-      const appearance = out.context.obj({})
-      if (states) {
-        const wrapped = out.context.obj({})
-        for (const [state, ref] of states.entries()) {
-          const w = wrap(ref)
-          if (w) wrapped.set(state, w)
-        }
-        appearance.set(PDFName.of('N'), wrapped)
-      } else {
-        const w = wrap(normal)
-        if (w) appearance.set(PDFName.of('N'), w)
-      }
-
-      const form = formOf(out)
-      mergeDefaults(out, src, form)
-      const field = fieldFor(out, src, form, widget)
-      const mk = dictOf(src, annot.get(PDFName.of('MK')))
-      const mkCopy = mk ? copier.copy(mk) : out.context.obj({})
-      const ownTurn = lookup(src, mk?.get(PDFName.of('R')))
-      const r = ((ownTurn instanceof PDFNumber ? ownTurn.asNumber() : 0) + turn) % 360
-      if (r) mkCopy.set(PDFName.of('R'), PDFNumber.of(r))
-      else mkCopy.delete(PDFName.of('R'))
-      const da = lookup(src, widget.field.get('DA'))
-      const as = lookup(src, annot.get(PDFName.of('AS')))
-      const dict = out.context.obj({
-        Type: 'Annot',
-        Subtype: 'Widget',
-        Rect: [left, bottom, left + width, bottom + height],
-        F: 4,
-        P: outPage.ref,
-        Parent: field.ref,
-        MK: mkCopy,
-        AP: appearance,
+  const form = kept.size ? formOf(out) : undefined
+  if (form) mergeDefaults(out, src, form)
+  const defaultDA = formDA(src)
+  for (const annot of kept) {
+    const widget = keptWidget(src, annot)
+    const box = placedRect(src, annot, placement)
+    if (!form || !widget || !box) continue
+    // Each appearance, wrapped in one that draws it turned and scaled into
+    // the new rectangle (a reader maps the wrapper's box straight onto it).
+    const toRect = multiply(placement, [1, 0, 0, 1, -box.x, -box.y])
+    const wrap = (ref: PDFObject | undefined) => {
+      if (!(ref instanceof PDFRef)) return undefined
+      const placed = placedAppearance(src, srcPage.node, annot, ref)
+      if (!placed) return undefined
+      // Pruned to what it draws, its pictures' metadata removed, as on any copied page.
+      scrubObject(src, placed.ref)
+      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = placed.matrix
+      const m = multiply([a, b, c, d, e, f], toRect)
+      const look = out.context.flateStream(`q ${m.map(fmt).join(' ')} cm /Look Do Q`, {
+        Type: 'XObject',
+        Subtype: 'Form',
+        BBox: [0, 0, box.width, box.height],
+        Resources: { XObject: { Look: copier.copy(placed.ref) } },
       })
-      if (as instanceof PDFName) dict.set(PDFName.of('AS'), as)
-      // Readers (pdf.js among them) take a field's description from its widget too.
-      const tu = lookup(src, widget.field.get('TU'))
-      if (tu instanceof PDFString || tu instanceof PDFHexString) {
-        dict.set(PDFName.of('TU'), PDFString.of(tu.decodeText()))
-      }
-      if (da instanceof PDFString || da instanceof PDFHexString) {
-        dict.set(PDFName.of('DA'), PDFString.of(scaledDA(da.decodeText(), scale)))
-      }
-      const ref = out.context.register(dict)
-      field.dict.lookup(PDFName.of('Kids'), PDFArray).push(ref)
-      outPage.node.addAnnot(ref)
-      kept++
-    } catch {
-      // A damaged widget is left out, like a damaged annotation is drawn as nothing.
+      return out.context.register(look)
     }
+    const look = appearances(src, annot)
+    const appearance = out.context.obj({})
+    if (look.states) {
+      const wrapped = out.context.obj({})
+      for (const { state, ref } of look.states) {
+        const w = wrap(ref)
+        if (w) wrapped.set(state, w)
+      }
+      appearance.set(PDFName.of('N'), wrapped)
+    } else {
+      const w = wrap(look.single)
+      if (w) appearance.set(PDFName.of('N'), w)
+    }
+
+    const field = fieldFor(out, src, form, widget)
+    // Only what draws a check mark or a field's border and fill; never an icon.
+    const mk = dictOf(src, annot.get(PDFName.of('MK')))
+    const mkCopy = out.context.obj({})
+    for (const key of ['BC', 'BG', 'CA']) {
+      const value = mk?.get(PDFName.of(key))
+      if (value !== undefined) mkCopy.set(PDFName.of(key), copier.copy(value))
+    }
+    const ownTurn = lookup(src, mk?.get(PDFName.of('R')))
+    const r = ((ownTurn instanceof PDFNumber ? ownTurn.asNumber() : 0) + turn) % 360
+    if (r) mkCopy.set(PDFName.of('R'), PDFNumber.of(r))
+    const dict = out.context.obj({
+      Type: 'Annot',
+      Subtype: 'Widget',
+      Rect: [box.x, box.y, box.x + box.width, box.y + box.height],
+      F: 4,
+      P: outPage.ref,
+      Parent: field.ref,
+      MK: mkCopy,
+      AP: appearance,
+    })
+    for (const key of ['BS', 'Border']) {
+      const value = annot.get(PDFName.of(key))
+      if (value !== undefined) dict.set(PDFName.of(key), copier.copy(value))
+    }
+    const as = lookup(src, annot.get(PDFName.of('AS')))
+    if (as instanceof PDFName) dict.set(PDFName.of('AS'), as)
+    // The text size goes with the page's scale, so a reader redrawing the
+    // field as you type matches it; the form's own style if the field has none.
+    const da = lookup(src, widget.field.get('DA'))
+    const style =
+      da instanceof PDFString || da instanceof PDFHexString ? da.decodeText() : defaultDA
+    if (style) dict.set(PDFName.of('DA'), PDFString.of(scaledDA(style, scale)))
+    // Readers (pdf.js among them) take a field's description from its widget too.
+    const tu = lookup(src, widget.field.get('TU'))
+    if (tu instanceof PDFString || tu instanceof PDFHexString) {
+      dict.set(PDFName.of('TU'), PDFString.of(tu.decodeText()))
+    }
+    const ref = out.context.register(dict)
+    field.dict.lookup(PDFName.of('Kids'), PDFArray).push(ref)
+    outPage.node.addAnnot(ref)
   }
-  return kept
 }

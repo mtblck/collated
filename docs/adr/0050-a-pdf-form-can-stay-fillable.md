@@ -40,9 +40,21 @@ twice, maybe in another file of a split.
 - **Where it can't be kept, it's drawn on, as before:** PDF/A (every page is
   drawn), booklets and posters (their sheets draw the pages again), pages
   drawn rather than copied (black-outs, hidden layers), a page placed at any
-  angle but a right angle (a straightened scan), widgets in a layer, and a
-  widget that would land mostly outside its picture's clip. The Export
-  option says so.
+  angle but a right angle (a straightened scan), widgets in a layer, a
+  widget that would land mostly outside its picture's clip, and widgets that
+  something we draw would be under: readers draw fields above the page, so
+  a page with Fill and sign marks or a watermark has all its fields drawn
+  on, and a field under a page number, header, footer or Bates number is
+  drawn on too. These are decided per widget before the page is drawn
+  (`keepableWidgets`), so a widget left off the drawing is always rebuilt;
+  a page shown twice keeps only what both placements can. The Export option
+  says so.
+- **Copied appearances are scrubbed** like a copied page's resources
+  (`scrubObject`): pruned to what they draw, image metadata removed. Of
+  `/MK` only the border, fill and check mark (BC, BG, CA) are copied, never
+  an icon. Hidden layers are checked as before: the check runs on the page
+  with every appearance drawn, so a field reaching a layer that's off makes
+  the whole page drawn.
 - Image and text exports always draw the answers on.
 
 ## Consequences
@@ -50,6 +62,7 @@ twice, maybe in another file of a split.
 - The exported form is a new form: what readers redraw as you type follows
   the form's own fonts, which come along in its default resources.
 - Two forms with the same font name: the first one's font is the default for
-  both (their own appearances are unaffected).
+  both (their own appearances are unaffected). Two forms using one field
+  name stay apart: the second's first name part gets " 2" (`freeName`).
 - `pdfFormKeep.test.ts` rasterises kept and flattened exports with poppler
   and compares them, turned and on other paper too.
