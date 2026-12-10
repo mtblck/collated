@@ -96,7 +96,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Do my photos lose quality?',
         answer:
-          'No. JPEGs go into the PDF as they are. If the file is too big, a smaller image quality in Export shrinks it.',
+          'Not at Original image quality: a JPEG you don’t crop, filter or mark goes into the PDF as it is. A page you change is drawn again, and a smaller image quality shrinks it.',
       },
     ],
     related: ['heic-to-pdf', 'merge-pdf', 'compress-pdf'],
@@ -130,7 +130,8 @@ export const TASKS: readonly Task[] = [
       },
       {
         question: 'Do the pages lose quality?',
-        answer: 'No. Pages from a PDF stay as sharp as the original, and their text stays text.',
+        answer:
+          'Not at Original image quality: pages from a PDF stay as sharp as the original, and their text stays text. A smaller image quality compresses the pictures inside them.',
       },
       {
         question: 'What about a PDF with a password?',
@@ -206,7 +207,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Is my signature kept?',
         answer:
-          'Only if you choose to keep it for next time, and only on this device. It’s never sent anywhere.',
+          'Only on this device, and it’s never sent anywhere. Tick Save on this device for next time to keep it for your next document. A signature on a page is kept with that document while Keep work after a reload is on.',
       },
     ],
     related: ['redact-pdf', 'watermark-pdf', 'password-protect-pdf'],
@@ -236,12 +237,12 @@ export const TASKS: readonly Task[] = [
       {
         question: 'How small will it get?',
         answer:
-          'That depends on the pictures inside. Small is 150 dpi, right for email and screens. For a hard limit, give a size under Keep the file under in Export.',
+          'That depends on the pictures inside. Small is 150 dpi, right for email and screens. To aim for a size, give it under Keep the file under in Export: Collated tries smaller steps, and says so if it can’t get under.',
       },
       {
         question: 'Will the text get blurry?',
         answer:
-          'No. Only pictures are compressed, and only when that makes them smaller. Text stays sharp and searchable.',
+          'Text in a PDF’s own pages stays sharp and searchable: only pictures are compressed, and only when that makes them smaller. Words in scans and photos are part of the picture, so they soften as it shrinks.',
       },
     ],
     related: ['merge-pdf', 'pdf-to-jpg', 'split-pdf'],
@@ -374,7 +375,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Can someone copy the text from under a box?',
         answer:
-          'No. What’s under each box is removed, and a PDF page with a box goes in as a picture, so none of its text can be copied.',
+          'No. What’s under each box is removed, not covered: a PDF page with a box goes in as a picture, and Make text searchable leaves out the words under the boxes.',
       },
       {
         question: 'Is my original file changed?',
@@ -414,7 +415,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Is anything downloaded?',
         answer:
-          'The first time you use a language, its recognition data, up to about 4 MB, comes from Collated’s own site. Your scans are never sent.',
+          'The first time, the text reader and the language’s data come from Collated’s own site, a few megabytes; Export says about how much. Your scans are never sent.',
       },
     ],
     related: ['scan-to-pdf', 'pdf-to-pdfa', 'jpg-to-pdf'],
@@ -444,7 +445,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'How strong is the lock?',
         answer:
-          'The PDF is encrypted with AES-256, and opens in any PDF reader once the password is given.',
+          'The PDF is encrypted with AES-256, and opens in any current PDF reader once the password is given.',
       },
       {
         question: 'What if I forget the password?',
@@ -537,7 +538,7 @@ export const TASKS: readonly Task[] = [
       'Choose Export PDF/A.',
     ],
     notes: [
-      'It makes PDF/A-2b, which is accepted wherever PDF/A is asked for.',
+      'It makes PDF/A-2b, which most archives and courts accept.',
       'Pages from PDFs you add become pictures of themselves, drawn at about 300 dpi.',
       'A PDF/A file can’t have a password, because an archive must open without one.',
     ],
@@ -547,7 +548,8 @@ export const TASKS: readonly Task[] = [
     questions: [
       {
         question: 'Which kind of PDF/A does it make?',
-        answer: 'PDF/A-2b, which is accepted wherever PDF/A is asked for.',
+        answer:
+          'PDF/A-2b, which most archives, courts and records offices accept. Check first if yours asks for another kind, such as PDF/A-1b.',
       },
       {
         question: 'Can a PDF/A have a password?',
