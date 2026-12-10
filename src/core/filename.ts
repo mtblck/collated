@@ -58,3 +58,7 @@ export const imageFilename = (
   now = new Date(),
 ) =>
   total === 1 ? `${baseName(title, now)}.${ext}` : numbered(title, 'page', index, total, ext, now)
+
+/** The text file a text export saves as (#214): "Lease.txt". */
+export const textFilename = (title: string, now = new Date()) =>
+  pdfFilename(title, now).replace(/\.pdf$/, '.txt')

@@ -3,14 +3,19 @@ import type { Quality } from './model'
 import { PT_PER_IN } from './units'
 
 /**
- * What an export makes (#117): one PDF (or a ZIP of several), or each page
- * as an image, for upload forms that won't take a PDF.
+ * What an export makes (#117): one PDF (or a ZIP of several), each page as an
+ * image, for upload forms that won't take a PDF, or the words alone as one
+ * plain text file (#214).
  */
-export type ExportFormat = 'pdf' | 'jpg' | 'png'
+export type ExportFormat = 'pdf' | 'jpg' | 'png' | 'txt'
 
-export type ImageFormat = Exclude<ExportFormat, 'pdf'>
+export type ImageFormat = 'jpg' | 'png'
 
-export const isImageFormat = (format: ExportFormat): format is ImageFormat => format !== 'pdf'
+export const isImageFormat = (format: ExportFormat): format is ImageFormat =>
+  format === 'jpg' || format === 'png'
+
+/** Images and text are made from all or the selected pages, never a split. */
+export const takesPageChoice = (format: ExportFormat) => format !== 'pdf'
 
 export const IMAGE_TYPES: Record<ImageFormat, { mime: string; ext: string; label: string }> = {
   jpg: { mime: 'image/jpeg', ext: 'jpg', label: 'JPG' },

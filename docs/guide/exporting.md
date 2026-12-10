@@ -5,13 +5,15 @@ order: 6
 
 # Exporting
 
-**Export** in the toolbar, or along the bottom of the screen on a phone (it says how many pages, or files, it will make), opens the export options: everything below. At the foot, always in view, are the estimated file size and **Export PDF**, which builds the file and saves it to your downloads (or **Export JPG**, **Export 3 PNGs** and so on, when saving [as images](#save-as)). When a password is set, it says **Export locked PDF**, and with [PDF/A](#pdfa-for-archiving) on, **Export PDF/A**. While a file is being built, the toolbar button shows its progress.
+**Export** in the toolbar, or along the bottom of the screen on a phone (it says how many pages, or files, it will make), opens the export options: everything below. At the foot, always in view, are the estimated file size and **Export PDF**, which builds the file and saves it to your downloads (or **Export JPG**, **Export 3 PNGs** and so on, when saving [as images](#save-as), and **Export text** for [the words alone](#save-as)). When a password is set, it says **Export locked PDF**, and with [PDF/A](#pdfa-for-archiving) on, **Export PDF/A**. While a file is being built, the toolbar button shows its progress.
 
 ## Save as
 
 **PDF** is the usual choice. **JPG** or **PNG** saves each page as an image instead, for an upload form that won't take a PDF. The image is the page exactly as the PDF would show it: crop, filters, blacked-out areas, signatures and text you added, watermark, page numbers, header, footer and Bates numbers included. It's drawn at your image quality's resolution: 300 dpi for Original and High, 200 for Balanced, 150 for Small. JPG makes smaller files and suits photos; PNG keeps text perfectly sharp but is larger.
 
 Images take **All pages** or **Selected pages**, one image each. One page downloads as an image (`Lease.jpg`); several come in one ZIP (`Lease.zip`, holding `Lease-page-1.jpg`, `Lease-page-2.jpg` and so on, numbered `01`, `02` once there are ten or more). On a phone, when they're ready, **Share…** opens the share sheet, so you can save them to your photos or send them straight to an app; **Download** (or **Download ZIP**) saves them as a file instead, and **Not now** drops them. An image can't carry searchable text, a password, bookmarks or a size limit, so those options are hidden while JPG or PNG is chosen.
+
+**TXT** saves the words alone, as one plain text file (`Lease.txt`), from **All pages** or **Selected pages** in page order, with a blank line between pages. A PDF page you added gives its own text. A photo, scan or PDF page that is only a picture is read by [OCR](#searchable-text-ocr) on your device, whether or not searchable text is on; choose its **Language of the text** under TXT. Right-to-left, Chinese and Japanese lines that OCR reads come out in reading order. Anything you blacked out is removed first, so it never reaches the file, and text you added with Fill and sign is included. The watermark, page numbers, header, footer and Bates numbers are left out, since they're added to the pages rather than part of their words. If no page has any words, it says so and saves nothing. On a phone, **Share…** sends the file to Files or another app, and **Download** saves it.
 
 ## Title and filename
 

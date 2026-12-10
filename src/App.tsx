@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import type { Asset, QuarterTurns, Settings, SheetKind, Slot } from './core/model'
+import type { Asset, Page, QuarterTurns, Settings, SheetKind, Slot } from './core/model'
 import {
   SHEET_CAPACITY,
   isRedacted,
@@ -9,7 +9,14 @@ import {
   picturesOf,
   sizeModel,
 } from './core/model'
-import { imageFilename, partFilename, pdfFilename, timeLabel, zipFilename } from './core/filename'
+import {
+  imageFilename,
+  partFilename,
+  pdfFilename,
+  textFilename,
+  timeLabel,
+  zipFilename,
+} from './core/filename'
 import {
   IMAGE_TYPES,
   imageCompression,
@@ -85,6 +92,8 @@ import { imposition, type Imposition } from './core/impose'
 import { localeDefaults } from './core/pageSizes'
 import { DEFAULT_SPLIT, pagesUsed, planExport, type SplitOptions } from './core/split'
 import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages'
+import { pdfToText } from './export/exportText'
+import { NO_BATES, NO_HEADER_FOOTER } from './core/margins'
 import { download as saveFile, exportPdf, prepareExport, type Exported } from './export/exportPdf'
 import { madeWith, trackAll, trackOnce, type Action } from './lib/track'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
@@ -136,6 +145,8 @@ export interface AppDeps {
     onProgress: (done: number, total: number) => void,
   ) => Promise<Blob[]>
   zipImages: (files: readonly { name: string; blob: Blob }[]) => Promise<Blob>
+  /** An exported PDF's words as plain text (#214). */
+  pdfToText: (pdf: Blob, onProgress: (done: number, total: number) => void) => Promise<string>
   /** Whether the share sheet takes these files (Web Share Level 2). */
   canShare: (files: File[]) => boolean
   /** Opens the share sheet; rejects with AbortError when it's closed unshared. */
@@ -203,6 +214,7 @@ const defaultDeps = (): AppDeps => ({
   download: saveFile,
   pdfToImages,
   zipImages,
+  pdfToText,
   canShare: (files) =>
     typeof navigator.canShare === 'function' &&
     typeof navigator.share === 'function' &&
@@ -324,10 +336,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   } | null>(null)
   /** Which pages to export, and into how many files (#66). Per document, so not saved. */
   const [split, setSplit] = useState<SplitOptions>(DEFAULT_SPLIT)
-  /** Images exported on a phone, waiting for a tap to share or download them (#117). */
+  /** Images (#117) or text (#214) exported on a phone, waiting for a tap to share or download them. */
   const [savedImages, setSavedImages] = useState<{
     files: File[]
-    format: ImageFormat
+    format: ImageFormat | 'txt'
     /** The ZIP to download instead, when there are several. */
     zip: { blob: Blob; name: string } | null
     /** Sharing failed once: offer Download, with a fresh tap (a late download may be blocked). */
@@ -961,6 +973,90 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       : null
 
   /**
+   * Reads text before a build, page by page, so progress is visible. Vector
+   * PDF pages with text are skipped (their text is real); one that hides a
+   * layer, or any for PDF/A, is exported as a drawing, so it's read from that
+   * drawing (#52); one that's only a picture is read from a drawing too, but
+   * goes in as it is (#194). `readDrawn` reads pages the build finds it must
+   * draw after all, then says `building` again.
+   */
+  const readPages = useCallback(
+    async (
+      chosen: readonly Page[],
+      language: OcrLanguage,
+      pdfa: boolean,
+      total: number,
+      building: string,
+    ) => {
+      const text: Record<string, OcrWord[]> = {}
+      // Each picture of a combined page is read on its own (#76).
+      const readable: {
+        key: string
+        slot: Slot
+        asset: Asset
+        drawn?: Drawing
+        /** Read only to add words (#194): if that fails, it goes in without. */
+        optional?: boolean
+      }[] = []
+      // PDF/A draws every PDF page first (#116): count them, so the wait shows.
+      const pdfSlots = pdfa
+        ? chosen.flatMap(picturesOf).filter((s) => assets[s.assetId]?.format === 'pdf').length
+        : 0
+      let drawnCount = 0
+      for (const page of chosen) {
+        for (const [i, slot] of picturesOf(page).entries()) {
+          const asset = assets[slot.assetId]
+          if (!asset) continue
+          const key = pictureKey(page, i)
+          if (asset.format !== 'pdf') readable.push({ key, slot, asset })
+          else {
+            if (pdfSlots) {
+              setExporting({ busy: true, done: drawnCount++, total: pdfSlots, phase: 'images' })
+            }
+            // One with something blacked out goes as a drawing whatever it hides (#77).
+            // PDF/A draws every PDF page (#116).
+            const drawn = await deps.drawnPage(asset, pdfa || isRedacted(slot))
+            if (drawn) readable.push({ key, slot, asset, drawn })
+            else {
+              if (!pdfSlots) setStatus('Looking for PDF pages with no text…')
+              const picture = await deps.pictureOnlyPage(asset)
+              if (picture) readable.push({ key, slot, asset, drawn: picture, optional: true })
+            }
+          }
+        }
+      }
+      for (const [i, { key, slot, asset, drawn, optional }] of readable.entries()) {
+        setStatus(`Reading text on picture ${i + 1} of ${readable.length}…`)
+        setExporting({ busy: true, done: i, total: readable.length, phase: 'ocr' })
+        const reading = deps.recognizeText(asset, slot, language, drawn)
+        text[key] = await (optional ? reading.catch(() => []) : reading)
+      }
+      // Pages the export finds it must draw after all are read then.
+      const readDrawn = async (assetId: string, jpeg: Uint8Array) => {
+        const words: Record<string, OcrWord[]> = {}
+        const asset = assets[assetId]
+        if (!asset) return words
+        const reading = chosen.flatMap((page) =>
+          picturesOf(page).flatMap((slot, i) =>
+            slot.assetId === assetId ? [{ key: pictureKey(page, i), slot }] : [],
+          ),
+        )
+        for (const [i, { key, slot }] of reading.entries()) {
+          setStatus(`Reading text on drawn page ${i + 1} of ${reading.length}…`)
+          setExporting({ busy: true, done: i, total: reading.length, phase: 'ocr' })
+          words[key] = await deps.recognizeText(asset, slot, language, jpeg)
+        }
+        // The build runs again next.
+        setStatus(building)
+        setExporting({ busy: true, done: 0, total })
+        return words
+      }
+      return { text, readDrawn }
+    },
+    [assets, deps],
+  )
+
+  /**
    * Pages as images (#117): the PDF is built as usual from the chosen pages
    * (no OCR, password, size limit or bookmarks, which images can't carry;
    * pictures kept as they are, so they're compressed once, as images), then
@@ -1046,7 +1142,95 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     [deps, doc, notify, pages, plan, saveImages, settings, touch],
   )
 
+  /**
+   * The words alone, as one text file (#214): the PDF is built from the chosen
+   * pages with OCR for every page that has no text of its own, whatever the
+   * OCR switch says, and without the watermark, page numbers, header, footer
+   * or Bates numbers (marks added to the pages, not their words); then its
+   * text is read back with pdf.js. Black-outs are removed by the build first,
+   * so nothing under one reaches the file.
+   */
+  const onExportText = useCallback(async () => {
+    if ('error' in plan) return
+    const [part] = plan.parts
+    if (!part) return
+    const byId = new Map(pages.map((p) => [p.id, p]))
+    const chosen = part.pageIds.flatMap((id) => byId.get(id) ?? [])
+    const total = chosen.length
+    const started = generation.current
+    setExporting({ busy: true, done: 0, total })
+    setStatus('Getting the text…')
+    setSupportNote(false)
+    try {
+      const { text, readDrawn } = await readPages(
+        chosen,
+        settings.ocrLanguage,
+        false,
+        total,
+        'Getting the text…',
+      )
+      setStatus('Getting the text…')
+      const pdf = await deps.exportPdf(
+        {
+          ...doc,
+          pages: chosen,
+          settings: {
+            ...settings,
+            quality: 'original',
+            maxBytes: null,
+            pdfa: false,
+            ocr: true,
+            watermark: { ...settings.watermark, show: false },
+            pageNumbers: { ...settings.pageNumbers, show: false },
+            headerFooter: NO_HEADER_FOOTER,
+            bates: NO_BATES,
+          },
+        },
+        (done, total) => {
+          setExporting({ busy: true, done, total })
+        },
+        { text, readDrawn },
+      )
+      const words = await deps.pdfToText(pdf.blob, (done, total) => {
+        setExporting({ busy: true, done, total })
+      })
+      // Started over meanwhile: these pages are gone, so is their text.
+      if (generation.current !== started) return
+      if (!words) {
+        notify(
+          `No text was found on ${total === 1 ? 'this page' : `these ${String(total)} pages`}, so no file was saved. If the words are in another language, choose it under Language of the text.`,
+        )
+        setStatus('No text found.')
+        return
+      }
+      const file = new File([words], textFilename(settings.title), { type: 'text/plain' })
+      const size = formatBytes(file.size)
+      setLastExport({ size, used: 'text', fits: true })
+      if (touch && deps.canShare([file])) {
+        // The share sheet needs a fresh tap: ask for one.
+        setSavedImages({ files: [file], format: 'txt', zip: null, counts: [] })
+        setStatus('Text file ready to share or download.')
+      } else {
+        deps.download(file, file.name)
+        setStatus(`Saved ${file.name} (${size}).`)
+      }
+    } catch (error) {
+      notify(
+        isStaleBuild(error)
+          ? STALE_BUILD_MESSAGE
+          : `The text couldn’t be read: ${error instanceof Error ? error.message : String(error)}`,
+      )
+      setStatus('Export failed.')
+    } finally {
+      setExporting({ busy: false, done: 0, total: 0 })
+    }
+  }, [deps, doc, notify, pages, plan, readPages, settings, touch])
+
   const onExport = useCallback(async () => {
+    if (split.format === 'txt') {
+      await onExportText()
+      return
+    }
     if (isImageFormat(split.format)) {
       await onExportImages(split.format)
       return
@@ -1105,75 +1289,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       // any for PDF/A, is exported as a drawing, so it's read from that
       // drawing (#52); one that's only a picture is read from a drawing too,
       // but goes in as it is (#194).
-      let text: Record<string, OcrWord[]> | undefined
-      if (settings.ocr) {
-        text = {}
-        // Each picture of a combined page is read on its own (#76).
-        const readable: {
-          key: string
-          slot: Slot
-          asset: Asset
-          drawn?: Drawing
-          /** Read only to add words (#194): if that fails, it goes in without. */
-          optional?: boolean
-        }[] = []
-        // PDF/A draws every PDF page first (#116): count them, so the wait shows.
-        const pdfSlots = settings.pdfa
-          ? exportPages.flatMap(picturesOf).filter((s) => assets[s.assetId]?.format === 'pdf')
-              .length
-          : 0
-        let drawnCount = 0
-        for (const page of exportPages) {
-          for (const [i, slot] of picturesOf(page).entries()) {
-            const asset = assets[slot.assetId]
-            if (!asset) continue
-            const key = pictureKey(page, i)
-            if (asset.format !== 'pdf') readable.push({ key, slot, asset })
-            else {
-              if (pdfSlots) {
-                setExporting({ busy: true, done: drawnCount++, total: pdfSlots, phase: 'images' })
-              }
-              // One with something blacked out goes as a drawing whatever it hides (#77).
-              // PDF/A draws every PDF page (#116).
-              const drawn = await deps.drawnPage(asset, settings.pdfa || isRedacted(slot))
-              if (drawn) readable.push({ key, slot, asset, drawn })
-              else {
-                if (!pdfSlots) setStatus('Looking for PDF pages with no text…')
-                const picture = await deps.pictureOnlyPage(asset)
-                if (picture) readable.push({ key, slot, asset, drawn: picture, optional: true })
-              }
-            }
-          }
-        }
-        for (const [i, { key, slot, asset, drawn, optional }] of readable.entries()) {
-          setStatus(`Reading text on picture ${i + 1} of ${readable.length}…`)
-          setExporting({ busy: true, done: i, total: readable.length, phase: 'ocr' })
-          const reading = deps.recognizeText(asset, slot, settings.ocrLanguage, drawn)
-          text[key] = await (optional ? reading.catch(() => []) : reading)
-        }
-      }
-      // Pages the export finds it must draw after all are read then.
-      const readDrawn = settings.ocr
-        ? async (assetId: string, jpeg: Uint8Array) => {
-            const words: Record<string, OcrWord[]> = {}
-            const asset = assets[assetId]
-            if (!asset) return words
-            const reading = exportPages.flatMap((page) =>
-              picturesOf(page).flatMap((slot, i) =>
-                slot.assetId === assetId ? [{ key: pictureKey(page, i), slot }] : [],
-              ),
-            )
-            for (const [i, { key, slot }] of reading.entries()) {
-              setStatus(`Reading text on drawn page ${i + 1} of ${reading.length}…`)
-              setExporting({ busy: true, done: i, total: reading.length, phase: 'ocr' })
-              words[key] = await deps.recognizeText(asset, slot, settings.ocrLanguage, jpeg)
-            }
-            // The build runs again next.
-            setStatus('Building PDF…')
-            setExporting({ busy: true, done: 0, total })
-            return words
-          }
+      const read = settings.ocr
+        ? await readPages(exportPages, settings.ocrLanguage, settings.pdfa, total, 'Building PDF…')
         : undefined
+      const text = read?.text
+      const readDrawn = read?.readDrawn
       setStatus('Building PDF…')
       const result = await deps.exportPdf(
         exportDoc,
@@ -1233,6 +1353,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     notify,
     pages,
     assets,
+    readPages,
     settings,
     plan,
     exportPages,
@@ -1241,6 +1362,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     split.format,
     split.print,
     onExportImages,
+    onExportText,
   ])
 
   const onRotate = useCallback(
@@ -2382,7 +2504,12 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       {savedImages && (
         <SaveImages
           key={savedImages.shareFailed ? 'retry' : 'first'}
-          what={imagesWord(savedImages.files.length, savedImages.format)}
+          what={
+            savedImages.format === 'txt'
+              ? 'Text file'
+              : imagesWord(savedImages.files.length, savedImages.format)
+          }
+          text={savedImages.format === 'txt'}
           downloadLabel={savedImages.zip ? 'Download ZIP' : 'Download'}
           shareFailed={savedImages.shareFailed ?? false}
           onShare={() => {
@@ -2409,7 +2536,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           }}
           onDismiss={() => {
             setSavedImages(null)
-            announce('The images were not saved.')
+            announce(
+              savedImages.format === 'txt'
+                ? 'The text file was not saved.'
+                : 'The images were not saved.',
+            )
           }}
         />
       )}

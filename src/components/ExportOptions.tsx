@@ -8,7 +8,13 @@ import type {
   WatermarkPosition,
   WatermarkSize,
 } from '../core/model'
-import { IMAGE_TYPES, imagesWord, isImageFormat, type ExportFormat } from '../core/imageExport'
+import {
+  IMAGE_TYPES,
+  imagesWord,
+  isImageFormat,
+  takesPageChoice,
+  type ExportFormat,
+} from '../core/imageExport'
 import { OCR_LANGUAGES, isOcrLanguage, ocrLanguageInfo } from '../core/ocrLanguages'
 import { describePlan, type Plan, type SplitMode, type SplitOptions } from '../core/split'
 import { formatBytes } from '../core/units'
@@ -40,9 +46,10 @@ const FORMATS: readonly { value: ExportFormat; label: string }[] = [
   { value: 'pdf', label: 'PDF' },
   { value: 'jpg', label: 'JPG' },
   { value: 'png', label: 'PNG' },
+  { value: 'txt', label: 'TXT' },
 ]
 
-/** Images are one file per page, so only these choose their pages. */
+/** Images are one file per page and text one file in all, so only these choose their pages. */
 const IMAGE_MODES: readonly SplitMode[] = ['all', 'selection']
 
 const MB = 1024 * 1024
@@ -186,13 +193,17 @@ export const ExportOptions = ({
   const planError = 'error' in plan ? plan.error : null
   const format = split.format
   const images = isImageFormat(format)
+  /** The words alone, as one text file (#214). */
+  const text = format === 'txt'
+  /** Not a PDF: no split, print layout, size limit, PDF/A or password. */
+  const paged = takesPageChoice(format)
   const summary = describePlan(plan, split.mode, format)
   const files = 'parts' in plan ? plan.parts.length : 1
   const [only] = 'parts' in plan && files === 1 ? plan.parts : []
   /** How many images an image export makes. */
   const imageCount = only?.pageIds.length ?? pageCount
   /** Images can't be locked: a password typed for the PDF doesn't stop them. */
-  const blockedBy = images || archive ? null : passwordError
+  const blockedBy = paged || archive ? null : passwordError
   const splitting = split.mode === 'ranges' || split.mode === 'every'
   const watermark = settings.watermark
   const setWatermark = (patch: Partial<Watermark>, coalesce?: string) => {
@@ -215,11 +226,13 @@ export const ExportOptions = ({
           : `${id}-mode-${split.mode}`,
     )
 
-  const what = images
-    ? imagesWord(imageCount, format)
-    : files > 1
-      ? `${String(files)} files`
-      : pages(only?.pageIds.length ?? pageCount)
+  const what = text
+    ? 'text file'
+    : images
+      ? imagesWord(imageCount, format)
+      : files > 1
+        ? `${String(files)} files`
+        : pages(only?.pageIds.length ?? pageCount)
 
   return (
     <>
@@ -233,7 +246,7 @@ export const ExportOptions = ({
         {...TOOLBAR_ITEM}
         className={cx('anchor-export', dock && 'max-w-full')}
       >
-        {locked && !images ? (
+        {locked && !paged ? (
           <LockIcon width={16} height={16} />
         ) : (
           <DownloadIcon width={16} height={16} />
@@ -253,7 +266,7 @@ export const ExportOptions = ({
           </span>
         )}
         <span className="sr-only">
-          {locked && !images ? ', locked with a password' : ''}, options
+          {locked && !paged ? ', locked with a password' : ''}, options
         </span>
       </Button>
       <div
@@ -337,7 +350,7 @@ export const ExportOptions = ({
             <fieldset className="mt-4">
               <legend className="label mb-2 text-ink-faint">Save as</legend>
               {/* Big enough to hit with a thumb (44px), side by side. */}
-              <div className="grid grid-cols-3 gap-1">
+              <div className="grid grid-cols-4 gap-1">
                 {FORMATS.map((option) => (
                   <label
                     key={option.value}
@@ -359,7 +372,7 @@ export const ExportOptions = ({
                       onChange={() => {
                         // Images take all or the selected pages, never a split.
                         const keep =
-                          !isImageFormat(option.value) || IMAGE_MODES.includes(split.mode)
+                          !takesPageChoice(option.value) || IMAGE_MODES.includes(split.mode)
                         onSplit({ format: option.value, ...(keep ? {} : { mode: 'all' }) })
                       }}
                     />
@@ -368,16 +381,18 @@ export const ExportOptions = ({
                 ))}
               </div>
               <p className="mt-1.5 text-xs text-ink-muted">
-                {images
-                  ? `Each page as its own ${IMAGE_TYPES[format].label} image, as the PDF would show it${format === 'png' ? ' (PNG: sharp text, larger files)' : ''}. Several come in one ZIP.`
-                  : 'One document, the usual choice.'}
+                {text
+                  ? 'The words of the pages as one plain text file. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out.'
+                  : images
+                    ? `Each page as its own ${IMAGE_TYPES[format].label} image, as the PDF would show it${format === 'png' ? ' (PNG: sharp text, larger files)' : ''}. Several come in one ZIP.`
+                    : 'One document, the usual choice.'}
               </p>
             </fieldset>
 
             <fieldset className="mt-4" aria-describedby={summary ? planId : undefined}>
               <legend className="label mb-2 text-ink-faint">Pages</legend>
               <div className="flex flex-col gap-1">
-                {MODES.filter((mode) => !images || IMAGE_MODES.includes(mode.value)).map((mode) => (
+                {MODES.filter((mode) => !paged || IMAGE_MODES.includes(mode.value)).map((mode) => (
                   <label
                     key={mode.value}
                     className={cx(
@@ -462,7 +477,7 @@ export const ExportOptions = ({
               </p>
             </fieldset>
 
-            {!images && (
+            {!paged && (
               <PrintLayout
                 id={id}
                 print={split.print}
@@ -476,49 +491,51 @@ export const ExportOptions = ({
               />
             )}
 
-            <fieldset className="mt-4" aria-describedby={`${id}-quality-hint`}>
-              <legend className="label mb-2 text-ink-faint">Image quality</legend>
-              <div className="flex flex-col gap-1">
-                {OPTIONS.map((option) => (
-                  <label
-                    key={option.value}
-                    className={cx(
-                      'flex cursor-pointer gap-3 rounded-xl border px-3 py-2 pointer-coarse:min-h-11',
-                      'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
-                      settings.quality === option.value
-                        ? 'border-ink bg-ink/[0.04]'
-                        : 'border-transparent hover:bg-ink/[0.03]',
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name={`${id}-quality`}
-                      className="mt-1 accent-[var(--c-ink)]"
-                      value={option.value}
-                      checked={settings.quality === option.value}
-                      onChange={() => {
-                        onSettings({ quality: option.value })
-                      }}
-                    />
-                    <span>
-                      <span className="block text-sm font-medium">{option.label}</span>
-                      <span className="block text-xs text-ink-muted">
-                        {images && option.value === 'original'
-                          ? '300 dpi — least compression, largest files'
-                          : option.hint}
+            {!text && (
+              <fieldset className="mt-4" aria-describedby={`${id}-quality-hint`}>
+                <legend className="label mb-2 text-ink-faint">Image quality</legend>
+                <div className="flex flex-col gap-1">
+                  {OPTIONS.map((option) => (
+                    <label
+                      key={option.value}
+                      className={cx(
+                        'flex cursor-pointer gap-3 rounded-xl border px-3 py-2 pointer-coarse:min-h-11',
+                        'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
+                        settings.quality === option.value
+                          ? 'border-ink bg-ink/[0.04]'
+                          : 'border-transparent hover:bg-ink/[0.03]',
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name={`${id}-quality`}
+                        className="mt-1 accent-[var(--c-ink)]"
+                        value={option.value}
+                        checked={settings.quality === option.value}
+                        onChange={() => {
+                          onSettings({ quality: option.value })
+                        }}
+                      />
+                      <span>
+                        <span className="block text-sm font-medium">{option.label}</span>
+                        <span className="block text-xs text-ink-muted">
+                          {images && option.value === 'original'
+                            ? '300 dpi — least compression, largest files'
+                            : option.hint}
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              <p id={`${id}-quality-hint`} className="mt-1.5 text-xs text-ink-muted">
-                {images
-                  ? 'The resolution each page is drawn at, text included.'
-                  : 'Photos, scans and the pictures inside PDF pages. Text in PDF pages stays sharp.'}
-              </p>
-            </fieldset>
+                    </label>
+                  ))}
+                </div>
+                <p id={`${id}-quality-hint`} className="mt-1.5 text-xs text-ink-muted">
+                  {images
+                    ? 'The resolution each page is drawn at, text included.'
+                    : 'Photos, scans and the pictures inside PDF pages. Text in PDF pages stays sharp.'}
+                </p>
+              </fieldset>
+            )}
 
-            {!images && (
+            {!paged && (
               <div className="mt-4">
                 <label htmlFor={`${id}-max`} className="label mb-2 block text-ink-faint">
                   Keep the file under <span className="sr-only">(megabytes)</span>
@@ -552,7 +569,37 @@ export const ExportOptions = ({
               </div>
             )}
 
-            {!images && (
+            {text && (
+              <div className="mt-5 border-t border-rule pt-4">
+                <label htmlFor={`${id}-ocrlang`} className="label mb-2 block text-ink-faint">
+                  Language of the text
+                </label>
+                <select
+                  id={`${id}-ocrlang`}
+                  className="field w-full"
+                  value={settings.ocrLanguage}
+                  aria-describedby={`${id}-ocr-hint`}
+                  onChange={(event) => {
+                    const { value } = event.target
+                    if (isOcrLanguage(value)) onSettings({ ocrLanguage: value })
+                  }}
+                >
+                  {OCR_LANGUAGES.map((l) => (
+                    <option key={l.code} value={l.code}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+                <p id={`${id}-ocr-hint`} className="mt-1.5 text-xs text-ink-muted">
+                  For pages that are pictures, read on this device. PDF pages with text keep their
+                  own. The first time, it downloads about{' '}
+                  {Math.round(1 + ocrLanguageInfo(settings.ocrLanguage).mb)} MB; then a few seconds
+                  per page.
+                </p>
+              </div>
+            )}
+
+            {!paged && (
               <div className="mt-5 border-t border-rule pt-4">
                 <label className="flex items-start gap-2 text-sm">
                   <input
@@ -597,94 +644,104 @@ export const ExportOptions = ({
               </div>
             )}
 
-            <div className="mt-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-[var(--c-ink)]"
-                  checked={settings.pageNumbers.show}
-                  onChange={(event) => {
-                    onSettings({
-                      pageNumbers: { ...settings.pageNumbers, show: event.target.checked },
-                    })
-                  }}
-                />
-                Page numbers
-              </label>
-              {settings.pageNumbers.show && (
-                <div
-                  className="mt-3 flex items-end gap-3"
-                  role="group"
-                  aria-label="Page number options"
-                >
-                  <div className="flex-1">
-                    <label htmlFor={`${id}-numpos`} className="label mb-2 block text-ink-faint">
-                      Position
-                    </label>
-                    <select
-                      id={`${id}-numpos`}
-                      className="field w-full"
-                      value={settings.pageNumbers.position}
+            {!text && (
+              <>
+                <div className="mt-4">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--c-ink)]"
+                      checked={settings.pageNumbers.show}
                       onChange={(event) => {
                         onSettings({
-                          pageNumbers: {
-                            ...settings.pageNumbers,
-                            position: event.target.value as NumberPosition,
-                          },
-                        })
-                      }}
-                    >
-                      <option value="bottom-center">Bottom centre</option>
-                      <option value="bottom-right">Bottom right</option>
-                      <option value="top-right">Top right</option>
-                    </select>
-                  </div>
-                  <div className="w-24">
-                    <label htmlFor={`${id}-numstart`} className="label mb-2 block text-ink-faint">
-                      Start at
-                    </label>
-                    <NumberField
-                      id={`${id}-numstart`}
-                      value={settings.pageNumbers.start}
-                      min={0}
-                      max={9999}
-                      onCommit={(start) => {
-                        onSettings({
-                          pageNumbers: { ...settings.pageNumbers, start: Math.round(start) },
+                          pageNumbers: { ...settings.pageNumbers, show: event.target.checked },
                         })
                       }}
                     />
-                  </div>
-                </div>
-              )}
-              {settings.pageNumbers.show && splitting && (
-                <div className="mt-3">
-                  <label htmlFor={`${id}-numbering`} className="label mb-2 block text-ink-faint">
-                    In each file
+                    Page numbers
                   </label>
-                  <select
-                    id={`${id}-numbering`}
-                    className="field w-full"
-                    value={split.numbering}
-                    onChange={(event) => {
-                      onSplit({ numbering: event.target.value as SplitOptions['numbering'] })
-                    }}
-                  >
-                    <option value="restart">Start again</option>
-                    <option value="continue">Carry on from the file before</option>
-                  </select>
+                  {settings.pageNumbers.show && (
+                    <div
+                      className="mt-3 flex items-end gap-3"
+                      role="group"
+                      aria-label="Page number options"
+                    >
+                      <div className="flex-1">
+                        <label htmlFor={`${id}-numpos`} className="label mb-2 block text-ink-faint">
+                          Position
+                        </label>
+                        <select
+                          id={`${id}-numpos`}
+                          className="field w-full"
+                          value={settings.pageNumbers.position}
+                          onChange={(event) => {
+                            onSettings({
+                              pageNumbers: {
+                                ...settings.pageNumbers,
+                                position: event.target.value as NumberPosition,
+                              },
+                            })
+                          }}
+                        >
+                          <option value="bottom-center">Bottom centre</option>
+                          <option value="bottom-right">Bottom right</option>
+                          <option value="top-right">Top right</option>
+                        </select>
+                      </div>
+                      <div className="w-24">
+                        <label
+                          htmlFor={`${id}-numstart`}
+                          className="label mb-2 block text-ink-faint"
+                        >
+                          Start at
+                        </label>
+                        <NumberField
+                          id={`${id}-numstart`}
+                          value={settings.pageNumbers.start}
+                          min={0}
+                          max={9999}
+                          onCommit={(start) => {
+                            onSettings({
+                              pageNumbers: { ...settings.pageNumbers, start: Math.round(start) },
+                            })
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                  {settings.pageNumbers.show && splitting && (
+                    <div className="mt-3">
+                      <label
+                        htmlFor={`${id}-numbering`}
+                        className="label mb-2 block text-ink-faint"
+                      >
+                        In each file
+                      </label>
+                      <select
+                        id={`${id}-numbering`}
+                        className="field w-full"
+                        value={split.numbering}
+                        onChange={(event) => {
+                          onSplit({ numbering: event.target.value as SplitOptions['numbering'] })
+                        }}
+                      >
+                        <option value="restart">Start again</option>
+                        <option value="continue">Carry on from the file before</option>
+                      </select>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            <MarginTextOptions
-              id={id}
-              settings={settings}
-              splitting={splitting}
-              onSettings={onSettings}
-            />
+                <MarginTextOptions
+                  id={id}
+                  settings={settings}
+                  splitting={splitting}
+                  onSettings={onSettings}
+                />
+              </>
+            )}
 
-            {!images && (
+            {!paged && (
               <div className="mt-4">
                 <label className="flex items-start gap-2 text-sm">
                   <input
@@ -706,211 +763,216 @@ export const ExportOptions = ({
               </div>
             )}
 
-            <div className="mt-4">
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-[var(--c-ink)]"
-                  checked={watermark.show}
-                  onChange={(event) => {
-                    setWatermark({ show: event.target.checked })
-                  }}
-                />
-                Watermark
-              </label>
-              {watermark.show && (
-                <div
-                  className="mt-3 flex flex-col gap-3"
-                  role="group"
-                  aria-label="Watermark options"
-                >
-                  <div>
-                    <label htmlFor={`${id}-wm-text`} className="label mb-2 block text-ink-faint">
-                      Text
-                    </label>
-                    <div className="flex gap-2">
-                      <input
-                        id={`${id}-wm-text`}
-                        className="field min-w-0 flex-1"
-                        placeholder="Copy for Acme Bank only"
-                        value={watermark.text}
-                        maxLength={120}
-                        autoComplete="off"
-                        aria-invalid={missing.length && !watermark.flatten ? true : undefined}
-                        aria-describedby={`${id}-wm-hint`}
-                        onChange={(event) => {
-                          setWatermark({ text: event.target.value }, 'watermark-text')
-                        }}
-                      />
-                      <Button
-                        onClick={() => {
-                          const today = new Date().toLocaleDateString(undefined, {
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          })
-                          const text = watermark.text.trimEnd()
-                          setWatermark({ text: text ? `${text} · ${today}` : today })
-                        }}
-                      >
-                        Add date
-                      </Button>
-                    </div>
-                    <p
-                      id={`${id}-wm-hint`}
-                      className={cx(
-                        'mt-1.5 text-xs',
-                        missing.length ? 'text-accent' : 'text-ink-muted',
-                      )}
-                    >
-                      {missing.length
-                        ? `The PDF’s font has no ${missing.join(' ')}: ${watermark.flatten ? 'only image pages can show it' : 'use Latin letters, or burn it in below'}.`
-                        : 'Say who the copy is for, so it can’t be reused for anything else.'}
-                    </p>
-                  </div>
-                  <div className="flex items-end gap-3">
-                    <div className="flex-1">
-                      <label htmlFor={`${id}-wm-pos`} className="label mb-2 block text-ink-faint">
-                        Position
+            {!text && (
+              <div className="mt-4">
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="accent-[var(--c-ink)]"
+                    checked={watermark.show}
+                    onChange={(event) => {
+                      setWatermark({ show: event.target.checked })
+                    }}
+                  />
+                  Watermark
+                </label>
+                {watermark.show && (
+                  <div
+                    className="mt-3 flex flex-col gap-3"
+                    role="group"
+                    aria-label="Watermark options"
+                  >
+                    <div>
+                      <label htmlFor={`${id}-wm-text`} className="label mb-2 block text-ink-faint">
+                        Text
                       </label>
-                      <select
-                        id={`${id}-wm-pos`}
-                        className="field w-full"
-                        value={watermark.position}
-                        onChange={(event) => {
-                          setWatermark({ position: event.target.value as WatermarkPosition })
-                        }}
-                      >
-                        <option value="diagonal">Across the page</option>
-                        <option value="footer">Along the foot</option>
-                      </select>
-                    </div>
-                    <div className="w-28">
-                      <label htmlFor={`${id}-wm-size`} className="label mb-2 block text-ink-faint">
-                        Size
-                      </label>
-                      <select
-                        id={`${id}-wm-size`}
-                        className="field w-full"
-                        value={watermark.size}
-                        onChange={(event) => {
-                          setWatermark({ size: event.target.value as WatermarkSize })
-                        }}
-                      >
-                        <option value="small">Small</option>
-                        <option value="medium">Medium</option>
-                        <option value="large">Large</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <label htmlFor={`${id}-wm-colour`} className="text-sm">
-                      Colour
-                    </label>
-                    <input
-                      id={`${id}-wm-colour`}
-                      type="color"
-                      className="h-8 w-10 shrink-0 cursor-pointer rounded-md border border-rule bg-paper p-0.5"
-                      value={watermark.colour}
-                      onChange={(event) => {
-                        setWatermark({ colour: event.target.value }, 'watermark-colour')
-                      }}
-                    />
-                    <label htmlFor={`${id}-wm-opacity`} className="ml-2 text-sm">
-                      Opacity
-                    </label>
-                    <input
-                      id={`${id}-wm-opacity`}
-                      type="range"
-                      className="range min-w-0 flex-1"
-                      min={WATERMARK_OPACITY_MIN * 100}
-                      max={100}
-                      step={5}
-                      value={Math.round(watermark.opacity * 100)}
-                      aria-valuetext={`${String(Math.round(watermark.opacity * 100))}%`}
-                      onChange={(event) => {
-                        setWatermark(
-                          { opacity: Number(event.target.value) / 100 },
-                          'watermark-opacity',
-                        )
-                      }}
-                    />
-                    <span className="w-10 text-right text-sm tabular-nums" aria-hidden="true">
-                      {Math.round(watermark.opacity * 100)}%
-                    </span>
-                  </div>
-                  <fieldset>
-                    <legend className="label mb-2 text-ink-faint">On</legend>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                      <label className="flex items-center gap-2">
+                      <div className="flex gap-2">
                         <input
-                          type="radio"
-                          name={`${id}-wm-pages`}
-                          className="accent-[var(--c-ink)]"
-                          checked={chosen === null}
-                          onChange={() => {
-                            setWatermark({ pageIds: null })
+                          id={`${id}-wm-text`}
+                          className="field min-w-0 flex-1"
+                          placeholder="Copy for Acme Bank only"
+                          value={watermark.text}
+                          maxLength={120}
+                          autoComplete="off"
+                          aria-invalid={missing.length && !watermark.flatten ? true : undefined}
+                          aria-describedby={`${id}-wm-hint`}
+                          onChange={(event) => {
+                            setWatermark({ text: event.target.value }, 'watermark-text')
                           }}
                         />
-                        All pages
-                      </label>
-                      <label className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name={`${id}-wm-pages`}
-                          className="accent-[var(--c-ink)]"
-                          checked={chosen !== null}
-                          disabled={chosen === null && selectedIds.length === 0}
-                          aria-describedby={`${id}-wm-pages-hint`}
-                          onChange={() => {
-                            setWatermark({ pageIds: [...selectedIds] })
-                          }}
-                        />
-                        {chosen === null
-                          ? `Selected pages (${String(selectedIds.length)})`
-                          : `${pages(chosen.length)} chosen`}
-                      </label>
-                      {newSelection && (
                         <Button
-                          size="sm"
-                          variant="quiet"
                           onClick={() => {
-                            setWatermark({ pageIds: [...selectedIds] })
+                            const today = new Date().toLocaleDateString(undefined, {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })
+                            const text = watermark.text.trimEnd()
+                            setWatermark({ text: text ? `${text} · ${today}` : today })
                           }}
                         >
-                          Use the {String(selectedIds.length)} selected
+                          Add date
                         </Button>
-                      )}
+                      </div>
+                      <p
+                        id={`${id}-wm-hint`}
+                        className={cx(
+                          'mt-1.5 text-xs',
+                          missing.length ? 'text-accent' : 'text-ink-muted',
+                        )}
+                      >
+                        {missing.length
+                          ? `The PDF’s font has no ${missing.join(' ')}: ${watermark.flatten ? 'only image pages can show it' : 'use Latin letters, or burn it in below'}.`
+                          : 'Say who the copy is for, so it can’t be reused for anything else.'}
+                      </p>
                     </div>
-                    <p id={`${id}-wm-pages-hint`} className="mt-1 text-xs text-ink-muted">
-                      {chosen === null
-                        ? 'Select pages first to put it on just those.'
-                        : 'The pages selected when you chose this; the others stay clean.'}
-                    </p>
-                  </fieldset>
-                  <div>
-                    <label className="flex items-start gap-2 text-sm">
+                    <div className="flex items-end gap-3">
+                      <div className="flex-1">
+                        <label htmlFor={`${id}-wm-pos`} className="label mb-2 block text-ink-faint">
+                          Position
+                        </label>
+                        <select
+                          id={`${id}-wm-pos`}
+                          className="field w-full"
+                          value={watermark.position}
+                          onChange={(event) => {
+                            setWatermark({ position: event.target.value as WatermarkPosition })
+                          }}
+                        >
+                          <option value="diagonal">Across the page</option>
+                          <option value="footer">Along the foot</option>
+                        </select>
+                      </div>
+                      <div className="w-28">
+                        <label
+                          htmlFor={`${id}-wm-size`}
+                          className="label mb-2 block text-ink-faint"
+                        >
+                          Size
+                        </label>
+                        <select
+                          id={`${id}-wm-size`}
+                          className="field w-full"
+                          value={watermark.size}
+                          onChange={(event) => {
+                            setWatermark({ size: event.target.value as WatermarkSize })
+                          }}
+                        >
+                          <option value="small">Small</option>
+                          <option value="medium">Medium</option>
+                          <option value="large">Large</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <label htmlFor={`${id}-wm-colour`} className="text-sm">
+                        Colour
+                      </label>
                       <input
-                        type="checkbox"
-                        className="mt-0.5 accent-[var(--c-ink)]"
-                        checked={watermark.flatten}
-                        aria-describedby={`${id}-wm-flatten-hint`}
+                        id={`${id}-wm-colour`}
+                        type="color"
+                        className="h-8 w-10 shrink-0 cursor-pointer rounded-md border border-rule bg-paper p-0.5"
+                        value={watermark.colour}
                         onChange={(event) => {
-                          setWatermark({ flatten: event.target.checked })
+                          setWatermark({ colour: event.target.value }, 'watermark-colour')
                         }}
                       />
-                      Burn into image pages
-                    </label>
-                    <p id={`${id}-wm-flatten-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
-                      Each photo or scan page becomes one picture with the watermark in it, so it
-                      can’t be lifted off. Larger files; PDF pages keep it as text.
-                    </p>
+                      <label htmlFor={`${id}-wm-opacity`} className="ml-2 text-sm">
+                        Opacity
+                      </label>
+                      <input
+                        id={`${id}-wm-opacity`}
+                        type="range"
+                        className="range min-w-0 flex-1"
+                        min={WATERMARK_OPACITY_MIN * 100}
+                        max={100}
+                        step={5}
+                        value={Math.round(watermark.opacity * 100)}
+                        aria-valuetext={`${String(Math.round(watermark.opacity * 100))}%`}
+                        onChange={(event) => {
+                          setWatermark(
+                            { opacity: Number(event.target.value) / 100 },
+                            'watermark-opacity',
+                          )
+                        }}
+                      />
+                      <span className="w-10 text-right text-sm tabular-nums" aria-hidden="true">
+                        {Math.round(watermark.opacity * 100)}%
+                      </span>
+                    </div>
+                    <fieldset>
+                      <legend className="label mb-2 text-ink-faint">On</legend>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`${id}-wm-pages`}
+                            className="accent-[var(--c-ink)]"
+                            checked={chosen === null}
+                            onChange={() => {
+                              setWatermark({ pageIds: null })
+                            }}
+                          />
+                          All pages
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name={`${id}-wm-pages`}
+                            className="accent-[var(--c-ink)]"
+                            checked={chosen !== null}
+                            disabled={chosen === null && selectedIds.length === 0}
+                            aria-describedby={`${id}-wm-pages-hint`}
+                            onChange={() => {
+                              setWatermark({ pageIds: [...selectedIds] })
+                            }}
+                          />
+                          {chosen === null
+                            ? `Selected pages (${String(selectedIds.length)})`
+                            : `${pages(chosen.length)} chosen`}
+                        </label>
+                        {newSelection && (
+                          <Button
+                            size="sm"
+                            variant="quiet"
+                            onClick={() => {
+                              setWatermark({ pageIds: [...selectedIds] })
+                            }}
+                          >
+                            Use the {String(selectedIds.length)} selected
+                          </Button>
+                        )}
+                      </div>
+                      <p id={`${id}-wm-pages-hint`} className="mt-1 text-xs text-ink-muted">
+                        {chosen === null
+                          ? 'Select pages first to put it on just those.'
+                          : 'The pages selected when you chose this; the others stay clean.'}
+                      </p>
+                    </fieldset>
+                    <div>
+                      <label className="flex items-start gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          className="mt-0.5 accent-[var(--c-ink)]"
+                          checked={watermark.flatten}
+                          aria-describedby={`${id}-wm-flatten-hint`}
+                          onChange={(event) => {
+                            setWatermark({ flatten: event.target.checked })
+                          }}
+                        />
+                        Burn into image pages
+                      </label>
+                      <p id={`${id}-wm-flatten-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                        Each photo or scan page becomes one picture with the watermark in it, so it
+                        can’t be lifted off. Larger files; PDF pages keep it as text.
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
 
-            {!images && (
+            {!paged && (
               <div className="mt-5 border-t border-rule pt-4">
                 {/* The row is the target: 44px tall on touch screens. */}
                 <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
@@ -934,7 +996,7 @@ export const ExportOptions = ({
               </div>
             )}
 
-            {!images && archive && (
+            {!paged && archive && (
               <div className="mt-4">
                 <p className="label mb-2 text-ink-faint">Password to open</p>
                 <p id={`${passwordId}-hint`} className="text-xs text-ink-muted">
@@ -945,7 +1007,7 @@ export const ExportOptions = ({
               </div>
             )}
 
-            {!images && !archive && (
+            {!paged && !archive && (
               <div className="mt-4">
                 <label htmlFor={passwordId} className="label mb-2 block text-ink-faint">
                   Password to open
@@ -998,8 +1060,8 @@ export const ExportOptions = ({
           </div>
           <div className="border-t border-rule bg-paper px-5 pt-3 pb-4">
             <dl className="text-sm">
-              {/* The estimate models the PDF; images are drawn afresh. */}
-              {!images && (
+              {/* The estimate models the PDF; images are drawn afresh, text read afresh. */}
+              {!paged && (
                 <div className="flex justify-between gap-4 py-0.5">
                   <dt className="text-ink-muted">Estimated size</dt>
                   <dd className="tabular-nums">≈ {formatBytes(estimate)}</dd>
@@ -1038,20 +1100,22 @@ export const ExportOptions = ({
                 onExport()
               }}
             >
-              {locked && !images ? (
+              {locked && !paged ? (
                 <LockIcon width={16} height={16} />
               ) : (
                 <DownloadIcon width={16} height={16} />
               )}
-              {images
-                ? `Export ${imageCount === 1 ? IMAGE_TYPES[format].label : imagesWord(imageCount, format)}`
-                : files > 1
-                  ? `Export ${String(files)} ${locked ? 'locked PDFs' : archive ? 'PDF/A files' : 'PDFs'}`
-                  : locked
-                    ? 'Export locked PDF'
-                    : archive
-                      ? 'Export PDF/A'
-                      : 'Export PDF'}
+              {text
+                ? 'Export text'
+                : images
+                  ? `Export ${imageCount === 1 ? IMAGE_TYPES[format].label : imagesWord(imageCount, format)}`
+                  : files > 1
+                    ? `Export ${String(files)} ${locked ? 'locked PDFs' : archive ? 'PDF/A files' : 'PDFs'}`
+                    : locked
+                      ? 'Export locked PDF'
+                      : archive
+                        ? 'Export PDF/A'
+                        : 'Export PDF'}
             </Button>
           </div>
         </div>
