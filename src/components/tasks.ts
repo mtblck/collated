@@ -884,7 +884,7 @@ export const TASKS: readonly Task[] = [
       'Choose the PDF or photos, or drop them on the page.',
       'A report opens showing what each file carries besides what shows, such as the author, comments or where a photo was taken, and what the new copy has instead.',
       'Check the pages: what you see is what will be saved.',
-      'Give the file a title, author, subject or keywords under Title & filename in Export if you want them, or leave them empty.',
+      'In Export, give the file a title under Title & filename and an author, subject or keywords under Author, subject and keywords if you want them, or leave them empty.',
       'Choose Export to save the clean copy.',
     ],
     notes: [

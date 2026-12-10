@@ -19,7 +19,8 @@ The export wrote only a title the person typed, plus Collated and the day. #211 
 - `buildPdf` writes each to the information dictionary only when it isn't empty after trimming. Nothing is ever filled in for the person: no name from the device, no default subject.
 - With PDF/A on, the XMP says the same thing (`xmpPacket`): author as the one `dc:creator`, subject as `dc:description`, keywords as `pdf:Keywords`, after the same control-character cleaning as the title, so the two places match as PDF/A requires.
 - The hidden-data report's `after` for Title, Author, Subject and Keywords is "Only what you type in Export".
-- Scripts are found by a byte scan for a `/S /JavaScript` action (`hasJavaScriptAction`), no longer by decoding the whole file and looking for the name anywhere. A `/JavaScript` name tree is still reported through pdf.js's document actions.
+- Typing in each field is one undo step, like the title. The fold opens whenever something comes into it (typed, restored or undone back), so what will be written is in view.
+- Scripts are found by a byte scan for a `/S /JavaScript` action, escaped names included (`hasJavaScriptAction`), no longer by decoding the whole file and looking for the name anywhere. A `/JavaScript` name tree is still reported through pdf.js's document actions.
 
 ## Consequences
 

@@ -309,23 +309,42 @@ const isSpace = (b: number | undefined) =>
 const endsName = (b: number | undefined) =>
   b === undefined || isSpace(b) || '()<>[]{}/%'.includes(String.fromCharCode(b))
 
-const JAVASCRIPT = new TextEncoder().encode('/JavaScript')
+const HEX = /^[0-9a-f]{2}$/i
+
+/** The PDF name starting at `at` (a slash), with `#xx` escapes undone, and where it ends. */
+function nameAt(bytes: Uint8Array, at: number): { name: string; end: number } {
+  let name = ''
+  let i = at + 1
+  // Longer names than any this looks for are cut short; they never match.
+  while (!endsName(bytes[i]) && name.length <= 16) {
+    const b = bytes[i] ?? 0
+    const hex = b === 0x23 ? String.fromCharCode(bytes[i + 1] ?? 0, bytes[i + 2] ?? 0) : ''
+    if (HEX.test(hex)) {
+      name += String.fromCharCode(parseInt(hex, 16))
+      i += 3
+    } else {
+      name += String.fromCharCode(b)
+      i++
+    }
+  }
+  return { name, end: i }
+}
 
 /**
- * Whether the file has an uncompressed `/S /JavaScript` action anywhere, read
- * byte by byte without decoding the whole file. pdf.js doesn't report a
- * link's script, so this catches what its document actions miss.
+ * Whether the file has an uncompressed `/S /JavaScript` action anywhere
+ * (escaped names such as `/J#61vaScript` too), read byte by byte without
+ * decoding the whole file. pdf.js doesn't report a link's script, so this
+ * catches what its document actions miss.
  */
 export function hasJavaScriptAction(bytes: Uint8Array): boolean {
-  outer: for (let i = bytes.indexOf(0x2f); i !== -1; i = bytes.indexOf(0x2f, i + 1)) {
-    for (let k = 1; k < JAVASCRIPT.length; k++) {
-      if (bytes[i + k] !== JAVASCRIPT[k]) continue outer
-    }
-    if (!endsName(bytes[i + JAVASCRIPT.length])) continue
+  // Where the last `/S` name ended, while only whitespace has followed it.
+  let afterS = -1
+  for (let i = bytes.indexOf(0x2f); i !== -1; i = bytes.indexOf(0x2f, i + 1)) {
     let j = i - 1
-    while (j >= 0 && isSpace(bytes[j])) j--
-    // `/S` as its own name: the byte before the slash must end a token.
-    if (bytes[j] === 0x53 && bytes[j - 1] === 0x2f) return true
+    while (j > afterS && isSpace(bytes[j])) j--
+    const { name, end } = nameAt(bytes, i)
+    if (j === afterS && afterS !== -1 && name === 'JavaScript') return true
+    afterS = name === 'S' ? end - 1 : -1
   }
   return false
 }

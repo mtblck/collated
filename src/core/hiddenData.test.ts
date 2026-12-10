@@ -114,12 +114,15 @@ describe('hasJavaScriptAction', () => {
     expect(hasJavaScriptAction(bytes('<< /S /JavaScript /JS (app.alert(1)) >>'))).toBe(true)
     expect(hasJavaScriptAction(bytes('<</S/JavaScript/JS(x)>>'))).toBe(true)
     expect(hasJavaScriptAction(bytes('<< /S\n  /JavaScript >>'))).toBe(true)
+    expect(hasJavaScriptAction(bytes('<< /S /J#61vaScript >>'))).toBe(true)
+    expect(hasJavaScriptAction(bytes('<< /#53 /JavaScript >>'))).toBe(true)
   })
   it('ignores the word anywhere else', () => {
     expect(hasJavaScriptAction(bytes('<< /Names << /JavaScript 4 0 R >> >>'))).toBe(false)
     expect(hasJavaScriptAction(bytes('(about /JavaScript) Tj'))).toBe(false)
     expect(hasJavaScriptAction(bytes('<< /JS /JavaScript >>'))).toBe(false)
     expect(hasJavaScriptAction(bytes('<< /S /JavaScripts >>'))).toBe(false)
+    expect(hasJavaScriptAction(bytes('<< /S /URI /URI (/JavaScript) >>'))).toBe(false)
   })
   it('finds the script in the fixture', () => {
     expect(hasJavaScriptAction(fixture('hidden.pdf'))).toBe(true)

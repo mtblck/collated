@@ -164,10 +164,15 @@ export const ExportOptions = ({
   const panelId = givenPanelId ?? `${id}-export-options`
   const passwordId = `${panelId}-password`
   const [showPassword, setShowPassword] = useState(false)
-  // Open when there's something in it, so what will be written is in view.
-  const [details, setDetails] = useState(
-    () => (settings.author + settings.subject + settings.keywords).trim() !== '',
-  )
+  // Opens when something comes into it (typed, restored or undone back), so
+  // what will be written is in view; closing it is up to the person.
+  const filled = (settings.author + settings.subject + settings.keywords).trim() !== ''
+  const [details, setDetails] = useState(filled)
+  const [wasFilled, setWasFilled] = useState(filled)
+  if (filled !== wasFilled) {
+    setWasFilled(filled)
+    if (filled) setDetails(true)
+  }
   const panel = useRef<HTMLDivElement>(null)
 
   useCloseOnFocusOut(panel, panelId)
@@ -313,7 +318,8 @@ export const ExportOptions = ({
                       spellCheck={false}
                       aria-describedby={`${id}-doc-details-hint`}
                       onChange={(event) => {
-                        onSettings({ [key]: event.target.value })
+                        // One undo step for what's typed in a field, as for the title.
+                        onSettings({ [key]: event.target.value }, key)
                       }}
                     />
                   </div>

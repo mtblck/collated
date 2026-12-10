@@ -1046,6 +1046,23 @@ describe('App', () => {
     expect(pageLabels()).toHaveLength(2)
   })
 
+  it('undoes a typed author in one step, and opens its fold when it comes back (#211)', async () => {
+    const { user, upload } = setup()
+    await upload('a.jpg')
+    await user.click(exportMenu())
+    await user.click(screen.getByText('Author, subject and keywords'))
+    await user.type(screen.getByLabelText('Author'), 'Jordan')
+    const fold = () => screen.getByText('Author, subject and keywords').closest('details')
+    await user.click(screen.getByText('Author, subject and keywords'))
+    expect(fold()).not.toHaveAttribute('open')
+    await user.click(exportMenu()) // closes it
+    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    expect(screen.getByLabelText('Author')).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: /^Redo/ }))
+    expect(screen.getByLabelText('Author')).toHaveValue('Jordan')
+    expect(fold()).toHaveAttribute('open')
+  })
+
   it('moves the selected page with the inspector’s buttons', async () => {
     const { user, upload } = setup()
     await upload('a.jpg', 'b.jpg', 'c.jpg')
