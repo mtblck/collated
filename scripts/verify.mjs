@@ -6454,11 +6454,11 @@ for (const [label, viewport] of [
 //     without scripts the whole list is there and the field stays hidden.
 {
   // Every task page, from the sitemap: the pages that aren't the app, All
-  // tools, the guide or the legal pages.
+  // tools, the guide, the legal pages or the Spanish pages (#215).
   const sitemapXml = await (await fetch(`${URL_ROOT}sitemap.xml`)).text()
   const tools = [...sitemapXml.matchAll(/<loc>([^<]+)<\/loc>/g)]
     .map((m) => new URL(m[1]).pathname)
-    .filter((path) => !/^\/((tools|docs|privacy|terms)\/.*)?$/.test(path)).length
+    .filter((path) => !/^\/((tools|docs|privacy|terms|es)\/.*)?$/.test(path)).length
   check(tools >= 24, `the sitemap lists every task page (${String(tools)})`)
   for (const viewport of [
     { width: 320, height: 700 },
@@ -7435,9 +7435,9 @@ for (const width of [375, 390]) {
     `the switch opens the Spanish JPG to PDF page by touch, ${width}px`,
   )
   check(
-    ((await p.getByRole('link', { name: 'Elegir imágenes' }).getAttribute('href')) ?? '').endsWith(
-      '?task=jpg-to-pdf',
-    ),
+    (
+      (await p.getByRole('button', { name: 'Elegir imágenes' }).getAttribute('href')) ?? ''
+    ).endsWith('?task=jpg-to-pdf'),
     `the Spanish task page opens the app with its task, ${width}px`,
   )
   const pages = [
@@ -7499,7 +7499,7 @@ for (const width of [375, 390]) {
     name: 'English',
   })
   await toEnglish.scrollIntoViewIfNeeded()
-  await Promise.all([p.waitForURL(/\/privacy\/$/), toEnglish.tap()])
+  await Promise.all([p.waitForURL(`${URL_ROOT}privacy/`), toEnglish.tap()])
   check(
     new URL(p.url()).pathname === '/privacy/' && (await p.getAttribute('html', 'lang')) === 'en',
     `the switch goes back to the English privacy notice by touch, ${width}px`,

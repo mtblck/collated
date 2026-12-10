@@ -665,6 +665,13 @@ describe('Spanish pages (#215)', () => {
     expect(home).toContain('id="tools"')
   })
 
+  it('describe themselves from their text, and the notice loads no page views, as in English', () => {
+    const notice = pages.find((p) => p.url === ES_PRIVACY_URL)?.html ?? ''
+    expect(notice).toMatch(/<meta name="description" content="Collated es una herramienta/)
+    expect(notice).not.toContain('analytics.js')
+    expect(pages.find((p) => p.url === ES_URL)?.html).toContain('analytics.js')
+  })
+
   it('are in the sitemap', () => {
     const map = sitemap()
     for (const { url } of pages) expect(map).toContain(`<loc>${ORIGIN}${url}</loc>`)

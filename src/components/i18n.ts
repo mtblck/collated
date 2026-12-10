@@ -8,9 +8,6 @@ export type Locale = 'en' | 'es'
 
 export const LOCALES: readonly Locale[] = ['en', 'es']
 
-/** Where a language's pages start: `/` for English, `/es/` for Spanish. */
-export const LOCALE_BASE: Record<Locale, string> = { en: '/', es: '/es/' }
-
 /** Each language named in itself, for the switch between them. */
 export const LOCALE_NAME: Record<Locale, string> = { en: 'English', es: 'Español' }
 
@@ -51,5 +48,3 @@ export const CHROME = {
     language: 'Idioma',
   },
 } as const satisfies Record<Locale, unknown>
-
-export type ChromeText = (typeof CHROME)[Locale]

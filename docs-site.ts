@@ -280,8 +280,8 @@ const pageText = (spec: PageSpec) => {
       .split(/\n\s*\n/)
       .map((block) => block.trim())
       .find(
-        // A sentence: not a heading, a date line, a table or a list.
-        (block) => block && !/^(#|\||[-*] |\d+\. |[*_](Last updated|Checked) )/.test(block),
+        // A sentence: not a heading, a table, a list or a line wholly in italics (a date, a note).
+        (block) => block && !/^(#|\||[-*] |\d+\. )|^_[^_]+_$/.test(block),
       )
       ?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`]/g, '')
@@ -479,7 +479,7 @@ export const renderTaskPage = (
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href="${ORIGIN}${url}" />
     ${alternateLinks(alternates)}
-    ${jsonLd(taskData(task, { path: url, lang: es ? 'es' : 'en-GB', questions, home: es ? ES_URL : APP_URL }))}
+    ${jsonLd(taskData(task, { path: url, lang: es ? 'es' : 'en-GB', ...(es && { tool: 'Collated, en un navegador web' }), questions, home: es ? ES_URL : APP_URL }))}
     ${shareTags({ title: `${task.title} · Collated`, description: task.description, url })}
     <script src="${APP_URL}theme.js"></script>
     <script src="${APP_URL}analytics.js" defer></script>
@@ -620,7 +620,10 @@ const spanishHead = ({
   alternates,
   css,
   fonts,
+  analytics,
 }: {
+  /** Vercel's page views, as on the English task pages; the notice has none, as in English. */
+  analytics: boolean
   title: string
   description: string
   url: string
@@ -638,8 +641,7 @@ const spanishHead = ({
     <link rel="canonical" href="${ORIGIN}${url}" />
     ${alternateLinks(alternates)}
     ${shareTags({ title, description, url })}
-    <script src="${APP_URL}theme.js"></script>
-    <script src="${APP_URL}analytics.js" defer></script>
+    <script src="${APP_URL}theme.js"></script>${analytics ? `\n    <script src="${APP_URL}analytics.js" defer></script>` : ''}
     ${COUNTER_SCRIPT}
     ${fontPreloads(fonts)}
     <link rel="stylesheet" href="${css}" />
@@ -671,7 +673,7 @@ export const renderSpanishHome = (css: string, fonts: readonly string[] = []): R
   }).join('\n        ')
   const html = `<!doctype html>
 <html lang="es">
-  ${spanishHead({ title: ES_HOME_TITLE, description: ES_HOME_DESCRIPTION, url: ES_URL, alternates: ES_HOME_ALTERNATES, css, fonts })}
+  ${spanishHead({ title: ES_HOME_TITLE, description: ES_HOME_DESCRIPTION, url: ES_URL, alternates: ES_HOME_ALTERNATES, css, fonts, analytics: true })}
   <body>
     ${skipLink('es')}
     ${siteHeader({ locale: 'es' })}
@@ -713,7 +715,7 @@ export const renderSpanishPrivacy = (css: string, fonts: readonly string[] = [])
   const { markdown, title, description } = pageText(ES_PRIVACY)
   const html = `<!doctype html>
 <html lang="es">
-  ${spanishHead({ title: `${title} · Collated`, description: clip(description), url: ES_PRIVACY_URL, alternates: PRIVACY_ALTERNATES, css, fonts })}
+  ${spanishHead({ title: `${title} · Collated`, description: clip(description), url: ES_PRIVACY_URL, alternates: PRIVACY_ALTERNATES, css, fonts, analytics: false })}
   <body>
     ${skipLink('es')}
     ${siteHeader({ locale: 'es' })}
@@ -861,6 +863,14 @@ export const llmsTxt = () => {
       }),
     ].join('\n'),
   )
+  // The Spanish pages (#215): the home, the notice and every tool, in Spanish.
+  const spanish = [
+    '## En español',
+    '',
+    line('Collated en español', ES_URL, 'Todas las herramientas, en español.'),
+    line('Aviso de privacidad', ES_PRIVACY_URL, 'El aviso de privacidad, en español.'),
+    ...TASKS.map((t) => taskIn(t, 'es')).map((t) => line(t.heading, taskUrlEs(t), t.summary)),
+  ].join('\n')
   return `# Collated
 
 > Collated is a free, open-source PDF tool that works in the web browser: it turns photos, scans and PDFs into one PDF, and converts, organises, scans, signs, blacks out, protects and prints them. Files are never uploaded.
@@ -870,7 +880,7 @@ export const llmsTxt = () => {
 - **Open source.** MIT licence, [source on GitHub](${SOURCE_URL}). Made by Matt Black.
 - **Use it:** [${ORIGIN}${APP_URL}](${ORIGIN}${APP_URL}), or [All tools](${ORIGIN}${TOOLS_URL}) to find a job.
 
-${[...tools, ...docs].join('\n\n')}
+${[...tools, ...docs, spanish].join('\n\n')}
 `
 }
 

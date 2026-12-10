@@ -736,7 +736,6 @@ export const LandingShell = () => (
   </div>
 )
 
-/** Landing-view footer; the docs pages render the same columns (docs-site.ts). */
 /**
  * The footer's language switch (#215): each language named in itself, the
  * current one marked, each other one linking to this page in it (its home
@@ -773,6 +772,7 @@ export const LanguageSwitch = ({
   </nav>
 )
 
+/** Landing-view footer; the docs pages render the same columns (docs-site.ts). */
 export const Footer = () => (
   <footer className="border-t border-rule">
     <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-4">

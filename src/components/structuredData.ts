@@ -43,9 +43,16 @@ export const taskData = (
   {
     path = taskUrl(task),
     lang = 'en-GB',
+    tool = 'Collated, in a web browser',
     questions = taskQuestions(task),
     home = APP_URL,
-  }: { path?: string; lang?: string; questions?: readonly Question[]; home?: string } = {},
+  }: {
+    path?: string
+    lang?: string
+    tool?: string
+    questions?: readonly Question[]
+    home?: string
+  } = {},
 ): Json => {
   const url = `${ORIGIN}${path}`
   return {
@@ -58,7 +65,7 @@ export const taskData = (
         description: task.description,
         url,
         inLanguage: lang,
-        tool: { '@type': 'HowToTool', name: 'Collated, in a web browser' },
+        tool: { '@type': 'HowToTool', name: tool },
         estimatedCost: { '@type': 'MonetaryAmount', currency: 'GBP', value: '0' },
         step: task.steps.map((text, i) => ({
           '@type': 'HowToStep',
