@@ -102,6 +102,8 @@ import { sentLog } from './lib/sentLog'
 import { SentDialog } from './components/SentReport'
 import { LeakCheck } from './components/LeakCheck'
 import { HiddenData } from './components/HiddenData'
+import { FormFill } from './components/FormFill'
+import type { Answers, FormField } from './core/formFields'
 import { hiddenFiles, useHiddenData, type InspectPdf } from './hooks/useHiddenData'
 import { leakTargets, useLeakCheck, type CheckLeaks } from './hooks/useLeakCheck'
 import { assetStore } from './import/assetStore'
@@ -179,6 +181,17 @@ export interface AppDeps {
    * function that draws it for OCR; null if it has text.
    */
   pictureOnlyPage: (asset: Asset) => Promise<(() => Promise<Uint8Array>) | null>
+  /** A PDF's own form fields (#216). */
+  readForm: (bytes: Uint8Array) => Promise<FormField[]>
+  /**
+   * The PDF with these answers in its form, and thumbnails of the pages
+   * given (zero-based); rejects with what to tell the person if it can't.
+   */
+  fillForm: (
+    bytes: Uint8Array,
+    answers: Answers,
+    pageIndexes: readonly number[],
+  ) => Promise<{ bytes: Uint8Array; thumbs: Blob[] }>
   storage: Pick<Storage, 'getItem' | 'setItem'> | undefined
   locale: string
   /** Loads the export code ahead of time (see exportPdf.ts). */
@@ -228,6 +241,9 @@ const defaultDeps = (): AppDeps => ({
   recognizeText: pageWords,
   drawnPage: (asset, force) => layeredImage(asset, force),
   pictureOnlyPage: (asset) => pictureOnlyPage(asset, OCR_EDGE),
+  readForm: async (bytes) => (await import('./import/pdfForm')).readForm(bytes),
+  fillForm: async (bytes, answers, pageIndexes) =>
+    (await import('./import/pdfForm')).fillForm(bytes, answers, pageIndexes),
   storage: safeStorage(),
   locale: navigator.language,
   prepareExport,
@@ -719,9 +735,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           notify(exportPatch.note)
         }
         act({ type: 'addPages', assets: tagged, pageIds, corners: cropped })
+        // The form task (#216) starts on the first page with a form.
+        const formAt = ready === 'form' ? tagged.findIndex((a) => a.form) : -1
+        const lead = pageIds[Math.max(0, formAt)]
         setSelection((current) => {
-          const first = pageIds[0]
-          return current.ids.length > 0 || !first ? current : { ids: [first], anchor: first }
+          const first = formAt >= 0 ? lead : pageIds[0]
+          return (current.ids.length > 0 && formAt < 0) || !first
+            ? current
+            : { ids: [first], anchor: first }
         })
         reportNext.current = (ready && CHECK_READY[ready]?.report) ?? null
         const tool = ready && TOOL_READY[ready]
@@ -729,12 +750,12 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           toolNext.current = tool.button
           // Read now: the import may have taken a while (a turned tablet).
           if (
-            pageIds[0] &&
+            lead &&
             typeof window.matchMedia === 'function' &&
             window.matchMedia(NARROW).matches
           ) {
             sheetFocus.current = tool.button
-            setSheetFor(pageIds[0])
+            setSheetFor(lead)
           }
         }
       }
@@ -1627,6 +1648,79 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     [act, assets, deps, notify, pages],
   )
 
+  // A PDF's own form (#216): its fields on the pages in the document, filled
+  // in a dialog; applying swaps the file's pages for ones from the filled PDF.
+  const [form, setForm] = useState<{
+    bytesId: string
+    name: string
+    fields: FormField[] | null
+    failed: boolean
+  } | null>(null)
+  /** The file's pages in the document, as asset ids by zero-based page. */
+  const formPages = useCallback(
+    (bytesId: string) => {
+      const used = new Map<number, string[]>()
+      for (const page of pages) {
+        for (const slot of picturesOf(page)) {
+          const asset = assets[slot.assetId]
+          if (asset?.bytesId !== bytesId || asset.pdfPage === undefined) continue
+          const ids = used.get(asset.pdfPage) ?? []
+          if (!ids.includes(asset.id)) ids.push(asset.id)
+          used.set(asset.pdfPage, ids)
+        }
+      }
+      return used
+    },
+    [assets, pages],
+  )
+  const openForm = useCallback(
+    (asset: Asset) => {
+      const bytesId = asset.bytesId
+      const name = asset.name.replace(/ · p\d+$/, '')
+      setForm({ bytesId, name, fields: null, failed: false })
+      const on = new Set(formPages(bytesId).keys())
+      deps.readForm(assetStore.get(bytesId)).then(
+        (fields) => {
+          const shown = fields.filter((f) => f.pages.some((p) => on.has(p)))
+          setForm((f) => (f?.bytesId === bytesId ? { ...f, fields: shown } : f))
+        },
+        () => {
+          setForm((f) => (f?.bytesId === bytesId ? { ...f, failed: true } : f))
+        },
+      )
+    },
+    [deps, formPages],
+  )
+  const fillForm = useCallback(
+    async (answers: Answers) => {
+      if (!form) return
+      const used = formPages(form.bytesId)
+      const indexes = [...used.keys()]
+      const filled = await deps.fillForm(assetStore.get(form.bytesId), answers, indexes)
+      const bytesId = deps.newId()
+      assetStore.putBytes(bytesId, filled.bytes)
+      const replace: Record<string, Asset> = {}
+      indexes.forEach((pdfPage, i) => {
+        const thumb = filled.thumbs[i]
+        const thumbUrl = thumb ? assetStore.thumbUrl(thumb) : undefined
+        for (const id of used.get(pdfPage) ?? []) {
+          const old = assets[id]
+          if (!old) continue
+          replace[id] = {
+            ...old,
+            id: deps.newId(),
+            bytesId,
+            byteLength: filled.bytes.byteLength,
+            ...(thumbUrl ? { thumbUrl } : {}),
+          }
+        }
+      })
+      act({ type: 'replaceAssets', replace })
+      setStatus(`Filled in the form in ${form.name}. Undo puts it back as it was.`)
+    },
+    [act, assets, deps, form, formPages],
+  )
+
   const inspectorActions = useMemo<InspectorActions | null>(() => {
     if (!selected) return null
     const id = selected.id
@@ -1670,6 +1764,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       onMarks: (marks, added) => {
         act({ type: 'setMarks', id, marks, assets: added })
       },
+      onFillForm: () => {
+        if (selectedAsset) openForm(selectedAsset)
+      },
     }
   }, [
     act,
@@ -1679,6 +1776,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     deps,
     endGesture,
     onRemove,
+    openForm,
     pages,
     selectOnly,
     selected,
@@ -2224,6 +2322,16 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       </Header>
       <LeaveConfirm dialog={leaveDialog} why={leaveWhy} onLeave={() => void leave()} />
       <SentDialog dialog={sentDialog} />
+      <FormFill
+        open={form !== null}
+        fileName={form?.name ?? ''}
+        fields={form?.fields ?? null}
+        failed={form?.failed ?? false}
+        onApply={fillForm}
+        onClose={() => {
+          setForm(null)
+        }}
+      />
       <HiddenData
         open={hiddenOpen}
         onClose={() => {

@@ -42,6 +42,8 @@ const setup = (overrides: Partial<AppDeps> = {}) => {
           width: f.name.includes('tall') ? 100 : 300,
           height: 200,
           ...(pages > 1 ? { format: 'pdf' as const, pdfPage: i } : {}),
+          // A PDF named "form…" has a form on its first page (#216).
+          ...(f.name.startsWith('form') && i === 0 ? { form: true as const } : {}),
         }),
       )
       return Promise.resolve({ assets, files: [{ id: bytesId, bytes: new Uint8Array([1]) }] })
@@ -89,6 +91,48 @@ const setup = (overrides: Partial<AppDeps> = {}) => {
       Promise.resolve([{ text: 'Hello', x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.15, baseline: 0.15 }]),
     ),
     leave: vi.fn(),
+    readForm: vi.fn(() =>
+      Promise.resolve([
+        {
+          kind: 'text' as const,
+          name: 'applicant.name',
+          label: 'Full name',
+          pages: [0],
+          readOnly: false,
+          widgets: [{ id: '1R' }],
+          value: '',
+          multiline: false,
+        },
+        {
+          kind: 'check' as const,
+          name: 'pets',
+          label: 'Pets',
+          pages: [0],
+          readOnly: false,
+          widgets: [{ id: '2R' }],
+          value: false,
+        },
+        // On a page that isn't in the document: not shown.
+        {
+          kind: 'text' as const,
+          name: 'elsewhere',
+          label: 'Elsewhere',
+          pages: [7],
+          readOnly: false,
+          widgets: [{ id: '3R' }],
+          value: '',
+          multiline: false,
+        },
+      ]),
+    ),
+    fillForm: vi.fn((_bytes: Uint8Array, answers: Record<string, unknown>) =>
+      answers['applicant.name'] === 'Łukasz'
+        ? Promise.reject(new Error('This form’s font can’t show some of the letters you typed.'))
+        : Promise.resolve({
+            bytes: new Uint8Array([9, 9]),
+            thumbs: [new Blob(['a']), new Blob(['b']), new Blob(['c'])],
+          }),
+    ),
     ...overrides,
   }
   const user = userEvent.setup()
@@ -1162,6 +1206,41 @@ describe('App', () => {
     expect(panel.getByRole('button', { name: 'Reset' })).toBeEnabled()
     await user.click(panel.getByRole('button', { name: 'Remove crop' }))
     expect(panel.getByRole('button', { name: 'Crop to the page…' })).toBeInTheDocument()
+  })
+
+  it('fills in a PDF’s own form, undoably, keeping answers it can’t hold (#216)', async () => {
+    const { user, upload, deps } = setup()
+    await upload('form.pdf')
+    const panel = within(await screen.findByRole('complementary', { name: 'Selected page' }))
+    await user.click(panel.getByRole('button', { name: 'Fill in the form…' }))
+    const dialog = within(await screen.findByRole('dialog', { name: 'Fill in the form' }))
+    const name = await dialog.findByRole('textbox', { name: 'Full name' })
+    expect(name).toHaveFocus()
+    expect(dialog.queryByRole('textbox', { name: 'Elsewhere' })).not.toBeInTheDocument()
+    await user.type(name, 'Łukasz')
+    await user.click(dialog.getByRole('checkbox', { name: 'Pets' }))
+    await user.click(dialog.getByRole('button', { name: 'Fill in 2 answers' }))
+    expect(await dialog.findByRole('alert')).toHaveTextContent('can’t show some of the letters')
+    expect(name).toHaveValue('Łukasz')
+    await user.clear(name)
+    await user.type(name, 'Ana')
+    await user.click(dialog.getByRole('button', { name: 'Fill in 2 answers' }))
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(deps.fillForm).toHaveBeenLastCalledWith(
+      expect.any(Uint8Array),
+      { 'applicant.name': 'Ana', pets: true },
+      [0, 1, 2],
+    )
+    expect(status()).toHaveTextContent('Filled in the form in form.pdf.')
+    // Every page of the file now comes from the filled PDF; undo brings the old ones back.
+    const thumbs = () =>
+      [...document.querySelectorAll<HTMLImageElement>('[data-page-id] img')].map((i) => i.src)
+    const filled = thumbs()
+    expect(filled.length).toBeGreaterThanOrEqual(3)
+    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    expect(thumbs()).not.toEqual(filled)
   })
 
   it('blacks out part of a page with the keyboard, undoably (#77)', async () => {

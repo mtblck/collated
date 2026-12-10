@@ -81,6 +81,13 @@ export type Action =
   /** Names the section that starts at a page (#75); blank removes it. */
   | { type: 'setSection'; id: string; title: string }
   | { type: 'setSettings'; patch: Partial<Settings> }
+  /**
+   * Puts new assets in place of old ones, by old id, on every page and in
+   * every combined page's slots: a PDF whose form was filled in (#216)
+   * comes back as new bytes, so each of its pages is a new asset. The old
+   * ones stay, so undo brings them back.
+   */
+  | { type: 'replaceAssets'; replace: Readonly<Record<string, Asset>> }
   | { type: 'clear' }
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
@@ -428,6 +435,26 @@ export const docReducer = (state: DocState, action: Action): DocState => {
 
     case 'setSettings':
       return { ...state, settings: { ...state.settings, ...cleanSettings(action.patch) } }
+
+    case 'replaceAssets': {
+      const replace = action.replace
+      const used = (id: string) => replace[id]?.id ?? id
+      if (!state.pages.some((p) => picturesOf(p).some((s) => replace[s.assetId]))) return state
+      const assets = { ...state.assets }
+      for (const asset of Object.values(replace)) assets[asset.id] = asset
+      return {
+        ...state,
+        assets,
+        pages: state.pages.map((p) => {
+          if (!picturesOf(p).some((s) => replace[s.assetId])) return p
+          const sheet = p.sheet && {
+            ...p.sheet,
+            slots: p.sheet.slots.map((s) => ({ ...s, assetId: used(s.assetId) })),
+          }
+          return { ...p, assetId: used(p.assetId), ...(sheet ? { sheet } : {}) }
+        }),
+      }
+    }
 
     case 'clear':
       return { ...state, assets: {}, pages: [] }

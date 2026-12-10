@@ -33,6 +33,8 @@ export type TaskReady =
   | 'check'
   /** The report on what the files carry besides what shows opens (#210). */
   | 'hidden'
+  /** The first page with a form is selected and its Fill in the form button focused (#216). */
+  | 'form'
 
 /** A question and its answer, as a task page shows it. */
 export interface Question {
@@ -245,7 +247,7 @@ export const TASKS: readonly Task[] = [
           'Yes. In the same editor, Stamp adds Approved, Draft, Paid, Copy, Confidential or your own words in a frame, with the date if you like, and Picture puts any picture from your device on the page.',
       },
     ],
-    related: ['redact-pdf', 'watermark-pdf', 'password-protect-pdf'],
+    related: ['fill-pdf-form', 'redact-pdf', 'watermark-pdf'],
   },
   {
     slug: 'compress-pdf',
@@ -873,12 +875,50 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Can I fill in a form here first?',
         answer:
-          'You can type text, dates and ticks onto any page with Sign this page, but not into the form’s own fields. Fill those in your PDF reader first, then flatten here.',
+          'Yes. Select a page with a form and choose Fill in the form to type into its own fields, then export: the answers are flattened onto the page.',
       },
     ],
     guide: { slug: 'privacy-and-security', label: 'Privacy and security' },
     drop: 'Drop the PDF to flatten here',
-    related: ['sign-pdf', 'remove-pdf-metadata', 'compress-pdf'],
+    related: ['fill-pdf-form', 'sign-pdf', 'remove-pdf-metadata'],
+  },
+  {
+    slug: 'fill-pdf-form',
+    group: 'sign',
+    summary: 'Type into a PDF form’s own fields.',
+    heading: 'Fill in a PDF form',
+    title: 'Fill in a PDF form online, free and private',
+    description:
+      'Type into a PDF form’s own fields, tick its boxes and pick from its lists, then save it. In your browser, by touch too: nothing is uploaded.',
+    lead: 'Fill in an application, a lease or a tax form in its own fields, with big, easy inputs that work on a phone, then save the PDF with your answers on it.',
+    action: 'Choose a PDF form',
+    steps: [
+      'Choose the PDF form, or drop it on the page.',
+      'Choose Fill in the form in the panel. Each of the form’s fields is listed by its name.',
+      'Type your answers, tick the boxes and pick from the lists, then choose Fill in.',
+      'Check the pages, sign if you need to, and choose Export.',
+    ],
+    notes: [
+      'Your answers go into the form’s own fields, set in the form’s own font, as a PDF reader would.',
+      'The exported PDF has your answers drawn onto the page, so they look the same everywhere and can’t be changed.',
+      'A form whose font can’t show a letter you typed says so, rather than leave it out. Put that text on the page with Fill and sign instead.',
+    ],
+    questions: [
+      {
+        question: 'Can I still change my answers?',
+        answer:
+          'Yes, until you export: choose Fill in the form again, or Undo. The exported PDF has them flattened onto the page.',
+      },
+      {
+        question: 'My form has no fields. Can I still fill it in?',
+        answer:
+          'Yes. Choose Sign this page and type text, dates and ticks where they go, or sign it.',
+      },
+    ],
+    guide: { slug: 'signing', label: 'Filling in and signing a page' },
+    drop: 'Drop the PDF form here',
+    ready: 'form',
+    related: ['sign-pdf', 'flatten-pdf', 'merge-pdf'],
   },
   {
     slug: 'remove-pdf-metadata',
