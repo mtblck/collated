@@ -196,8 +196,8 @@ export const Header = ({
 
 /**
  * The landing view's header row, the one header of every page outside the
- * workspace: the wordmark, the privacy note, Docs, Source and the theme
- * switch. The docs, task and 404 pages render it to static HTML (docs-site.ts,
+ * workspace: the wordmark, the privacy note, Tools, Docs, Source and the
+ * theme switch. The docs, task and 404 pages render it to static HTML (docs-site.ts,
  * `siteHeader`), where the wordmark links home;
  * verify checks they all match the home page.
  */
