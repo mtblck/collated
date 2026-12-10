@@ -15,11 +15,11 @@ Your browser's developer tools list every request a page makes.
 2. Choose the **Network** tab, and tick **Preserve log** (in Firefox, **Persist Logs** in its settings menu).
 3. Add a few files, arrange them and choose **Export**.
 
-Every request in the list goes to collatedpdf.com itself. None of them carries your files: you'll see the page's own code and fonts, the code that reads PDFs or HEIC photos when you first add one, and a few tiny requests to `/_mb/events` and `/_vercel/insights/`. Those are the counts described in [what we count, and why](../privacy.md#what-we-count-and-why). Choose one to see what it sends: `/_mb/events` sends the kind of page or the name of something done, such as `exported`; `/_vercel/insights/` sends the page's address and the site you came from. None of them holds anything from your files.
+Every request in the list goes to collatedpdf.com itself. None of them carries your files: you'll see the page's own code and fonts, the code that reads PDFs, HEIC photos or TIFF scans when you first add one, and a few tiny requests to `/_mb/events` and `/_vercel/insights/`. Those are the counts described in [what we count, and why](../privacy.md#what-we-count-and-why). Choose one to see what it sends: `/_mb/events` sends the kind of page, the site you came from and whether it's a new visit, or the name of something done, such as `exported` (and `human` once you tap or scroll); `/_vercel/insights/` sends the page's address and the site you came from. None of them holds anything from your files.
 
 ## Read the page's security policy
 
-The site tells your browser what the page may connect to, in a header called `Content-Security-Policy`. Your browser enforces it, so even a mistake in Collated's code couldn't send a file elsewhere.
+The site tells your browser what the page may connect to, in a header called `Content-Security-Policy`. Your browser enforces it, so the page can't connect to any other site, even by mistake.
 
 1. In the **Network** tab, reload the page and choose the first request (collatedpdf.com).
 2. Under **Response Headers**, find `content-security-policy`.
@@ -28,7 +28,7 @@ The parts that matter:
 
 - `connect-src 'self'`: the page may only fetch from collatedpdf.com, never another site.
 - `form-action 'none'`: it may not submit a form anywhere.
-- `script-src 'self'`: it runs only its own code, never a script from another site.
+- `script-src 'self' 'wasm-unsafe-eval'`: it runs only its own code, never a script from another site. `'wasm-unsafe-eval'` lets it run its own WebAssembly code, such as the HEIC photo decoder.
 - `frame-ancestors 'none'`: no other site can put Collated inside its own page.
 
 Both counters are at collatedpdf.com's own address (the host answers `/_vercel/insights/` itself and passes `/_mb/events` on to the counter on mattblack.space), so the policy needs no exception for them.
@@ -41,7 +41,7 @@ Collated keeps working with no connection once it has loaded, because the work h
 2. Turn on airplane mode, or turn off Wi-Fi and unplug any cable.
 3. Reload the page. Add files, arrange them and export.
 
-It all still works. Text recognition and HEIC photos work offline too once you've used them online once, because their files are kept on your device the first time.
+It all still works. HEIC photos, TIFF scans, text recognition and Auto-rotate work offline too once you've used them online once, because their files are kept on your device the first time.
 
 ## Read the code
 

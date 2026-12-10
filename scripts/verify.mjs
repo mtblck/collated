@@ -1713,6 +1713,7 @@ await context.close()
     'docs/exporting/',
     'docs/keyboard/',
     'docs/privacy-and-security/',
+    'docs/check-it-yourself/',
     'docs/troubleshooting/',
     'privacy/',
     'terms/',
