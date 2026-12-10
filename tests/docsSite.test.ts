@@ -205,6 +205,9 @@ describe('share previews (#181)', () => {
     ])
     expect(png.length).toBeLessThan(300_000)
     expect(SHARE_IMAGE.url).toBe(`${ORIGIN}/og-image.png`)
+  })
+})
+
 describe('structured data (#182)', () => {
   const blocks = (html: string) =>
     [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(
