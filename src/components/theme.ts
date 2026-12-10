@@ -3,7 +3,10 @@ import { useEffect, useState } from 'react'
 export type Theme = 'light' | 'dark'
 
 const currentTheme = (): Theme =>
-  document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+  // No document while the home page is prerendered at build time (#180).
+  typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark'
+    ? 'dark'
+    : 'light'
 
 /** The theme choice, kept in this origin's storage (the key is shared with mattblack.space's apps). */
 export const useTheme = () => {

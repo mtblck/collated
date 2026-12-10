@@ -434,11 +434,24 @@ export const EmptyState = ({
   /** Opens the scan camera; touch devices that allow the camera (#118). */
   onScan?: () => void
   restore?: RestoreOfferProps | null
-  /** On a phone the ways in sit in a dock along the bottom, under the thumb. */
-  dock?: boolean
+  /**
+   * On a phone the ways in sit in a dock along the bottom, under the thumb.
+   * `'both'` is the prerendered page (#180), which can't know the width yet:
+   * CSS shows the dock below `sm` and the buttons from `sm` up.
+   */
+  dock?: boolean | 'both'
 }) => {
   const scanFirst = task?.ready === 'scan' && onScan !== undefined
   const choose = task ? (task.ready === 'scan' ? 'Choose photos' : task.action) : 'Choose files'
+  const dockEl = (
+    <LandingDock
+      choose={choose}
+      onChoose={onChoose}
+      {...(onTakePhoto && { onTakePhoto })}
+      {...(onScan && { onScan })}
+      scanFirst={scanFirst}
+    />
+  )
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-14 px-4 pt-10 pb-20 sm:px-6 sm:pt-16">
       {restore && <RestoreOffer {...restore} />}
@@ -468,16 +481,16 @@ export const EmptyState = ({
           </p>
           {/* Where focus goes when the last page is removed. Scan to PDF puts
             Scan pages first, where it can open. */}
-          {dock ? (
-            <LandingDock
-              choose={choose}
-              onChoose={onChoose}
-              {...(onTakePhoto && { onTakePhoto })}
-              {...(onScan && { onScan })}
-              scanFirst={scanFirst}
-            />
-          ) : (
-            <div className="flex flex-wrap justify-center gap-3">
+          {dock === true && dockEl}
+          {/* The prerendered page: display: none holds the fixed dock too. */}
+          {dock === 'both' && <div className="contents sm:hidden">{dockEl}</div>}
+          {dock !== true && (
+            <div
+              className={cx(
+                'flex flex-wrap justify-center gap-3',
+                dock === 'both' && 'max-sm:hidden',
+              )}
+            >
               {scanFirst && (
                 <Button variant="primary" size="lg" onClick={onScan}>
                   <ScanIcon />
@@ -512,7 +525,11 @@ export const EmptyState = ({
               you’ve already taken.
             </p>
           )}
-          {!dock && <p className="text-sm text-ink-muted">or paste them from the clipboard</p>}
+          {dock !== true && (
+            <p className={cx('text-sm text-ink-muted', dock === 'both' && 'max-sm:hidden')}>
+              or paste them from the clipboard
+            </p>
+          )}
           <p className="label text-ink-faint">PDF · JPEG · PNG · HEIC · TIFF · WebP · AVIF · GIF</p>
         </div>
       </div>
@@ -548,6 +565,33 @@ export const EmptyState = ({
     </div>
   )
 }
+
+const noop = () => undefined
+
+/**
+ * The landing view as index.html carries it before any script runs (#180),
+ * so search engines, link previews and slow phones see the real page, its
+ * heading and its links, not an empty root. Rendered to static HTML at build
+ * time (docs-site.ts) and replaced by App as soon as it mounts, so it must
+ * match App's landing tree; App.test.tsx checks they say the same.
+ */
+export const LandingShell = () => (
+  <div className="relative flex min-h-dvh flex-col lg:h-dvh lg:overflow-hidden">
+    <a
+      href="#main"
+      className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2"
+    >
+      Skip to content
+    </a>
+    <Header />
+    <main id="main" className="flex min-h-0 flex-1 flex-col">
+      <div className="scroll-pane lg:overflow-y-auto">
+        <EmptyState dock="both" onChoose={noop} />
+        <Footer />
+      </div>
+    </main>
+  </div>
+)
 
 /** Landing-view footer; the docs pages render the same columns (docs-site.ts). */
 export const Footer = () => (

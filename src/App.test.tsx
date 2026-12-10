@@ -8,6 +8,8 @@ import { createWorkStore, memoryBackend } from './state/workStore'
 import type { Incoming } from './lib/incoming'
 import type { OutlineItem } from './core/outline'
 import { TASKS } from './components/tasks'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { LandingShell } from './components/Chrome'
 
 // Counts (lib/track) are checked by what the app asks to count; peepless itself sends nothing off the live site.
 const counted = vi.hoisted(() => ({ trackAll: vi.fn(), trackOnce: vi.fn() }))
@@ -110,6 +112,21 @@ describe('App', () => {
     setup()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Many pages in.')
     expect(screen.getByRole('button', { name: 'Choose files' })).toBeEnabled()
+  })
+
+  it('starts out as index.html’s prerendered landing view, word for word (#180)', () => {
+    setup()
+    const shell = document.createElement('div')
+    shell.innerHTML = renderToStaticMarkup(<LandingShell />)
+    // Wide, without touch, as jsdom is: the phone's dock is hidden by CSS there.
+    for (const el of shell.querySelectorAll('.sm\\:hidden')) el.remove()
+    const text = (root: ParentNode) =>
+      (root.querySelector('main')?.textContent ?? '').replace(/\s+/g, ' ').trim()
+    expect(text(shell)).toBe(text(document))
+    expect(text(shell).split(' ').length).toBeGreaterThan(300)
+    const links = (root: ParentNode) =>
+      [...root.querySelectorAll('header a, main a')].map((a) => a.getAttribute('href'))
+    expect(links(shell)).toEqual(links(document))
   })
 
   it('shows the advanced features on the landing view, each linked to its guide page', () => {

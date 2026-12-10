@@ -5932,6 +5932,63 @@ for (const [label, viewport] of [
   }
 }
 
+// 56. The home page before JavaScript (#180): without the app's script, it has the
+//     landing view's heading in a main landmark, its words, and links to
+//     the task pages and the guide, with axe clean; on a phone the dock is
+//     there and the wide buttons aren't. With scripts on, the app takes over
+//     without the page jumping (layout shift under 0.1, wide and on a phone).
+{
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    const size = `${String(viewport.width)}px`
+    // The app's script never arrives (axe needs scripts on to run at all).
+    const still = await open({ viewport })
+    await still.page.route(/\/assets\/index-[\w-]+\.js$/, (route) =>
+      route.fulfill({ contentType: 'text/javascript', body: '' }),
+    )
+    await still.page.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    const seen = await still.page.evaluate(() => {
+      const main = document.querySelector('main')
+      return {
+        h1: document.querySelector('main h1')?.textContent ?? '',
+        words: (main?.innerText ?? '').split(/\s+/).filter(Boolean).length,
+        tasks: [...document.querySelectorAll('a[href]')].filter((a) =>
+          /^\/[a-z]+-to-pdf\/$|^\/[a-z]+-pdf\/$/.test(a.getAttribute('href') ?? ''),
+        ).length,
+        guide: document.querySelectorAll('a[href^="/docs/"]').length,
+      }
+    })
+    check(
+      seen.h1.startsWith('Many pages in.') && seen.words > 300 && seen.tasks >= 6 && seen.guide > 2,
+      `the home page has its heading, words and links before JavaScript, ${size}`,
+      JSON.stringify(seen),
+    )
+    const wide = await still.page.getByRole('button', { name: 'Choose files' }).count()
+    const dock = await still.page.getByRole('group', { name: 'Add pages' }).isVisible()
+    check(
+      viewport.width < 640 ? dock && wide === 1 : !dock,
+      `before JavaScript, the ways in match the width (dock on a phone), ${size}`,
+    )
+    await axe(still.page, `home page before JavaScript, ${size}`)
+    await still.context.close()
+
+    const { context, page: p } = await open({ viewport })
+    await p.addInitScript(() => {
+      window.__shift = 0
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shift += e.value
+      }).observe({ type: 'layout-shift', buffered: true })
+    })
+    await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    await p.waitForTimeout(500)
+    const shift = await p.evaluate(() => window.__shift)
+    check(shift < 0.1, `the app takes over the prerendered page without a jump, ${size}`, shift)
+    await context.close()
+  }
+}
+
 checkSameOrigin()
 await browser.close()
 server.close()

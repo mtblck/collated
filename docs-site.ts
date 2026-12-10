@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join, posix } from 'node:path'
 import { Marked, type Tokens } from 'marked'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import type { Plugin } from 'vite'
 import {
   APP_URL,
@@ -11,6 +13,7 @@ import {
   TERMS_URL,
 } from './src/components/links'
 import { HEADER_ROW, HEADER_RULE, HEADER_STICKY, WORDMARK } from './src/components/brand'
+import { LandingShell } from './src/components/Chrome'
 import { TASKS, taskAppUrl, taskUrl, type Task } from './src/components/tasks'
 import { COUNTER, ROUTES } from './src/lib/track'
 
@@ -305,6 +308,22 @@ ${urls.map((url) => `  <url><loc>${ORIGIN}${url}</loc></url>`).join('\n')}
 `
 }
 
+const ROOT_DIV = '<div id="root"></div>'
+
+/**
+ * index.html with the landing view already in its root (#180): the heading,
+ * the words and the links are there before any script runs, for search
+ * engines, link previews and phones still loading the app. React replaces
+ * it when it mounts.
+ */
+export const prerenderHome = (html: string) => {
+  if (!html.includes(ROOT_DIV)) throw new Error('docs-site: index.html has no empty #root')
+  return html.replace(
+    ROOT_DIV,
+    `<div id="root">${renderToStaticMarkup(createElement(LandingShell))}</div>`,
+  )
+}
+
 /** The output file for a URL under the base: `docs/exporting/index.html`. */
 const fileFor = (base: string, url: string) => `${url.slice(base.length)}index.html`
 
@@ -341,17 +360,21 @@ export const docsSite = (base: string): Plugin => {
         res.end(page ? renderPage(page, cssUrl).html : task && renderTaskPage(task, cssUrl).html)
       })
     },
-    // The app's own page preloads them too (only built pages: dev has no hashes).
+    // The app's own page preloads them too, and is built with the landing
+    // view in it (only built pages: dev has no hashes, and renders fast).
     transformIndexHtml: {
       order: 'post',
-      handler: (_html, { bundle }) =>
+      handler: (html, { bundle }) =>
         bundle
-          ? fontsIn(bundle).map((href) => ({
-              tag: 'link',
-              attrs: { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: true },
-              injectTo: 'head' as const,
-            }))
-          : [],
+          ? {
+              html: prerenderHome(html),
+              tags: fontsIn(bundle).map((href) => ({
+                tag: 'link',
+                attrs: { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: true },
+                injectTo: 'head' as const,
+              })),
+            }
+          : html,
     },
     generateBundle(_options, bundle) {
       const css = Object.values(bundle).find(
