@@ -9,6 +9,7 @@ import { MoreMenu, type Arrange } from './MoreMenu'
 import { PageSetup } from './PageSetup'
 import { Toolbar } from './Toolbar'
 import { TOOLBAR_ITEM } from './toolbarItem'
+import type { SigningProps } from './SignWithId'
 
 export interface ExportState {
   busy: boolean
@@ -70,6 +71,7 @@ export const DocumentBar = ({
   password,
   onPassword,
   passwordError = null,
+  signing,
   hasForm = false,
   split,
   onSplit,
@@ -119,6 +121,8 @@ export const DocumentBar = ({
   onPassword: (password: string) => void
   /** Why the password can't be used, if it can't. */
   passwordError?: string | null
+  /** Signing with a digital ID (#220). */
+  signing?: SigningProps
   /** Some page comes from a PDF with its own form (#216). */
   hasForm?: boolean
   split: SplitOptions
@@ -169,6 +173,7 @@ export const DocumentBar = ({
       password={password}
       onPassword={onPassword}
       passwordError={passwordError}
+      {...(signing ? { signing } : {})}
       hasForm={hasForm}
       split={split}
       onSplit={onSplit}

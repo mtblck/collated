@@ -19,6 +19,7 @@ import { OCR_LANGUAGES, isOcrLanguage, ocrLanguageInfo } from '../core/ocrLangua
 import { describePlan, type Plan, type SplitMode, type SplitOptions } from '../core/split'
 import { formatBytes } from '../core/units'
 import { WATERMARK_OPACITY_MIN, unsupportedCharacters } from '../core/watermark'
+import { SignWithId, type SigningProps } from './SignWithId'
 import { Button } from './controls'
 import { cx } from './cx'
 import type { ExportState } from './DocumentBar'
@@ -118,6 +119,7 @@ export const ExportOptions = ({
   onPassword,
   passwordError = null,
   hasForm = false,
+  signing,
   split,
   onSplit,
   selectedCount,
@@ -161,6 +163,8 @@ export const ExportOptions = ({
   passwordError?: string | null
   /** Some page comes from a PDF with its own form (#216): offer to keep it fillable. */
   hasForm?: boolean
+  /** Signing with a digital ID (#220); left out, the panel doesn't offer it. */
+  signing?: SigningProps
   /** Which pages, into how many files (#66). */
   split: SplitOptions
   onSplit: (patch: Partial<SplitOptions>) => void
@@ -199,7 +203,9 @@ export const ExportOptions = ({
     : split.print.kind !== 'pages'
       ? 'Not in a booklet or poster: their sheets have the answers printed on.'
       : 'Anyone can still type into its fields, in any PDF reader. Pages you sign, watermark, straighten or black out have their answers printed on.'
-  const locked = password !== '' && !archive
+  /** A signed PDF isn't locked (#220): a typed password is kept but not used. */
+  const signed = signing?.id != null
+  const locked = password !== '' && !archive && !signed
   const planId = `${panelId}-plan`
   const planError = 'error' in plan ? plan.error : null
   const format = split.format
@@ -214,7 +220,7 @@ export const ExportOptions = ({
   /** How many images an image export makes. */
   const imageCount = only?.pageIds.length ?? pageCount
   /** Images can't be locked: a password typed for the PDF doesn't stop them. */
-  const blockedBy = paged || archive ? null : passwordError
+  const blockedBy = paged || archive || signed ? null : passwordError
   const splitting = split.mode === 'ranges' || split.mode === 'every'
   const watermark = settings.watermark
   const setWatermark = (patch: Partial<Watermark>, coalesce?: string) => {
@@ -1049,7 +1055,18 @@ export const ExportOptions = ({
               </div>
             )}
 
-            {!paged && !archive && (
+            {!paged && !archive && signed && (
+              <div className="mt-4">
+                <p className="label mb-2 text-ink-faint">Password to open</p>
+                <p id={`${passwordId}-hint`} className="text-xs text-ink-muted">
+                  None: a PDF signed here can’t have a password yet.{' '}
+                  {password ? 'The password you typed isn’t used. ' : ''}Remove the ID to lock the
+                  file instead.
+                </p>
+              </div>
+            )}
+
+            {!paged && !archive && !signed && (
               <div className="mt-4">
                 <label htmlFor={passwordId} className="label mb-2 block text-ink-faint">
                   Password to open
@@ -1099,6 +1116,7 @@ export const ExportOptions = ({
                 </p>
               </div>
             )}
+            {!paged && signing && <SignWithId {...signing} />}
           </div>
           <div className="border-t border-rule bg-paper px-5 pt-3 pb-4">
             <dl className="text-sm">

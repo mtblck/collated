@@ -6501,8 +6501,9 @@ for (const [label, viewport] of [
     )
     const status = (await p.locator('[data-tool-count]').textContent())?.trim()
     check(
-      JSON.stringify(shown) === JSON.stringify(['/password-protect-pdf/', '/unlock-pdf/']) &&
-        status === `2 of ${String(tools)} tools match` &&
+      JSON.stringify(shown) ===
+        JSON.stringify(['/digitally-sign-pdf/', '/password-protect-pdf/', '/unlock-pdf/']) &&
+        status === `3 of ${String(tools)} tools match` &&
         (await p.locator('main h2:visible').count()) === 1,
       `typing narrows the tools and their groups, and says how many match, ${size}`,
       `${JSON.stringify(shown)} ${String(status)}`,
@@ -7767,6 +7768,119 @@ for (const viewport of [
       changed === 1 && (await dialog.innerText()).includes('Changed since it was signed'),
       'a tampered PDF’s signature says it changed',
       await dialog.innerText(),
+    )
+  }
+  await context.close()
+}
+
+// 79. Sign with a digital ID (#220): from the digitally-sign task page, at
+//     375, 390 (by touch) and 1280px, Export options' Sign with a digital ID
+//     takes a .p12 and its password: a wrong one says so, the right one says
+//     whose ID it is and that it's self-made, the password field says it
+//     isn't used, controls are 44px by touch and nothing scrolls sideways;
+//     axe is clean. At 1280 the exported PDF's signature is valid to poppler
+//     and to Collated's own check.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(`${URL_ROOT}?task=digitally-sign-pdf`, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'quad-portrait.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]', { timeout: 30_000 })
+  await tap(exportMenu(p))
+  const panel = p.getByRole('dialog', { name: 'Export options' })
+  await panel.waitFor()
+  const block = panel.locator('[data-sign-id]')
+  await block.scrollIntoViewIfNeeded()
+  await panel.locator('[data-sign-file]').setInputFiles(join(fixtures, 'id-rsa.p12'))
+  await block.getByLabel('Its password').fill('wrong')
+  await tap(block.getByRole('button', { name: 'Use this ID' }))
+  const alert = block.getByRole('alert')
+  await alert.waitFor({ timeout: 30_000 })
+  check(
+    (await alert.innerText()).includes('That password doesn’t open this ID'),
+    `a wrong password says so, ${size}`,
+    await alert.innerText(),
+  )
+  await block.getByLabel('Its password').fill('collated')
+  await tap(block.getByRole('button', { name: 'Use this ID' }))
+  await block.locator('[data-sign-as]').waitFor({ timeout: 30_000 })
+  const said = await block.innerText()
+  check(
+    said.includes('Signs as Ana Garcia') && said.includes('A self-made ID'),
+    `an opened ID says whose it is and that it's self-made, ${size}`,
+    said,
+  )
+  check(
+    (await panel.innerText()).includes('a PDF signed here can’t have a password yet'),
+    `with an ID in use, the password says it isn't used, ${size}`,
+  )
+  if (phone) {
+    const heights = await block
+      .locator('button, input')
+      .evaluateAll((els) =>
+        els
+          .filter((e) => e.getClientRects().length > 0)
+          .map((e) => Math.round(e.getBoundingClientRect().height)),
+      )
+    check(
+      heights.length > 0 && heights.every((h) => h >= 44),
+      `Sign with a digital ID's controls are at least 44px tall by touch, ${size}`,
+      JSON.stringify(heights),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `signing doesn't scroll sideways, ${size}`, String(wide))
+    await p.screenshot({ path: join(shots, `sign-id-${size}.png`) })
+  }
+  await axe(p, `sign with a digital ID, ${size}`)
+  if (!phone) {
+    await block.getByLabel('Reason (optional)').fill('Approved')
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(panel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const path = join(mkdtempSync(join(tmpdir(), 'collated-verify-signed-')), 'signed.pdf')
+    await download.saveAs(path)
+    let report = ''
+    try {
+      report = execFileSync('pdfsig', [path], { encoding: 'utf8' })
+    } catch (error) {
+      report = String(error.stdout ?? error)
+    }
+    check(
+      report.includes('Signer Certificate Common Name: Ana Garcia') &&
+        report.includes('Signature is Valid.') &&
+        report.includes('Total document signed'),
+      'the exported PDF carries a valid signature, to poppler',
+      report,
+    )
+    // And to Collated's own check, opened on the signed file.
+    await p.setInputFiles('[data-testid="file-input"]', [path])
+    await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+    await tap(p.getByRole('button', { name: 'More' }).first())
+    await tap(p.getByRole('button', { name: 'Check signatures' }))
+    const dialog = p.getByRole('dialog', { name: 'Signatures in your PDFs' })
+    await dialog.waitFor()
+    await p.waitForFunction(
+      () =>
+        /^(No|Found|Some|Only)/.test(
+          document.querySelector('[data-signature-summary]')?.textContent ?? '',
+        ),
+      null,
+      { timeout: 60_000 },
+    )
+    const checked = await dialog.innerText()
+    check(
+      checked.includes('Signed by Ana Garcia') &&
+        checked.includes('Unchanged since it was signed') &&
+        checked.includes('Reason given: Approved'),
+      'Collated’s own check reads the signature it made',
+      checked,
     )
   }
   await context.close()
