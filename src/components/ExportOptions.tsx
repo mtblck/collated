@@ -303,49 +303,57 @@ export const ExportOptions = ({
                 }}
               />
               <p id={`${id}-doc-title-hint`} className="mt-1.5 text-xs text-ink-muted">
-                Optional. Shown by PDF readers, and names the file.
+                {paged
+                  ? 'Optional. Names the file.'
+                  : 'Optional. Shown by PDF readers, and names the file.'}
               </p>
             </div>
 
-            <details
-              className="group/details mt-3"
-              open={details}
-              onToggle={(event) => {
-                setDetails(event.currentTarget.open)
-              }}
-            >
-              <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm text-ink-muted hover:text-ink pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
-                <ArrowRightIcon className="size-3.5 shrink-0 transition-transform group-open/details:rotate-90 motion-reduce:transition-none" />
-                Author, subject and keywords
-              </summary>
-              <div className="mt-2 flex flex-col gap-3">
-                {DETAILS.map(({ key, label, placeholder }) => (
-                  <div key={key}>
-                    <label htmlFor={`${id}-doc-${key}`} className="label mb-2 block text-ink-faint">
-                      {label}
-                    </label>
-                    <input
-                      id={`${id}-doc-${key}`}
-                      className="field w-full"
-                      placeholder={placeholder}
-                      value={settings[key]}
-                      maxLength={200}
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-describedby={`${id}-doc-details-hint`}
-                      onChange={(event) => {
-                        // One undo step for what's typed in a field, as for the title.
-                        onSettings({ [key]: event.target.value }, key)
-                      }}
-                    />
-                  </div>
-                ))}
-                <p id={`${id}-doc-details-hint`} className="text-xs text-ink-muted">
-                  Optional, shown in PDF readers’ document properties. Left empty, the PDF says
-                  nothing. Not kept for your next document.
-                </p>
-              </div>
-            </details>
+            {/* Images and text files carry no document properties. */}
+            {!paged && (
+              <details
+                className="group/details mt-3"
+                open={details}
+                onToggle={(event) => {
+                  setDetails(event.currentTarget.open)
+                }}
+              >
+                <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm text-ink-muted hover:text-ink pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+                  <ArrowRightIcon className="size-3.5 shrink-0 transition-transform group-open/details:rotate-90 motion-reduce:transition-none" />
+                  Author, subject and keywords
+                </summary>
+                <div className="mt-2 flex flex-col gap-3">
+                  {DETAILS.map(({ key, label, placeholder }) => (
+                    <div key={key}>
+                      <label
+                        htmlFor={`${id}-doc-${key}`}
+                        className="label mb-2 block text-ink-faint"
+                      >
+                        {label}
+                      </label>
+                      <input
+                        id={`${id}-doc-${key}`}
+                        className="field w-full"
+                        placeholder={placeholder}
+                        value={settings[key]}
+                        maxLength={200}
+                        autoComplete="off"
+                        spellCheck={false}
+                        aria-describedby={`${id}-doc-details-hint`}
+                        onChange={(event) => {
+                          // One undo step for what's typed in a field, as for the title.
+                          onSettings({ [key]: event.target.value }, key)
+                        }}
+                      />
+                    </div>
+                  ))}
+                  <p id={`${id}-doc-details-hint`} className="text-xs text-ink-muted">
+                    Optional, shown in PDF readers’ document properties. Left empty, the PDF says
+                    nothing. Not kept for your next document.
+                  </p>
+                </div>
+              </details>
+            )}
 
             <fieldset className="mt-4">
               <legend className="label mb-2 text-ink-faint">Save as</legend>

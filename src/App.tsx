@@ -1203,7 +1203,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         setStatus('No text found.')
         return
       }
-      const file = new File([words], textFilename(settings.title), { type: 'text/plain' })
+      const file = new File([words], textFilename(settings.title), {
+        type: 'text/plain;charset=utf-8',
+      })
       const size = formatBytes(file.size)
       setLastExport({ size, used: 'text', fits: true })
       if (touch && deps.canShare([file])) {

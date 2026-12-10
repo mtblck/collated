@@ -21,7 +21,7 @@ The title is stored in the PDF (readers show it in their title bar) and names th
 
 ## Author, subject and keywords
 
-Under the title, **Author, subject and keywords** opens three more fields that PDF readers show in the document's properties. Each is optional: one left empty isn't in the PDF at all, and Collated never fills one in for you. With PDF/A on, they're written in the archive's own metadata too.
+Under the title, **Author, subject and keywords** opens three more fields that PDF readers show in the document's properties. Each is optional: one left empty isn't in the PDF at all, and Collated never fills one in for you. With PDF/A on, they're written in the archive's own metadata too. Images and text files can't carry them, so they're hidden while JPG, PNG or TXT is chosen.
 
 ## Pages
 
