@@ -9,6 +9,14 @@ _Last updated 10 December 2026._
 
 Collated is a free, open-source tool. It is built so that your documents never leave your device, and this notice explains exactly what that means.
 
+## What we count, and why
+
+We count visits and which of Collated's features are used, so we know whether people use it and which features to work on next. That is all we want to know, and none of it touches your files.
+
+- **Counted:** with peepless, daily totals of page views and visits: the kind of page, the kind of site a visit came from (such as a search engine), the country, and which features are used, such as saving a PDF or blacking something out. Vercel Web Analytics also records each page view with the page, the referring site, the browser and device type, and the city, without cookies.
+- **Never counted or sent:** your files, their names, the words in them, your title, your settings, or anything you type.
+- **How:** Vercel Web Analytics and peepless, an open-source counter. The details are under [What the hosting sees](#what-the-hosting-sees).
+
 ## Your documents
 
 The files you add, the pages you arrange and the PDFs you export are processed only in your web browser. They are never uploaded, and nobody, including the author, can see them. While the page is open they're kept in its memory, including pages you removed, so Undo can bring them back. So that a reload or a closed tab doesn't lose your work, a copy is also kept on your device (see below) until you start over, discard it or turn that off. **Start over** (in the toolbar's **More** menu) clears all of it, the copy on your device included, straight away. A PDF you saved stays where you saved it.

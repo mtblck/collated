@@ -59,6 +59,9 @@ const TrustNote = ({ className }: { className?: string }) => (
 )
 
 /** The privacy proof (#198): the four facts in `proof.ts`, and how to check them. */
+/** The privacy notice's section on counting (#199). */
+const COUNTED_URL = `${PRIVACY_URL}#what-we-count-and-why`
+
 const PROOF_LINK =
   'inline-flex min-h-11 items-center underline decoration-rule underline-offset-4 hover:text-ink hover:decoration-ink'
 
@@ -79,6 +82,9 @@ export const ProofStrip = ({ className }: { className?: string }) => (
       <span>Check it yourself:</span>
       <a className={PROOF_LINK} href={PRIVACY_URL}>
         Privacy notice
+      </a>
+      <a className={PROOF_LINK} href={COUNTED_URL}>
+        What we count
       </a>
       <a className={PROOF_LINK} href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
         Source code<span className="sr-only"> (opens in a new tab)</span>

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   PAGES,
   clip,
+  headingId,
   homeData,
   prerenderHome,
   renderNotFound,
@@ -173,7 +174,13 @@ describe('task pages (#120)', () => {
       for (const [, href = ''] of html.matchAll(/href="([^"]+)"/g)) {
         if (/^(https?:|#)/.test(href) || href.startsWith('/assets/') || href === '/favicon.svg')
           continue
-        expect(published.has(href), `${task.slug} links to ${href}`).toBe(true)
+        const [path = '', id] = href.split('#')
+        expect(published.has(path), `${task.slug} links to ${href}`).toBe(true)
+        // A link to a heading lands on one (#199).
+        if (id) {
+          const target = rendered.find((r) => r.page.url === path)?.html
+          expect(target, `${task.slug} links to ${href}`).toContain(`id="${id}"`)
+        }
       }
     }
   })
@@ -253,6 +260,32 @@ const unescape = (html: string) =>
     /&(amp|lt|gt|quot|#39);/g,
     (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '',
   )
+
+describe('heading ids (#199)', () => {
+  it('slug headings as GitHub does, so in-page links land', () => {
+    expect(headingId('What we count, and why')).toBe('what-we-count-and-why')
+    expect(headingId('`Keep` work & more')).toBe('keep-work--more')
+    expect(headingId('<script>x</script> PDF/A')).toBe('scriptxscript-pdfa')
+    expect(headingId('The collated_work database')).toBe('the-collated_work-database')
+    const privacy = rendered.find((r) => r.page.source === 'privacy.md')
+    expect(privacy?.html).toContain('<h2 id="what-we-count-and-why">')
+    // The privacy proof (#198) links here.
+    expect(privacy?.html).toContain('<h2 id="what-the-hosting-sees">')
+    expect(privacy?.html).toContain('href="#what-the-hosting-sees"')
+  })
+
+  it('every link to a heading, on the same page or another, has one to land on', () => {
+    for (const { page, html } of rendered) {
+      for (const [, path = '', id = ''] of html.matchAll(/href="([^"#]*)#([^"]+)"/g)) {
+        if (/^https?:/.test(path)) continue
+        const target = path === '' ? html : rendered.find((r) => r.page.url === path)?.html
+        expect(target, `${page.source}: ${path}#${id}`).toContain(`id="${id}"`)
+      }
+      const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)
+      expect(new Set(ids).size, page.source).toBe(ids.length)
+    }
+  })
+})
 
 describe('structured data (#182)', () => {
   const blocks = (html: string) =>
@@ -337,6 +370,7 @@ describe('privacy proof (#198)', () => {
       expect(strip(html), task.slug).toBe(home)
       expect(strip(html)).toContain(`href="${PRIVACY_URL}"`)
       expect(strip(html)).toContain(`href="${SOURCE_URL}"`)
+      expect(strip(html)).toContain(`href="${PRIVACY_URL}#what-we-count-and-why"`)
     }
   })
 })

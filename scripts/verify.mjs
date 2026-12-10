@@ -6422,10 +6422,11 @@ for (const [label, viewport] of [
       )
       check(
         got !== null &&
-          got.links.length === 2 &&
+          got.links.length === 3 &&
+          got.links.some((l) => l.href === '/privacy/#what-we-count-and-why') &&
           got.links.every((l) => l.height >= 44) &&
           got.links.some((l) => l.href === '/privacy/'),
-        `/${path}: the privacy proof links to the privacy notice and the source, each at least 44px tall, ${size}`,
+        `/${path}: the privacy proof links to the privacy notice, what we count and the source, each at least 44px tall, ${size}`,
         JSON.stringify(got?.links),
       )
       if (phone)

@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- The privacy notice opens with what Collated counts and why: visits and which features are used, to learn whether people use it and what to work on, never your files or anything you type, and the privacy facts on the home and tool pages link to it. Headings in the guide and the notice can now be linked to directly (#199).
 - The home page and every tool page show four facts at a glance: 0 bytes of your files uploaded, free, no account, and offline once loaded, with links to the privacy notice and the source code to check them (#198).
 - Each tool page answers questions about its own job, such as which pictures JPG to PDF takes or whether a blacked-out word can be copied, and search engines can read them as an FAQ (#197).
 - Make text searchable now reads PDFs of scanned pages too: a PDF page that is only a picture, with no text in it, gets searchable, copyable text like your photos, and still goes into the file as it was (#194).
