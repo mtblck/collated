@@ -13,7 +13,8 @@ import {
   sitemap,
 } from '../docs-site'
 import { HEADER_ROW, THEME_COLOR, WORDMARK, WORDMARK_LINK } from '../src/components/brand'
-import { FOOTER, ORIGIN, SHARE_IMAGE, SOURCE_URL } from '../src/components/links'
+import { FOOTER, ORIGIN, PRIVACY_URL, SHARE_IMAGE, SOURCE_URL } from '../src/components/links'
+import { PROOF } from '../src/components/proof'
 import { TASKS, taskAppUrl, taskFrom, taskQuestions, taskUrl } from '../src/components/tasks'
 
 const docs = join(import.meta.dirname, '..', 'docs')
@@ -319,6 +320,24 @@ describe('structured data (#182)', () => {
     const task = { ...first, steps: ['</script><script>alert(1)</script>'] }
     const html = renderTaskPage(task, '/assets/x.css').html
     expect(html.match(/<\/script>/g)?.length).toBe((html.match(/<script\b/g) ?? []).length)
+  })
+})
+
+describe('privacy proof (#198)', () => {
+  it('every task page shows the same four facts as the home page, with ways to check them', () => {
+    const index = readFileSync(join(docs, '..', 'index.html'), 'utf8')
+    const strip = (html: string) =>
+      /<dl aria-label="Privacy at a glance"[\s\S]*?<\/p>/.exec(html)?.[0] ?? null
+    const home = strip(prerenderHome(index))
+    expect(home).not.toBeNull()
+    for (const { term } of PROOF) expect(home).toContain(`>${term}</dt>`)
+    for (const { value } of PROOF) expect(home).toContain(`>${value}</dd>`)
+    for (const task of TASKS) {
+      const html = renderTaskPage(task, '/assets/x.css').html
+      expect(strip(html), task.slug).toBe(home)
+      expect(strip(html)).toContain(`href="${PRIVACY_URL}"`)
+      expect(strip(html)).toContain(`href="${SOURCE_URL}"`)
+    }
   })
 })
 

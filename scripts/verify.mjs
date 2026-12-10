@@ -6375,6 +6375,69 @@ for (const [label, viewport] of [
   await phone.close()
 }
 
+// 61. The privacy proof (#198), by touch on a 390px phone and a 1280px
+//     screen: the home page (before and after the app runs) and a task page
+//     show the same four facts, with links to check them that are big enough
+//     to tap.
+{
+  const proof = (tab) =>
+    tab.evaluate(() => {
+      const dl = document.querySelector('dl[aria-label="Privacy at a glance"]')
+      if (!dl) return null
+      const links = [...(dl.nextElementSibling?.querySelectorAll('a') ?? [])].map((a) => {
+        const r = a.getBoundingClientRect()
+        return { href: a.getAttribute('href'), height: Math.round(r.height) }
+      })
+      return {
+        facts: [...dl.querySelectorAll(':scope > div')].map((d) =>
+          (d.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        ),
+        links,
+      }
+    })
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    const phone = viewport.width < 640
+    const size = `${String(viewport.width)}px`
+    const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+    const want = ['Files uploaded0 bytes', 'CostFree', 'AccountNone', 'OfflineOnce loaded']
+    // Before the app runs: the prerendered page carries it.
+    const html = await (await p.request.get(URL_ROOT)).text()
+    check(
+      html.includes('aria-label="Privacy at a glance"') && html.includes('>0 bytes<'),
+      `the privacy proof is in the home page’s HTML, before any script, ${size}`,
+    )
+    for (const path of ['', 'redact-pdf/']) {
+      await p.goto(`${URL_ROOT}${path}`, { waitUntil: 'networkidle' })
+      if (path === '') await p.waitForSelector('.tipjar', { state: 'attached', timeout: 20_000 })
+      const got = await proof(p)
+      check(
+        got !== null &&
+          JSON.stringify(got.facts.map((f) => f.replace(/ /g, ''))) ===
+            JSON.stringify(want.map((f) => f.replace(/ /g, ''))),
+        `/${path} shows the four privacy facts, ${size}`,
+        JSON.stringify(got),
+      )
+      check(
+        got !== null &&
+          got.links.length === 2 &&
+          got.links.every((l) => l.height >= 44) &&
+          got.links.some((l) => l.href === '/privacy/'),
+        `/${path}: the privacy proof links to the privacy notice and the source, each at least 44px tall, ${size}`,
+        JSON.stringify(got?.links),
+      )
+      if (phone)
+        await p
+          .locator('dl[aria-label="Privacy at a glance"]')
+          .screenshot({ path: join(shots, `proof-${path ? 'task' : 'home'}-phone.png`) })
+      await axe(p, `${path ? 'task' : 'home'} page with the privacy proof, ${size}`)
+    }
+    await context.close()
+  }
+}
+
 checkSameOrigin()
 
 await browser.close()

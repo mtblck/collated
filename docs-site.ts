@@ -15,7 +15,7 @@ import {
   TERMS_URL,
 } from './src/components/links'
 import { HEADER_RULE, HEADER_STICKY, THEME_COLOR } from './src/components/brand'
-import { LandingShell, SiteRow } from './src/components/Chrome'
+import { LandingShell, ProofStrip, SiteRow } from './src/components/Chrome'
 import { TASKS, taskAppUrl, taskQuestions, taskUrl, type Task } from './src/components/tasks'
 import { appData, jsonLd, jsonText, taskData } from './src/components/structuredData'
 import { COUNTER, ROUTES } from './src/lib/track'
@@ -337,7 +337,7 @@ export const renderTaskPage = (
         <div class="flex flex-col items-start gap-6">
           <h1 class="text-display font-semibold text-ink">${escape(task.heading)}</h1>
           <p class="max-w-xl text-lg leading-relaxed text-ink-muted">${escape(task.lead)}</p>
-          <p class="label flex items-center gap-2 text-ink-faint"><span class="inline-block size-1.5 rounded-full bg-accent" aria-hidden="true"></span>Free · no account · nothing uploaded</p>
+          ${renderToStaticMarkup(createElement(ProofStrip))}
         </div>
         <div${task.ready === 'scan' ? '' : ' data-drop-zone'} class="task-drop relative flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border ${task.ready === 'scan' ? 'border-rule' : 'border-dashed border-control/70'} bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
           ${SHEETS}

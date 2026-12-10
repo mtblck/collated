@@ -3,8 +3,17 @@ import { Button, IconButton } from './controls'
 import { HEADER_ROW, HEADER_STICKY, WORDMARK, WORDMARK_LINK } from './brand'
 import { cx } from './cx'
 import { CameraIcon, CloseIcon, HeartIcon, MoonIcon, PlusIcon, ScanIcon, SunIcon } from './Icons'
-import { APP_URL, DOCS_URL, FOOTER, SOURCE_URL, SPONSORS_URL, SUPPORT_URL } from './links'
+import {
+  APP_URL,
+  DOCS_URL,
+  FOOTER,
+  PRIVACY_URL,
+  SOURCE_URL,
+  SPONSORS_URL,
+  SUPPORT_URL,
+} from './links'
 import { savedWhen } from './format'
+import { PROOF } from './proof'
 import type { Task } from './tasks'
 import { useTheme } from './theme'
 
@@ -47,6 +56,35 @@ const TrustNote = ({ className }: { className?: string }) => (
     />
     Files stay on this device
   </p>
+)
+
+/** The privacy proof (#198): the four facts in `proof.ts`, and how to check them. */
+const PROOF_LINK =
+  'inline-flex min-h-11 items-center underline decoration-rule underline-offset-4 hover:text-ink hover:decoration-ink'
+
+export const ProofStrip = ({ className }: { className?: string }) => (
+  <div className={cx('flex w-full max-w-md flex-col gap-1', className)}>
+    <dl
+      aria-label="Privacy at a glance"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-[1.125rem] border border-rule bg-rule sm:grid-cols-4"
+    >
+      {PROOF.map(({ term, value }) => (
+        <div key={term} className="flex flex-col gap-1 bg-paper px-4 py-3">
+          <dt className="label text-ink-faint">{term}</dt>
+          <dd className="text-base font-semibold tracking-tight text-ink">{value}</dd>
+        </div>
+      ))}
+    </dl>
+    <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink-muted">
+      <span>Check it yourself:</span>
+      <a className={PROOF_LINK} href={PRIVACY_URL}>
+        Privacy notice
+      </a>
+      <a className={PROOF_LINK} href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+        Source code<span className="sr-only"> (opens in a new tab)</span>
+      </a>
+    </p>
+  </div>
 )
 
 /**
@@ -515,6 +553,7 @@ export const EmptyState = ({
             Lay scans, phone photos and PDFs out on the table, put them in order, and take one tidy
             PDF away. It all happens in your browser.
           </p>
+          <ProofStrip />
         </div>
 
         {/* The drop target: an empty patch of the light table. */}
