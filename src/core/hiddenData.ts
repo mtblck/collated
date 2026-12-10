@@ -23,9 +23,9 @@ const DAY = 'The day you export, without the time'
 const ascii = (bytes: Uint8Array, start: number, end: number) =>
   String.fromCharCode(...bytes.subarray(Math.max(0, start), Math.min(bytes.length, end)))
 
-/** Printable text from a NUL-terminated EXIF ASCII value, trimmed. */
+/** Printable text from a NUL-terminated EXIF ASCII value, trimmed (at most 256 bytes: counts can be corrupt). */
 const text = (bytes: Uint8Array, start: number, length: number) =>
-  ascii(bytes, start, start + length)
+  ascii(bytes, start, start + Math.min(length, 256))
     .replace(/\0.*$/s, '')
     .replace(/[^\x20-\x7e]/g, '')
     .trim()

@@ -6957,7 +6957,10 @@ for (const viewport of [
       .map(([, o]) => o)
       .filter((o) => String(o.dict?.get(PDFName.of('Filter'))) === '/DCTDecode')
     const exif = jpegs.some((o) => Buffer.from(o.contents).includes('Exif'))
-    const annots = saved.getPages().some((pg) => pg.node.get(PDFName.of('Annots')))
+    // An empty Annots array is no comment.
+    const annots = saved
+      .getPages()
+      .some((pg) => (pg.node.lookup(PDFName.of('Annots'))?.size() ?? 0) > 0)
     check(
       saved.getAuthor() === undefined &&
         saved.getSubject() === undefined &&

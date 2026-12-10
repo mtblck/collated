@@ -2,12 +2,13 @@ import { useEffect, useId, useRef } from 'react'
 import type { HiddenFile, HiddenState } from '../hooks/useHiddenData'
 import { Button } from './controls'
 
-/** What a file with nothing found says, by kind. */
-const NOTHING: Record<HiddenFile['format'], string> = {
-  pdf: 'Nothing found besides what its pages show.',
-  jpeg: 'Nothing found besides the picture.',
-  png: 'Only the picture came in; nothing else from the file goes into your PDF.',
-}
+/** What a file with nothing found says. */
+const nothing = (file: HiddenFile) =>
+  file.format === 'pdf' && !file.converted
+    ? 'Nothing found besides what its pages show.'
+    : file.converted
+      ? 'Only the picture came in, so nothing else from the file goes into your PDF.'
+      : 'Nothing besides the picture goes into your PDF.'
 
 /**
  * What the document's files carry besides what shows (#210, ADR 0043): per
@@ -75,7 +76,7 @@ export const HiddenData = ({
                 <li key={file.bytesId} className="px-4 py-3">
                   <h3 className="text-sm font-semibold break-words">{file.name}</h3>
                   {items.length === 0 ? (
-                    <p className="mt-1 text-sm text-ink-muted">{NOTHING[file.format]}</p>
+                    <p className="mt-1 text-sm text-ink-muted">{nothing(file)}</p>
                   ) : (
                     <dl className="mt-2 flex flex-col gap-2 text-sm">
                       {items.map((item) => (

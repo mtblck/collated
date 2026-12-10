@@ -4,10 +4,15 @@ import { picturesOf, type Asset, type Page } from '../core/model'
 
 /** One file in the document, as the report lists it. */
 export interface HiddenFile {
-  /** The bytes it came in as (`Asset.bytesId`): one per file. */
+  /** The bytes read for it (`Asset.bytesId`); a multi-page TIFF's first page's. */
   bytesId: string
   name: string
   format: Asset['format']
+  /**
+   * Came in as a picture Collated made (HEIC, TIFF, WebP and the like, or a
+   * locked PDF's pages): only its pixels were kept, so there's nothing to read.
+   */
+  converted: boolean
 }
 
 /** Reads a PDF's hidden data (import/hiddenData.ts, loaded only when used). */
@@ -15,9 +20,14 @@ export type InspectPdf = (bytesId: string) => Promise<HiddenItem[]>
 /** A file's bytes, for photos read here. */
 export type BytesOf = (bytesId: string) => Uint8Array
 
-/** "report · p2" → "report": a PDF page's asset is named after its file. */
+/** "report · p2" → "report": a PDF's or multi-page TIFF's page is named after its file. */
 const fileName = (asset: Asset) =>
-  asset.format === 'pdf' ? asset.name.replace(/ · p\d+$/, '') : asset.name
+  asset.format === 'pdf' || asset.fileId ? asset.name.replace(/ · p\d+$/, '') : asset.name
+
+/** A picture kept as it came: a JPEG or PNG file by name. Anything else was drawn by Collated. */
+const keptAsIs = (asset: Asset) =>
+  asset.format === 'pdf' ||
+  (asset.format === 'jpeg' ? /\.(jpe?g|jfif)$/i : /\.png$/i).test(asset.name)
 
 /** Each file the document's pages come from, once, in page order. */
 export const hiddenFiles = (
@@ -28,11 +38,14 @@ export const hiddenFiles = (
   for (const page of pages) {
     for (const picture of picturesOf(page)) {
       const asset = assets[picture.assetId]
-      if (!asset || seen.has(asset.bytesId)) continue
-      seen.set(asset.bytesId, {
+      // A multi-page TIFF's pages each have their own bytes, and share a fileId.
+      const key = asset?.fileId ?? asset?.bytesId
+      if (!asset || !key || seen.has(key)) continue
+      seen.set(key, {
         bytesId: asset.bytesId,
         name: fileName(asset),
         format: asset.format,
+        converted: !keptAsIs(asset),
       })
     }
   }
@@ -57,7 +70,32 @@ export const useHiddenData = (inspect: InspectPdf, bytesOf: BytesOf) => {
     found: new Map(),
   })
   const found = useRef(new Map<string, HiddenItem[]>())
+  /** Reads still going, so a reopened report waits for them instead of reading twice. */
+  const reading = useRef(new Map<string, Promise<HiddenItem[]>>())
   const runs = useRef(0)
+
+  const read = useCallback(
+    (file: HiddenFile) => {
+      const going = reading.current.get(file.bytesId)
+      if (going) return going
+      const next = (async () =>
+        file.converted
+          ? []
+          : file.format === 'pdf'
+            ? await inspect(file.bytesId)
+            : photoItems(readPhotoDetails(bytesOf(file.bytesId))))()
+      reading.current.set(file.bytesId, next)
+      return next
+        .then((items) => {
+          found.current.set(file.bytesId, items)
+          return items
+        })
+        .finally(() => {
+          reading.current.delete(file.bytesId)
+        })
+    },
+    [bytesOf, inspect],
+  )
 
   const start = useCallback(
     (files: readonly HiddenFile[]) => {
@@ -70,12 +108,7 @@ export const useHiddenData = (inspect: InspectPdf, bytesOf: BytesOf) => {
         let failed = false
         for (const file of todo) {
           try {
-            found.current.set(
-              file.bytesId,
-              file.format === 'pdf'
-                ? await inspect(file.bytesId)
-                : photoItems(readPhotoDetails(bytesOf(file.bytesId))),
-            )
+            await read(file)
           } catch (error) {
             console.error(error)
             failed = true
@@ -85,7 +118,7 @@ export const useHiddenData = (inspect: InspectPdf, bytesOf: BytesOf) => {
         setState({ checking: false, failed, found: new Map(found.current) })
       })()
     },
-    [bytesOf, inspect],
+    [read],
   )
 
   return { state, start }

@@ -9,6 +9,8 @@ const entries = (found: unknown) =>
       ? Object.keys(found).length
       : 0
 
+const latin1 = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
+
 /** Annotations that are a page's own machinery, not someone's comment. */
 const NOT_COMMENTS = new Set(['Link', 'Widget', 'Popup'])
 
@@ -24,8 +26,8 @@ export const inspectPdf = async (bytes: Uint8Array): Promise<HiddenItem[]> => {
     verbosity: pdfjs.VerbosityLevel.ERRORS,
     useSystemFonts: true,
   })
-  const pdf = await task.promise
   try {
+    const pdf = await task.promise
     const { info, metadata } = await pdf.getMetadata()
     let comments = 0
     let formFields = 0
@@ -33,7 +35,8 @@ export const inspectPdf = async (bytes: Uint8Array): Promise<HiddenItem[]> => {
     const attached: string[] = []
     for (let index = 0; index < pdf.numPages; index++) {
       const page = await pdf.getPage(index + 1)
-      const annotations = (await page.getAnnotations()) as {
+      // 'any': hidden comments and fields too, which the display list leaves out.
+      const annotations = (await page.getAnnotations({ intent: 'any' })) as {
         subtype?: string
         actions?: unknown
         file?: { filename?: string }
@@ -57,8 +60,11 @@ export const inspectPdf = async (bytes: Uint8Array): Promise<HiddenItem[]> => {
     for (const a of listed as { filename?: unknown }[]) {
       if (typeof a.filename === 'string') attached.push(a.filename)
     }
-    // Document scripts, the one run on opening included.
-    const documentScripts = entries(await pdf.getJSActions()) > 0
+    // Document scripts, the one run on opening included. pdf.js doesn't
+    // report a link's script, so a file naming JavaScript anywhere outside a
+    // compressed object stream counts too.
+    const documentScripts =
+      entries(await pdf.getJSActions()) > 0 || latin1(bytes).includes('/JavaScript')
     return [
       ...infoItems(info as Record<string, unknown>),
       ...extraItems({
