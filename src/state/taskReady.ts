@@ -49,6 +49,10 @@ export const EXPORT_READY: Partial<
 
 /** The first page's button for the tool, focused once the pages are drawn. */
 export const TOOL_READY: Partial<Record<TaskReady, { button: string; status: string }>> = {
+  field: {
+    button: '[data-fill-start]',
+    status: 'Choose Add text or ticks, then Field, to put a box on the page for others to fill in.',
+  },
   sign: {
     button: '[data-sign-start]',
     status: 'Choose Sign this page to sign it, or select another page first.',

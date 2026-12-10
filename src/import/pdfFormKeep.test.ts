@@ -7,6 +7,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber } from
 import { describe, expect, it } from 'vitest'
 import { buildPdf, type BuildInput } from '../core/pdf'
 import { freeName, scaledDA } from '../core/formKeep'
+import { newField } from '../core/marks'
 import type { Page, Settings } from '../core/model'
 import { asset, page, settings } from '../../tests/helpers'
 import { fieldsOf, filledBytes } from './pdfForm'
@@ -72,6 +73,31 @@ const widgets = async (pdf: Uint8Array) => {
 }
 
 describe('keeping a PDF’s form fillable (#216)', () => {
+  it('draws on only the kept field a new field (#219) covers, beside page numbers', async () => {
+    // Over applicant.full_name (x 199.5–500.5, y 661.5–686.5 from the foot).
+    const over = {
+      ...newField('n', 'signature', { width: 612 }, { x: 350 / 612, y: (792 - 674) / 792 }),
+      label: 'Sign here',
+    }
+    const kept = await build(
+      FORM,
+      {
+        size: 'image',
+        keepForm: true,
+        pageNumbers: { show: true, position: 'bottom-center', start: 1 },
+      },
+      [page('p1', 'a1', { marks: [over] }), page('p2', 'a2')],
+    )
+    const names = (await PDFDocument.load(kept))
+      .getForm()
+      .getFields()
+      .map((f) => f.getName())
+    expect(names).toContain('Sign here')
+    expect(names).toContain('applicant.email')
+    expect(names).toContain('notes')
+    expect(names).not.toContain('applicant.full_name')
+  })
+
   it('keeps every field with its answer, where the page was', async () => {
     const bytes = await filled()
     const kept = await build(bytes, { size: 'image', keepForm: true })

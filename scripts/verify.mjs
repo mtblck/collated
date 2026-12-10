@@ -7574,6 +7574,122 @@ for (const viewport of [
   await context.close()
 }
 
+// 77. Making a fillable form (#219, ADR 0051): from the task page, by touch
+//     on a 375px and a 390px phone and on a 1280px screen, Field puts a text
+//     box on a photo of a page; it is named, made a list, sized wider by
+//     dragging its corner, and every field control is 44px tall by touch,
+//     nothing scrolls sideways and axe is clean. The saved PDF has a real
+//     list field named by what it asks, with its choices, and a text box.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(`${URL_ROOT}?task=make-fillable-pdf`, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'quad-portrait.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]', { timeout: 30_000 })
+  const ready = await p
+    .waitForFunction(() => document.activeElement?.hasAttribute('data-fill-start'), null, {
+      timeout: 10_000,
+    })
+    .then(
+      () => true,
+      () => false,
+    )
+  check(ready, `the fillable form task focuses Add text or ticks, ${size}`)
+  await tap(p.locator('[data-fill-start]'))
+  const editor = p.getByRole('dialog', { name: /^Fill and sign/ })
+  await editor.waitFor()
+  await tap(editor.getByRole('button', { name: 'Field', exact: true }))
+  const label = editor.getByLabel('What it asks')
+  const focused = await label.evaluate((el) => el === document.activeElement)
+  check(focused, `a new field asks what it asks first, ${size}`)
+  await label.fill('Your name')
+  await tap(editor.getByRole('button', { name: 'Field', exact: true }))
+  await editor.getByLabel('What it asks').fill('Size')
+  await editor.getByLabel('Kind').selectOption('choice')
+  await editor.getByLabel('Choices, one per line').fill('Small\nLarge')
+  // Drag its corner to make it wider, keeping its height.
+  const handle = editor.locator('[data-handle="size"]')
+  const before = await editor.locator('svg[data-mark-kind="field"]').last().boundingBox()
+  const at = await handle.boundingBox()
+  const from = { x: at.x + at.width / 2, y: at.y + at.height / 2 }
+  if (phone) {
+    const cdp = await context.newCDPSession(p)
+    const touch = (type, x, y) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      })
+    await touch('touchStart', from.x, from.y)
+    for (let i = 1; i <= 5; i++) await touch('touchMove', from.x + i * 8, from.y)
+    await touch('touchEnd')
+  } else {
+    await p.mouse.move(from.x, from.y)
+    await p.mouse.down()
+    for (let i = 1; i <= 5; i++) await p.mouse.move(from.x + i * 8, from.y)
+    await p.mouse.up()
+  }
+  const after = await editor.locator('svg[data-mark-kind="field"]').last().boundingBox()
+  check(
+    after.width > before.width + 40 && Math.abs(after.height - before.height) < 2,
+    `dragging a field's corner makes it wider, not taller, ${size}`,
+    JSON.stringify({ before, after }),
+  )
+  if (phone) {
+    const heights = await editor.evaluate((d) =>
+      [
+        [...d.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Field'),
+        ...d.querySelectorAll('[data-field-panel] select, [data-field-panel] input'),
+        d.querySelector('[data-field-options]'),
+      ].map((e) => Math.round(e?.getBoundingClientRect().height ?? 0)),
+    )
+    check(
+      heights.length >= 4 && heights.every((h) => h >= 44),
+      `the field controls are at least 44px tall by touch, ${size}`,
+      JSON.stringify(heights),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `the field editor doesn't scroll sideways, ${size}`, String(wide))
+    await p.screenshot({ path: join(shots, `field-${size}.png`) })
+  }
+  await axe(p, `fill and sign with form fields, ${size}`)
+  await tap(editor.getByRole('button', { name: 'Apply' }))
+  await editor.waitFor({ state: 'hidden' })
+  if (!phone) {
+    await tap(exportMenu(p))
+    const exportPanel = p.getByRole('dialog', { name: 'Export options' })
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(exportPanel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const path = join(mkdtempSync(join(tmpdir(), 'collated-verify-fields-')), 'fields.pdf')
+    await download.saveAs(path)
+    const form = (await PDFDocument.load(readFileSync(path))).getForm()
+    const read = (fn) => {
+      try {
+        return fn()
+      } catch {
+        return undefined
+      }
+    }
+    check(
+      read(() => form.getTextField('Your name')) !== undefined &&
+        JSON.stringify(read(() => form.getDropdown('Size').getOptions())) === '["Small","Large"]',
+      'the saved PDF has real fields, named by what they ask',
+      form
+        .getFields()
+        .map((f) => f.getName())
+        .join(', '),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()

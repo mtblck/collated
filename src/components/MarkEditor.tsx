@@ -7,10 +7,16 @@ import {
   MARK_COLOURS,
   TEXT_MAX_LENGTH,
   cleanMark,
+  FIELD_KIND_NAMES,
+  FIELD_LABEL_MAX_LENGTH,
+  asFieldKind,
+  hasColour,
+  isFieldMark,
   isImageMark,
   markBox,
   markReady,
   markTextProblems,
+  newField,
   newLabel,
   newPicture,
   newSignature,
@@ -18,11 +24,12 @@ import {
   newText,
   placedMarks,
   sizeLimits,
+  fieldName,
   sizeOf,
   todayText,
   withSize,
 } from '../core/marks'
-import type { Asset, Mark } from '../core/model'
+import type { Asset, FieldKind, Mark } from '../core/model'
 import type { NumberMark } from '../core/pageNumbers'
 import type { Quad } from '../core/perspective'
 import type { WatermarkMark } from '../core/watermark'
@@ -41,6 +48,7 @@ import {
   RotateRightIcon,
   SignIcon,
   StampIcon,
+  FieldIcon,
   TextIcon,
   TrashIcon,
 } from './Icons'
@@ -105,6 +113,7 @@ const KIND_NAMES: Record<Mark['kind'], string> = {
   text: 'Text',
   tick: 'Tick',
   cross: 'Cross',
+  field: 'Field',
 }
 
 /**
@@ -190,8 +199,11 @@ export const MarkEditor = ({
   const pictureInput = useRef<HTMLInputElement>(null)
   const pictureButton = useRef<HTMLButtonElement>(null)
   const labelBox = useRef<HTMLInputElement>(null)
+  const fieldLabel = useRef<HTMLInputElement>(null)
   /** The stamp whose words are being typed rather than picked. */
   const [ownWords, setOwnWords] = useState<string | null>(null)
+  /** A list's choices as typed (blank lines and all), by field; its mark keeps the cleaned list. */
+  const [optionsText, setOptionsText] = useState<Record<string, string>>({})
   const [pictureProblem, setPictureProblem] = useState<string | null>(null)
   /** A picture is being read: nothing else is added meanwhile, so it goes in its own spot. */
   const [reading, setReading] = useState(false)
@@ -232,6 +244,7 @@ export const MarkEditor = ({
     else if (key === 'text') textBox.current?.focus()
     else if (key === 'label') labelBox.current?.focus()
     else if (key === 'picture') pictureButton.current?.focus()
+    else if (key === 'field') fieldLabel.current?.focus()
     else if (key) markRefs.current.get(key)?.focus()
   })
 
@@ -248,6 +261,13 @@ export const MarkEditor = ({
   const nameOf = (markId: string, list: readonly Mark[] = marks) => {
     const mark = list.find((m) => m.id === markId)
     if (!mark) return ''
+    // A form field by what it asks, else by its kind ("Text box 2").
+    if (isFieldMark(mark)) {
+      const label = fieldName(mark)
+      if (label) return label
+      const same = list.filter((m) => isFieldMark(m) && m.field === mark.field && !fieldName(m))
+      return `${FIELD_KIND_NAMES[mark.field]} ${String(same.indexOf(mark) + 1)}`
+    }
     const same = list.filter((m) => m.kind === mark.kind)
     return `${KIND_NAMES[mark.kind]} ${String(same.indexOf(mark) + 1)}`
   }
@@ -255,14 +275,20 @@ export const MarkEditor = ({
     const size =
       mark.kind === 'text' || mark.kind === 'label'
         ? `${String(Math.round(mark.size * page.width))} pt`
-        : `${percent(mark.width)} of the page wide`
+        : mark.kind === 'field'
+          ? `${String(Math.round(mark.width * page.width))} by ${String(Math.round(mark.height * page.width))} pt`
+          : `${percent(mark.width)} of the page wide`
     const turned = mark.angle ? `, turned ${String(Math.round(mark.angle))}°` : ''
     const says =
-      mark.kind === 'text'
-        ? `“${mark.text.trim() || 'empty'}”, `
-        : mark.kind === 'label'
-          ? `“${[mark.text.trim() || 'empty', mark.date].filter(Boolean).join(', ')}”, `
+      mark.kind === 'field'
+        ? mark.label
+          ? `${FIELD_KIND_NAMES[mark.field].toLowerCase()}, `
           : ''
+        : mark.kind === 'text'
+          ? `“${mark.text.trim() || 'empty'}”, `
+          : mark.kind === 'label'
+            ? `“${[mark.text.trim() || 'empty', mark.date].filter(Boolean).join(', ')}”, `
+            : ''
     return `${says}${percent(mark.x)} across, ${percent(mark.y)} down, ${size}${turned}`
   }
 
@@ -286,20 +312,35 @@ export const MarkEditor = ({
     )
   }
 
-  /** Where a new text or stamp goes: the middle of the page, each one a little lower. */
-  const spot = () => ({ x: 0.5, y: 0.4 + (marks.length % 8) * 0.06 })
+  /**
+   * Where a new mark goes: the middle of the page, each one a little lower,
+   * far enough apart on screen that their targets don't touch (WCAG 2.5.8).
+   */
+  const spot = () => {
+    // Apart on screen: a target is 24 px tall at its smallest.
+    // 40 px leaves room for the page to shrink a little as a field's settings open.
+    const step = Math.max(0.06, 40 / Math.max(1, overlay.current?.clientHeight ?? 0))
+    const steps = Math.max(1, Math.floor(0.5 / step))
+    return { x: 0.5, y: Math.min(0.95, 0.4 + (marks.length % (steps + 1)) * step) }
+  }
 
-  const add = (mark: Mark, focus: 'mark' | 'text') => {
+  const add = (mark: Mark, focus: 'mark' | 'text' | 'field') => {
     setPictureProblem(null)
     setMarks((list) => [...list, mark])
     setSelected(mark.id)
-    focusNext.current = focus === 'text' ? 'text' : mark.id
+    focusNext.current = focus === 'mark' ? mark.id : focus
     const name = nameOf(mark.id, [...marks, mark])
+    const first =
+      focus === 'text'
+        ? 'Type it, then tap'
+        : focus === 'field'
+          ? 'Say what it asks, then tap'
+          : 'Tap'
     announce(
-      `${name} added in the middle of the page. ${focus === 'text' ? 'Type it, then tap' : 'Tap'} the page where it goes, or drag it; arrow keys move it.`,
+      `${name} added in the middle of the page. ${first} the page where it goes, or drag it; arrow keys move it.`,
     )
   }
-  const colourNow = () => (current && !isImageMark(current) ? current.colour : undefined)
+  const colourNow = () => (current && hasColour(current) ? current.colour : undefined)
 
   /** A picture from the device (#213), made into a PNG of its pixels and put in the middle. */
   const addPicture = async (file: File) => {
@@ -420,6 +461,19 @@ export const MarkEditor = ({
       return
     }
     const c = centreOf(from, rect)
+    if (g.kind === 'size' && isFieldMark(from)) {
+      // A field's corner sizes its width and height apart; its middle stays put.
+      update(
+        g.id,
+        () => ({
+          ...from,
+          width: from.width + (2 * (event.clientX - g.x)) / rect.width,
+          height: from.height + (2 * (event.clientY - g.y)) / rect.width,
+        }),
+        false,
+      )
+      return
+    }
     if (g.kind === 'size') {
       const start = Math.hypot(g.x - c.x, g.y - c.y)
       const now = Math.hypot(event.clientX - c.x, event.clientY - c.y)
@@ -503,8 +557,13 @@ export const MarkEditor = ({
     }
   }
 
-  const atMin = (mark: Mark) => sizeOf(mark) <= sizeLimits(mark).min + 1e-9
-  const atMax = (mark: Mark) => sizeOf(mark) >= sizeLimits(mark).max - 1e-9
+  // A field's smaller side stops it shrinking, its larger side growing.
+  const atMin = (mark: Mark) =>
+    (isFieldMark(mark) ? Math.min(mark.width, mark.height) : sizeOf(mark)) <=
+    sizeLimits(mark).min + 1e-9
+  const atMax = (mark: Mark) =>
+    (isFieldMark(mark) ? Math.max(mark.width, mark.height) : sizeOf(mark)) >=
+    sizeLimits(mark).max - 1e-9
   const boxOf = (mark: Mark) =>
     markBox(mark, page, isImageMark(mark) ? all[mark.assetId] : undefined)
   const problems = [...new Set(marks.flatMap(markTextProblems))]
@@ -542,10 +601,10 @@ export const MarkEditor = ({
             {title}
           </h2>
           <p id={`${id}-help`} className={cx('mt-1 text-sm text-ink-muted', visible && 'sr-only')}>
-            Add a signature, text, today’s date, a stamp, a picture, a tick or a cross, then drag it
-            into place or tap the page where it goes. Pinch, or drag its corner, to size it; drag
-            the knob above it to turn it. Keys: arrows move, + and − size, [ and ] turn, Delete
-            removes.
+            Add a signature, text, today’s date, a stamp, a field for others to fill in, a picture,
+            a tick or a cross, then drag it into place or tap the page where it goes. Pinch, or drag
+            its corner, to size it; drag the knob above it to turn it. Keys: arrows move, + and −
+            size, [ and ] turn, Delete removes.
           </p>
         </div>
 
@@ -622,14 +681,17 @@ export const MarkEditor = ({
                         >
                           <span className="pointer-events-none block size-4 rounded-[3px] border-2 border-paper bg-accent shadow" />
                         </span>
-                        <span
-                          aria-hidden="true"
-                          data-handle="turn"
-                          data-mark-id={mark.id}
-                          className="absolute bottom-full left-1/2 flex size-11 -translate-x-1/2 cursor-grab items-center justify-center"
-                        >
-                          <span className="pointer-events-none block size-4 rounded-full border-2 border-paper bg-accent shadow" />
-                        </span>
+                        {/* A form field is never turned. */}
+                        {!isFieldMark(mark) && (
+                          <span
+                            aria-hidden="true"
+                            data-handle="turn"
+                            data-mark-id={mark.id}
+                            className="absolute bottom-full left-1/2 flex size-11 -translate-x-1/2 cursor-grab items-center justify-center"
+                          >
+                            <span className="pointer-events-none block size-4 rounded-full border-2 border-paper bg-accent shadow" />
+                          </span>
+                        )}
                       </>
                     )}
                   </div>
@@ -741,6 +803,97 @@ export const MarkEditor = ({
             )}
           </div>
         )}
+        {current?.kind === 'field' && (
+          <div className="flex flex-col gap-2" data-field-panel>
+            <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+              <div className="min-w-0 flex-1 basis-32">
+                <label htmlFor={`${id}-field-kind`} className="mb-1 block text-xs text-ink-muted">
+                  Kind
+                </label>
+                <select
+                  id={`${id}-field-kind`}
+                  className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                  value={current.field}
+                  onChange={(event) => {
+                    const kind = event.target.value as FieldKind
+                    update(
+                      current.id,
+                      (m) => (isFieldMark(m) ? asFieldKind(m, kind, page) : m),
+                      false,
+                    )
+                    announce(`${nameOf(current.id)} is a ${FIELD_KIND_NAMES[kind].toLowerCase()}.`)
+                  }}
+                >
+                  {(Object.keys(FIELD_KIND_NAMES) as FieldKind[]).map((kind) => (
+                    <option key={kind} value={kind}>
+                      {FIELD_KIND_NAMES[kind]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="min-w-0 flex-[2] basis-48">
+                <label htmlFor={`${id}-field-label`} className="mb-1 block text-xs text-ink-muted">
+                  What it asks
+                </label>
+                <input
+                  ref={fieldLabel}
+                  id={`${id}-field-label`}
+                  data-field-label
+                  maxLength={FIELD_LABEL_MAX_LENGTH}
+                  placeholder="Your name"
+                  value={current.label}
+                  autoComplete="off"
+                  aria-describedby={`${id}-field-label-hint`}
+                  // 16px, or iOS zooms the page in when it's focused.
+                  className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                  onChange={(event) => {
+                    const label = event.target.value
+                    update(current.id, (m) => ({ ...m, label }), false)
+                  }}
+                />
+              </div>
+              {current.field === 'text' && (
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="accent-[var(--c-ink)]"
+                    checked={current.multiline}
+                    onChange={(event) => {
+                      const multiline = event.target.checked
+                      update(current.id, (m) => ({ ...m, multiline }), false)
+                    }}
+                  />
+                  Several lines
+                </label>
+              )}
+              {current.field === 'choice' && (
+                <div className="min-w-0 flex-[2] basis-48">
+                  <label
+                    htmlFor={`${id}-field-options`}
+                    className="mb-1 block text-xs text-ink-muted"
+                  >
+                    Choices, one per line
+                  </label>
+                  <textarea
+                    id={`${id}-field-options`}
+                    data-field-options
+                    rows={2}
+                    value={optionsText[current.id] ?? current.options.join('\n')}
+                    className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
+                    onChange={(event) => {
+                      const text = event.target.value
+                      setOptionsText((all) => ({ ...all, [current.id]: text }))
+                      update(current.id, (m) => ({ ...m, options: text.split('\n') }), false)
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+            <p id={`${id}-field-label-hint`} className="text-xs text-ink-muted max-sm:sr-only">
+              Its name in the PDF, which readers show and read out to whoever fills it in.
+            </p>
+          </div>
+        )}
         {pictureProblem && (
           <p role="alert" className="text-sm text-danger">
             {pictureProblem}
@@ -796,6 +949,16 @@ export const MarkEditor = ({
             >
               <StampIcon width={16} height={16} />
               Stamp
+            </Button>
+            <Button
+              size="sm"
+              data-add-field
+              onClick={() => {
+                add(newField(crypto.randomUUID(), 'text', page, spot()), 'field')
+              }}
+            >
+              <FieldIcon width={16} height={16} />
+              Field
             </Button>
             <Button
               ref={pictureButton}
@@ -867,7 +1030,7 @@ export const MarkEditor = ({
             </IconButton>
             <IconButton
               label="Turn left"
-              disabled={!current || current.angle <= -MARK_ANGLE_LIMIT}
+              disabled={!current || isFieldMark(current) || current.angle <= -MARK_ANGLE_LIMIT}
               onClick={() => {
                 if (current) turn(current.id, -TURN_STEP)
               }}
@@ -876,7 +1039,7 @@ export const MarkEditor = ({
             </IconButton>
             <IconButton
               label="Turn right"
-              disabled={!current || current.angle >= MARK_ANGLE_LIMIT}
+              disabled={!current || isFieldMark(current) || current.angle >= MARK_ANGLE_LIMIT}
               onClick={() => {
                 if (current) turn(current.id, TURN_STEP)
               }}
@@ -893,7 +1056,7 @@ export const MarkEditor = ({
               <TrashIcon width={16} height={16} />
             </IconButton>
           </div>
-          {current && !isImageMark(current) && (
+          {current && hasColour(current) && (
             <div className="flex gap-1" role="radiogroup" aria-label="Colour">
               {MARK_COLOURS.map((colour) => (
                 <button

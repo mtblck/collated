@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Make a fillable form: in Fill and sign, Field puts a text box, tick box, list or signature box on any page, scan or photo. Drag it into place, size it by its corner and say what it asks. The PDF you export has real form fields anyone can fill in, in Acrobat, Preview, a browser or Collated. A new Make a fillable PDF form page starts there (#219).
 - Export can keep a PDF's own form fillable: tick Keep the form fillable in Export and its fields stay in the PDF with your answers in them, placed wherever the page went, so anyone can still type into them in any PDF reader. Off, as before, the answers are drawn onto the page (#216).
 - Fill in a PDF's own form: when a page has one, Fill in the form in the page panel lists its fields, with big inputs that work by touch, to type into, tick and choose from. Your answers go into the form's own fields and show on the page at once, and Undo takes them back. A new Fill in a PDF form page starts there (#216).
 - New guides: Is it safe to upload PDFs?, on what happens to files you upload, what has gone wrong before (with sources) and how to choose a tool; and pages for renters, students and small offices that point to the tools each needs (#208).

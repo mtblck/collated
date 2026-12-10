@@ -44,7 +44,13 @@ import { compressionFor, targetPixels, type Compression } from './compression'
 import { contentSize, isRedacted, pictureKey, picturesOf, sizeModel } from './model'
 import type { Asset, Filter, Page, Redaction, Settings } from './model'
 import {
+  FIELD_GREY,
+  FIELD_KIND_NAMES,
+  FIELD_STROKE,
   STAMP_STROKE,
+  fieldBox,
+  fieldName,
+  isFieldMark,
   isImageMark,
   markBox,
   markTextProblems,
@@ -55,6 +61,7 @@ import { redactionShapes, wordsClear } from './redact'
 import { FULL_IMAGE, apply, homography, type Quad } from './perspective'
 import { NeedsDrawing, embedSanitized, reachesHiddenLayer, sanitizedPage } from './pdfSanitize'
 import {
+  addNewField,
   applyMatrix,
   drawnMatrix,
   keepFields,
@@ -882,7 +889,18 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
     sheet: ReturnType<typeof layoutSheet>,
   ): Promise<Box[]> => {
     const whole = { x: 0, y: 0, width: sheet.page.width, height: sheet.page.height }
-    if ((page.marks ?? []).length) return [whole]
+    const fields = (page.marks ?? []).filter(isFieldMark)
+    if ((page.marks ?? []).length > fields.length) return [whole]
+    // A field drawn here (#219) covers only its own box.
+    const boxes = fields.map((mark) => {
+      const box = fieldBox(mark, sheet.page)
+      return {
+        x: box.cx - box.width / 2,
+        y: sheet.page.height - box.cy - box.height / 2,
+        width: box.width,
+        height: box.height,
+      }
+    })
     const margins = marginMarks(settings, index, facts, sheet.page, sheet.content.x)
     const mark = watermarkMark(
       settings.watermark,
@@ -892,14 +910,17 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
       usesFoot(margins, sheet.page),
     )
     if (mark) return [whole]
-    if (!margins.length) return []
+    if (!margins.length) return boxes
     font ??= await standardFont()
     const measure = font
-    return margins.map((m) => {
-      const width = measure.widthOfTextAtSize(m.text, m.size)
-      const x = m.align === 'left' ? m.x : m.align === 'center' ? m.x - width / 2 : m.x - width
-      return { x, y: sheet.page.height - m.baseline - m.size * 0.3, width, height: m.size * 1.3 }
-    })
+    return [
+      ...boxes,
+      ...margins.map((m) => {
+        const width = measure.widthOfTextAtSize(m.text, m.size)
+        const x = m.align === 'left' ? m.x : m.align === 'center' ? m.x - width / 2 : m.x - width
+        return { x, y: sheet.page.height - m.baseline - m.size * 0.3, width, height: m.size * 1.3 }
+      }),
+    ]
   }
 
   // A PDF's own form, kept fillable (#216, ADR 0050): only on pages copied
@@ -908,6 +929,8 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
   // (`keepableWidgets`); a page shown more than once keeps only those that can
   // be kept everywhere. The rest are drawn on, as without the choice.
   const keeps = new Map<string, Set<PDFDict>>()
+  /** How many fields of each kind that ask nothing were added so far, to name them (#219). */
+  const drawnFields = new Map<string, number>()
   if (settings.keepForm && !pdfa && !input.print) {
     for (const [index, page] of pages.entries()) {
       const pictures = picturesOf(page)
@@ -991,6 +1014,8 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
     type Drawn =
       { kind: 'image'; asset: BuildInput['assets'][string]; box: Layout['image'] } | VectorMark
     const marks = (page.marks ?? []).flatMap((mark): Drawn[] => {
+      // Form fields (#219) aren't drawn: they're added as fields below.
+      if (isFieldMark(mark)) return []
       if (!isImageMark(mark)) return [vectorMark(mark, sheet.page)]
       const asset = assets[mark.assetId]
       const box = asset && markBox(mark, sheet.page, asset)
@@ -1091,6 +1116,49 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
         const at = placement({ ...sheet, image: m.box, dpi: 0 }, content.turns)
         pdfPage.drawImage(content.image, { ...at, rotate: degrees(at.rotate) })
       }
+    }
+
+    // Form fields drawn in Collated (#219, ADR 0051): real fields, over
+    // everything on the page as readers draw them. A PDF/A file or a booklet
+    // or poster can't carry them, so there they're their empty boxes.
+    for (const mark of page.marks ?? []) {
+      if (!isFieldMark(mark)) continue
+      const box = fieldBox(mark, sheet.page)
+      const rect = {
+        x: box.cx - box.width / 2,
+        y: sheet.page.height - box.cy - box.height / 2,
+        width: box.width,
+        height: box.height,
+      }
+      if (pdfa || input.print) {
+        const s = FIELD_STROKE
+        pdfPage.drawRectangle({
+          x: rect.x + s / 2,
+          y: rect.y + s / 2,
+          width: Math.max(0, rect.width - s),
+          height: Math.max(0, rect.height - s),
+          borderColor: grayscale(FIELD_GREY),
+          borderWidth: s,
+        })
+        continue
+      }
+      const kind = mark.field
+      const label = fieldName(mark)
+      if (!label) drawnFields.set(kind, (drawnFields.get(kind) ?? 0) + 1)
+      addNewField(
+        doc,
+        pdfPage,
+        {
+          field: kind,
+          label: mark.label.trim(),
+          fallback: `${FIELD_KIND_NAMES[kind]} ${String(drawnFields.get(kind) ?? 1)}`,
+          multiline: mark.multiline,
+          options: mark.options,
+          rect,
+        },
+        `${mark.id}:${String(index)}`,
+        { grey: FIELD_GREY, stroke: FIELD_STROKE },
+      )
     }
 
     for (const { i, layout, stored, look } of prepared) {

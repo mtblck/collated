@@ -339,8 +339,28 @@ export interface LabelMark extends MarkPlace {
   colour: string
 }
 
+/** What a fillable field asks for (#219): typed text, a tick, a choice from a list, or a signature. */
+export type FieldKind = 'text' | 'check' | 'choice' | 'signature'
+
+/**
+ * A fillable form field drawn on the page (#219, ADR 0051): exported as a
+ * real PDF form field others can fill in. `label` is what it asks (its
+ * name and description in the PDF); `width` and `height` are fractions of
+ * the page's width. Never turned (`angle` is 0). `options` are a list's
+ * choices; `multiline` lets a text box take several lines.
+ */
+export interface FieldMark extends MarkPlace {
+  kind: 'field'
+  field: FieldKind
+  label: string
+  width: number
+  height: number
+  multiline: boolean
+  options: readonly string[]
+}
+
 /** Everything a page can carry over its pictures. */
-export type Mark = ImageMark | TextMark | StampMark | LabelMark
+export type Mark = ImageMark | TextMark | StampMark | LabelMark | FieldMark
 
 /**
  * How a combined page is laid out: `two` stacked along the page's long side,

@@ -262,6 +262,13 @@ export const TextIcon = (p: P) => (
   </Icon>
 )
 
+/** A form field (#219): a box with a text cursor in it. */
+export const FieldIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M2.5 6h15v8h-15zM6 8v4M5 8h2M5 12h2" />
+  </Icon>
+)
+
 /** Today's date on a page (#112). */
 export const CalendarIcon = (p: P) => (
   <Icon {...p}>
