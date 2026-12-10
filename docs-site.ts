@@ -7,6 +7,7 @@ import type { Plugin } from 'vite'
 import {
   APP_URL,
   CHECK_URL,
+  COMPARE_URL,
   DOCS_URL,
   FOOTER,
   ORIGIN,
@@ -79,6 +80,7 @@ export const PAGES: readonly PageSpec[] = [
       ['troubleshooting', 'Troubleshooting'],
       ['accessibility', 'Accessibility'],
       ['about', 'Who makes Collated'],
+      ['compare', 'Collated and the upload sites'],
     ] as const
   ).map(([slug, label]) => ({
     source: `guide/${slug}.md`,
@@ -235,8 +237,8 @@ const pageText = (spec: PageSpec) => {
       .split(/\n\s*\n/)
       .map((block) => block.trim())
       .find(
-        // A sentence: not a heading, the date line, a table or a list.
-        (block) => block && !/^(#|\||[-*] |\d+\. |[*_]Last updated)/.test(block),
+        // A sentence: not a heading, a date line, a table or a list.
+        (block) => block && !/^(#|\||[-*] |\d+\. |[*_](Last updated|Checked) )/.test(block),
       )
       ?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`]/g, '')
@@ -494,6 +496,7 @@ export const renderToolsPage = (css: string, fonts: readonly string[] = []): Ren
       </div>
       ${groups}
       <p data-tool-none hidden class="text-ink-muted">Try other words, or <a class="underline" href="${DOCS_URL}">look in the guide</a>: some jobs are a setting rather than a tool of their own.</p>
+      <p class="max-w-2xl text-sm leading-relaxed text-ink-muted">Can’t find what you need? See <a class="py-[0.1875rem] underline" href="${COMPARE_URL}#what-collated-doesnt-do-yet">what Collated doesn’t do yet</a>, and how it compares with the upload sites.</p>
     </main>
     <footer class="border-t border-rule">
       <div class="${FOOTER_GRID}">${footerHtml()}</div>
