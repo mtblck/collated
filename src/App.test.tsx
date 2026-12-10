@@ -16,6 +16,25 @@ import { PHONE } from './hooks/useMediaQuery'
 const counted = vi.hoisted(() => ({ trackAll: vi.fn(), trackOnce: vi.fn() }))
 vi.mock('./lib/track', async (actual) => ({ ...(await actual<object>()), ...counted }))
 
+// Opening a digital ID (#220) waits on each test's own deferred result.
+const idOpens = vi.hoisted(() => [] as ((id: unknown) => void)[])
+vi.mock('./core/digitalId', async (actual) => ({
+  ...(await actual<object>()),
+  openDigitalId: () =>
+    new Promise((resolve) => {
+      idOpens.push(resolve)
+    }),
+}))
+const digitalId = (signer: string) => ({
+  key: {},
+  chain: [],
+  signer,
+  issuer: signer,
+  selfMade: true,
+  notBefore: new Date(0),
+  notAfter: new Date(4e12),
+})
+
 const file = (name: string) => new File([new Uint8Array([1, 2, 3])], name, { type: 'image/jpeg' })
 
 const setup = (overrides: Partial<AppDeps> = {}) => {
@@ -1528,6 +1547,55 @@ describe('App', () => {
       'Couldn’t get under 1.0 MB: the smallest version is 3.0 MB at 96 dpi. It was saved anyway.',
     )
     expect(deps.download).toHaveBeenCalled()
+  })
+
+  it('forgets a digital ID that finishes opening after Start over (#220)', async () => {
+    idOpens.length = 0
+    const { user, upload } = setup()
+    await upload('a.jpg')
+    const openId = async (name: string) => {
+      await user.click(await findExportMenu())
+      const input = document.querySelector<HTMLInputElement>('[data-sign-file]')
+      if (!input) throw new Error('no ID picker')
+      await user.upload(input, new File([new Uint8Array([1])], name))
+      await user.type(screen.getByLabelText('Its password'), 'secret')
+      const open = document.querySelector<HTMLButtonElement>('[data-sign-open]')
+      if (!open) throw new Error('no open button')
+      await user.click(open)
+    }
+    // One that finishes in time is used.
+    await openId('first.p12')
+    await waitFor(() => {
+      expect(idOpens).toHaveLength(1)
+    })
+    await act(async () => {
+      idOpens[0]?.(digitalId('Ben Okafor'))
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(document.querySelector('[data-sign-as]')).toHaveTextContent('Signs as Ben Okafor.')
+    })
+    await user.click(screen.getByRole('button', { name: 'Remove ID', hidden: true }))
+
+    // Start over while one is still opening: it never comes back.
+    await openId('second.p12')
+    expect(document.querySelector('[data-sign-open]')).toHaveTextContent('Opening…')
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: 'More' }))
+    await user.click(screen.getByRole('button', { name: 'Start over…', hidden: true }))
+    const dialog = screen.getByRole('dialog', { name: 'Start over?' })
+    await user.click(within(dialog).getByRole('button', { name: 'Start over' }))
+    await waitFor(() => {
+      expect(idOpens).toHaveLength(2)
+    })
+    await act(async () => {
+      idOpens[1]?.(digitalId('Ana Garcia'))
+      await Promise.resolve()
+    })
+    await upload('b.jpg')
+    await user.click(await findExportMenu())
+    expect(document.querySelector('[data-sign-open]')).toHaveTextContent('Use this ID')
+    expect(document.querySelector('[data-sign-as]')).toBeNull()
   })
 
   it('passes the password to the export but never stores it', async () => {
