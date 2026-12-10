@@ -20,6 +20,18 @@ describe('sniff', () => {
     expect(sniff(new TextEncoder().encode('%PDF-1.7'))).toBe('pdf')
     const heic = new Uint8Array([0, 0, 0, 24, ...new TextEncoder().encode('ftypheic')])
     expect(sniff(heic)).toBe('heic')
+    // mif1 is HEIF's generic brand, which AVIF encoders use too (#204).
+    const ftyp = (...brands: string[]) =>
+      new Uint8Array([
+        0,
+        0,
+        0,
+        8 + 4 * brands.length,
+        ...new TextEncoder().encode(`ftyp${brands.join('')}`),
+      ])
+    expect(sniff(ftyp('mif1', '\0\0\0\0', 'mif1', 'heic'))).toBe('heic')
+    expect(sniff(ftyp('mif1', '\0\0\0\0', 'mif1', 'avif', 'miaf'))).toBe('other')
+    expect(sniff(ftyp('avif', '\0\0\0\0', 'avif', 'mif1'))).toBe('other')
     expect(sniff(new Uint8Array())).toBe('other')
   })
 })

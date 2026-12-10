@@ -1000,7 +1000,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Can I put several screenshots on one page?',
         answer:
-          'Yes. Select them, and under Combine onto one page choose two or four to a page; each picture is the same size.',
+          'Yes. Select them and, under Combine, choose 2 per page or 4 per page. Each gets an equal share of the page.',
       },
     ],
     related: ['jpg-to-pdf', 'webp-to-pdf', 'gif-to-pdf'],
@@ -1023,7 +1023,7 @@ export const TASKS: readonly Task[] = [
     notes: [
       'Black-and-white pages, such as faxes, stay black and white, so the PDF stays small.',
       'With Match image in Page setup, each page comes out the size of the paper that was scanned.',
-      'Up to 500 pages a file. Colour pages are converted once.',
+      'Up to 500 pages a file. Greyscale and colour pages are converted once.',
     ],
     guide: { slug: 'adding-pages', label: 'Adding pages' },
     drop: 'Drop your TIFF files here',
@@ -1067,7 +1067,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Why is my WebP converted?',
         answer:
-          'A PDF can only hold JPEG and PNG pictures, so a WebP is turned into one once, as it comes in. You won’t see a difference at normal sizes.',
+          'A PDF can’t hold WebP pictures, so each one is converted once, as it comes in. You won’t see a difference at normal sizes.',
       },
       {
         question: 'Can I get PNGs or JPGs instead of a PDF?',

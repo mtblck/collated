@@ -44,6 +44,7 @@ it (ADR 0031).
 
 ### Fixed
 
+- Some AVIF pictures, the ones that call themselves HEIF, were sent to the HEIC reader and refused with a HEIC message; they now open through the browser like other AVIFs (#204).
 - A mistyped Collated address now says the page wasn't found and links to the app and its tools, instead of quietly showing the home page (#183).
 - On iPhones with a notch, the app fills the whole screen and keeps clear of the notch and the home bar: the header sits below the status bar, the dock above the home bar, and full-screen editors inside both, upright or on its side (#121).
 - On tablets, the toolbar no longer covers the Collated name in the app: the page setup summary shortens instead (#157).
