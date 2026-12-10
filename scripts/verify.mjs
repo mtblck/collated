@@ -7690,6 +7690,88 @@ for (const viewport of [
   await context.close()
 }
 
+// 78. Check signatures (#220): a PDF signed twice from the check-signature
+//     task page on a 1280px screen opens the check by itself: Ana Garcia's
+//     signature has more added after it, Ben Okafor's is unchanged, both
+//     self-made IDs, said as such. A tampered copy, added after, says it
+//     changed. By touch on a 375px and a 390px phone the check opens from
+//     More, its Close is 44px tall and nothing scrolls sideways; axe at all.
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(phone ? URL_ROOT : `${URL_ROOT}?task=check-pdf-signature`, {
+    waitUntil: 'networkidle',
+  })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'signed-twice.pdf')])
+  await p.waitForSelector('ol[aria-label="1 page"]', { timeout: 30_000 })
+  const openCheck = async () => {
+    await tap(p.getByRole('button', { name: 'More' }).first())
+    await tap(p.getByRole('button', { name: 'Check signatures' }))
+  }
+  if (phone) await openCheck()
+  const dialog = p.getByRole('dialog', { name: 'Signatures in your PDFs' })
+  const settled = () =>
+    p.waitForFunction(
+      () =>
+        /^(No|Found|Some|Only)/.test(
+          document.querySelector('[data-signature-summary]')?.textContent ?? '',
+        ),
+      null,
+      { timeout: 60_000 },
+    )
+  await dialog.waitFor({ timeout: 30_000 })
+  await settled()
+  const said = await dialog.innerText()
+  const verdicts = await dialog
+    .locator('[data-signature]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-signature')))
+  check(
+    said.includes('Found 2 signatures in 1 PDF.') &&
+      said.includes('Signed by Ana Garcia') &&
+      said.includes('Signed by Ben Okafor') &&
+      said.includes('ID: Self-made, so it shows only') &&
+      said.includes('Reason given: I agree to the lease') &&
+      JSON.stringify(verdicts) === '["added-to","intact"]',
+    `the check lists both signatures and what changed since each, ${size}`,
+    `${JSON.stringify(verdicts)}\n${said}`,
+  )
+  if (phone) {
+    const close = await dialog
+      .getByRole('button', { name: 'Close' })
+      .evaluate((b) => Math.round(b.getBoundingClientRect().height))
+    check(close >= 44, `the check's Close is at least 44px tall by touch, ${size}`, String(close))
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(
+      wide <= viewport.width,
+      `the signature check doesn't scroll sideways, ${size}`,
+      String(wide),
+    )
+    await p.screenshot({ path: join(shots, `signatures-${size}.png`) })
+  }
+  await axe(p, `check signatures, ${size}`)
+  await tap(dialog.getByRole('button', { name: 'Close' }))
+  if (!phone) {
+    await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'signed-tampered.pdf')])
+    await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+    await openCheck()
+    await dialog.waitFor()
+    await settled()
+    const changed = await dialog.locator('[data-signature="changed"]').count()
+    check(
+      changed === 1 && (await dialog.innerText()).includes('Changed since it was signed'),
+      'a tampered PDF’s signature says it changed',
+      await dialog.innerText(),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()

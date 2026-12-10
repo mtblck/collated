@@ -221,6 +221,12 @@ export interface Asset {
    * page tools offer Fill in the form. Unset in work saved before.
    */
   form?: true
+  /**
+   * For `pdf` assets: the file needed a password, and these bytes are
+   * Collated's unlocked copy, not the file as it came (#114), so its digital
+   * signatures can't be checked (#220).
+   */
+  unlocked?: true
 }
 
 /** PDF pages are vector: printed resolution doesn't apply. */

@@ -168,6 +168,15 @@ export const LockIcon = (p: P) => (
   </Icon>
 )
 
+/** A seal with a tick: a digital signature (#220). */
+export const SealIcon = (p: P) => (
+  <Icon {...p}>
+    <circle cx="10" cy="8.5" r="5" />
+    <path d="M7.8 8.6l1.5 1.5 2.9-3" />
+    <path d="M7.2 12.8 6 17.5l4-2 4 2-1.2-4.7" />
+  </Icon>
+)
+
 export const MoreIcon = (p: P) => (
   <Icon {...p} strokeWidth="0" fill="currentColor">
     {[5, 10, 15].map((x) => (

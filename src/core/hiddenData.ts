@@ -255,6 +255,8 @@ export interface PdfExtras {
   attachments: readonly string[]
   scripts: boolean
   earlierVersions: number
+  /** Digital signatures (#220), found by core/pdfSignatures.ts. */
+  signatures?: number
 }
 
 /** The rows a PDF's extras make, or none. */
@@ -291,6 +293,14 @@ export const extraItems = (extras: PdfExtras): HiddenItem[] => {
   }
   if (extras.scripts) {
     items.push({ label: 'Scripts', value: 'JavaScript that runs in some viewers', after: REMOVED })
+  }
+  if ((extras.signatures ?? 0) > 0) {
+    items.push({
+      label: 'Digital signatures',
+      value: `${count(extras.signatures ?? 0, 'signature', 'signatures')} (More, Check signatures shows who signed)`,
+      after:
+        'Left out: any change to a file breaks its signatures, so keep the original to show them',
+    })
   }
   if (extras.earlierVersions > 0) {
     items.push({

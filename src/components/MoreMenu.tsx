@@ -9,6 +9,7 @@ import {
   MoreIcon,
   PageIcon,
   RedactIcon,
+  SealIcon,
   ReverseIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -76,6 +77,7 @@ export const MoreMenu = ({
   onShowSent,
   onCheckLeaks,
   onShowHidden,
+  onCheckSignatures,
   large = false,
 }: {
   pageCount: number
@@ -104,6 +106,8 @@ export const MoreMenu = ({
   onCheckLeaks: () => void
   /** Opens the report on what the files carry besides what shows (#210). */
   onShowHidden: () => void
+  /** Opens the check of the PDFs' digital signatures (#220). */
+  onCheckSignatures: () => void
   /** A full 44 px touch target (the phone's header). */
   large?: boolean
 }) => {
@@ -241,6 +245,25 @@ export const MoreMenu = ({
             <p id={`${id}-hidden-help`} className="px-3 pb-1 text-xs text-ink-muted">
               Author, comments, attachments, photo location: what your files carry and what the PDF
               you export leaves out.
+            </p>
+            <button
+              type="button"
+              className={ITEM}
+              aria-haspopup="dialog"
+              aria-describedby={`${id}-signatures-help`}
+              data-check-signatures
+              {...(pageCount === 0 ? { 'aria-disabled': true } : {})}
+              onClick={(event) => {
+                if (pageCount === 0) return
+                closeOwnPopover(event.currentTarget)
+                onCheckSignatures()
+              }}
+            >
+              <SealIcon width={18} height={18} className="text-ink-muted" />
+              Check signatures
+            </button>
+            <p id={`${id}-signatures-help`} className="px-3 pb-1 text-xs text-ink-muted">
+              Who signed your PDFs with a digital ID, and whether anything changed since.
             </p>
           </Group>
           <Group label="Page order">
