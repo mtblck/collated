@@ -67,7 +67,7 @@ import { ShareConfirm } from './components/ShareConfirm'
 import { ScanCamera } from './components/ScanCamera'
 import { canScan } from './lib/camera'
 import { taskFrom, type Task } from './components/tasks'
-import { EXPORT_READY, SETTINGS_READY, TOOL_READY } from './state/taskReady'
+import { CHECK_READY, EXPORT_READY, SETTINGS_READY, TOOL_READY } from './state/taskReady'
 import { APP_URL } from './components/links'
 import { SheetInspector, type SheetActions } from './components/SheetInspector'
 import { BlankInspector, type BlankActions } from './components/BlankInspector'
@@ -709,7 +709,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           const first = pageIds[0]
           return current.ids.length > 0 || !first ? current : { ids: [first], anchor: first }
         })
-        if (ready === 'check') checkNext.current = true
+        if (ready && CHECK_READY[ready]) checkNext.current = true
         const tool = ready && TOOL_READY[ready]
         if (tool) {
           toolNext.current = tool.button
@@ -729,6 +729,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         [
           added.length > 0 && `Added ${plural(added.length, 'page')}.`,
           ready && TOOL_READY[ready]?.status,
+          ready && CHECK_READY[ready]?.status,
           failed.length > 0 && `${plural(failed.length, 'file')} could not be added.`,
         ]
           .filter(Boolean)
@@ -1986,17 +1987,20 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
 
   // The check for hidden text (#209): opened from the More menu, or by its
   // task page once the pages are in.
-  const leakDialog = useRef<HTMLDialogElement>(null)
+  const [leakOpen, setLeakOpen] = useState(false)
   const checkLeaks = useCallback<CheckLeaks>(async (bytesId, pdfPages, onPage) => {
     const { checkPdfLeaks } = await import('./import/leakCheck')
     return checkPdfLeaks(assetStore.get(bytesId), pdfPages, onPage)
   }, [])
   const leaks = useLeakCheck(checkLeaks)
   const startLeaks = leaks.start
-  const showLeaks = useCallback(() => {
+  const checkPages = useCallback(() => {
     startLeaks(leakTargets(pages, assets))
-    leakDialog.current?.showModal()
   }, [assets, pages, startLeaks])
+  const showLeaks = useCallback(() => {
+    checkPages()
+    setLeakOpen(true)
+  }, [checkPages])
   useEffect(() => {
     if (!checkNext.current || pages.length === 0) return
     checkNext.current = false
@@ -2078,7 +2082,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       <LeaveConfirm dialog={leaveDialog} why={leaveWhy} onLeave={() => void leave()} />
       <SentDialog dialog={sentDialog} />
       <LeakCheck
-        dialog={leakDialog}
+        open={leakOpen}
+        onClose={() => {
+          setLeakOpen(false)
+        }}
+        onCheck={checkPages}
         state={leaks.state}
         targets={leakTargets(pages, assets)}
         onBlackOut={(patches) => {

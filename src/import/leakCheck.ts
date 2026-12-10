@@ -1,9 +1,11 @@
 import {
+  CORE,
   centreIn,
   hiddenKind,
   inkIn,
   isWord,
   mergeLeaks,
+  mostlyOff,
   MIN_PX,
   runBox,
   toFractions,
@@ -23,12 +25,14 @@ const MAX_SCALE = 3
  * Finds the text a PDF's pages hold where it can't be seen (#209, ADR 0042),
  * on the device: pdf.js draws each page as the preview does, annotations
  * included, and every word it lists is looked for on the drawing (see
- * core/leaks.ts). Nothing is sent anywhere.
+ * core/leaks.ts). Nothing is sent anywhere. Pages it stopped before aren't
+ * in the result.
  */
 export const checkPdfLeaks = async (
   bytes: Uint8Array,
   pageIndexes: readonly number[],
-  onPage?: (pdfPage: number) => void,
+  /** After each page; false stops the check there (a newer one took over). */
+  onPage?: (pdfPage: number) => boolean,
 ): Promise<PageLeaks[]> => {
   const pdfjs = await loadPdfJs()
   const task = pdfjs.getDocument({
@@ -66,34 +70,44 @@ export const checkPdfLeaks = async (
             }
           })
         const content = await page.getTextContent()
-        const leaks: Leak[] = []
+        const words: { leak: Leak; at: number }[] = []
+        let at = 0
         for (const item of content.items) {
           if (!('str' in item) || !item.str.trim()) continue
           const tx = pdfjs.Util.transform(viewport.transform, item.transform)
           const runWidth = item.width * viewport.scale
           for (const word of wordsOf(item.str)) {
             if (!isWord(word.text)) continue
+            at += 1
             const box = runBox(tx, runWidth, word.from, word.to)
-            const w = box.x1 - box.x0
-            const h = box.y1 - box.y0
-            const inside =
-              Math.min(box.x1, width) - Math.max(box.x0, 0) >= w / 2 &&
-              Math.min(box.y1, height) - Math.max(box.y0, 0) >= h / 2
-            if (w < MIN_PX || h < MIN_PX || !inside) continue
+            // pdf.js cuts runs at the page's edge; what's left of a word there can't be judged.
+            if (
+              box.x1 - box.x0 < MIN_PX ||
+              box.y1 - box.y0 < MIN_PX ||
+              mostlyOff(box, width, height)
+            )
+              continue
             const kind = marks.some((m) => centreIn(box, m))
               ? 'marked'
-              : hiddenKind(inkIn(data, width, height, box))
-            if (kind) leaks.push({ text: word.text, kind, box: toFractions(box, width, height) })
+              : hiddenKind(
+                  inkIn(data, width, height, runBox(tx, runWidth, word.from, word.to, CORE)),
+                )
+            if (kind) {
+              words.push({
+                at,
+                leak: { text: word.text, kind, box: toFractions(box, width, height) },
+              })
+            }
           }
         }
-        results.push({ pdfPage: index, leaks: mergeLeaks(leaks) })
+        results.push({ pdfPage: index, leaks: mergeLeaks(words) })
       } finally {
         // Give the memory back now: Safari caps what all canvases may hold.
         canvas.width = 0
         canvas.height = 0
         page.cleanup()
       }
-      onPage?.(index)
+      if (onPage?.(index) === false) break
     }
   } finally {
     void task.destroy()

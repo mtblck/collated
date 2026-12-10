@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  CORE,
   boxesFor,
   centreIn,
   hiddenKind,
@@ -8,6 +9,7 @@ import {
   isDealtWith,
   isWord,
   mergeLeaks,
+  mostlyOff,
   runBox,
   toFractions,
   wordsOf,
@@ -50,9 +52,26 @@ describe('inkIn and hiddenKind', () => {
     expect(found.ink).toBeCloseTo(0.15, 2)
     expect(hiddenKind(found)).toBeNull()
   })
-  it('counts faint grey text on white as hidden', () => {
-    const found = inkIn(canvas(40, 20, 255, { x0: 5, y0: 5, x1: 17, y1: 15, v: 240 }), 40, 20, all)
-    expect(hiddenKind(found)).toBe('blended')
+  it('counts all but invisible grey text on white as hidden, and a light watermark as shown', () => {
+    const faint = inkIn(canvas(40, 20, 255, { x0: 5, y0: 5, x1: 17, y1: 15, v: 248 }), 40, 20, all)
+    expect(hiddenKind(faint)).toBe('blended')
+    const watermark = inkIn(
+      canvas(40, 20, 255, { x0: 5, y0: 5, x1: 17, y1: 15, v: 229 }),
+      40,
+      20,
+      all,
+    )
+    expect(hiddenKind(watermark)).toBeNull()
+  })
+  it('judges a word by its middle, so a box drawn tight round it still hides it', () => {
+    // 20 px type on a baseline at y 100, 200 px long; a black box from
+    // 0.2 em below the baseline to 0.8 em above it, on white.
+    const tx = [20, 0, 0, -20, 50, 100]
+    const data = canvas(400, 200, 255, { x0: 50, y0: 84, x1: 250, y1: 104, v: 0 })
+    const whole = runBox(tx, 200, 0, 1)
+    const core = runBox(tx, 200, 0, 1, CORE)
+    expect(hiddenKind(inkIn(data, 400, 200, whole))).toBeNull()
+    expect(hiddenKind(inkIn(data, 400, 200, core))).toBe('covered')
   })
   it('clips the region to the canvas', () => {
     const found = inkIn(canvas(10, 10, 255), 10, 10, { x0: -5, y0: -5, x1: 5, y1: 5 })
@@ -116,16 +135,31 @@ const leak = (text: string, kind: Leak['kind'], x0: number, x1: number, y0 = 0.1
 })
 
 describe('mergeLeaks', () => {
-  it('joins neighbouring words of a kind on a line', () => {
+  it('joins hidden words of a kind that came one after the other on a line', () => {
     const merged = mergeLeaks([
-      leak('Account', 'covered', 0.1, 0.2),
-      leak('12345678', 'covered', 0.21, 0.3),
-      leak('secret', 'blended', 0.31, 0.4),
-      leak('far', 'blended', 0.8, 0.9),
-      leak('next', 'blended', 0.1, 0.2, 0.5),
+      { at: 1, leak: leak('Account', 'covered', 0.1, 0.2) },
+      { at: 2, leak: leak('12345678', 'covered', 0.21, 0.3) },
+      { at: 3, leak: leak('secret', 'blended', 0.31, 0.4) },
+      { at: 4, leak: leak('next', 'blended', 0.1, 0.2, 0.5) },
     ])
-    expect(merged.map((l) => l.text)).toEqual(['Account 12345678', 'secret', 'far', 'next'])
+    expect(merged.map((l) => l.text)).toEqual(['Account 12345678', 'secret', 'next'])
     expect(merged[0]?.box).toEqual({ x0: 0.1, y0: 0.1, x1: 0.3, y1: 0.1 + 0.02 })
+  })
+  it('never joins across a word that shows', () => {
+    // "name of address": "of" (2) shows.
+    const merged = mergeLeaks([
+      { at: 1, leak: leak('name', 'covered', 0.1, 0.2) },
+      { at: 3, leak: leak('address', 'covered', 0.22, 0.4) },
+    ])
+    expect(merged.map((l) => l.text)).toEqual(['name', 'address'])
+  })
+})
+
+describe('mostlyOff', () => {
+  it('tells a word mostly off the drawing', () => {
+    expect(mostlyOff({ x0: 90, y0: 10, x1: 120, y1: 20 }, 100, 100)).toBe(true)
+    expect(mostlyOff({ x0: 80, y0: 10, x1: 110, y1: 20 }, 100, 100)).toBe(false)
+    expect(mostlyOff({ x0: 10, y0: -40, x1: 20, y1: -30 }, 100, 100)).toBe(true)
   })
 })
 

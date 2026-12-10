@@ -7,6 +7,7 @@ import type { Redaction } from './model'
  * (`covered`) or in the page's own colour, clipped away or set invisible
  * (`blended`). A word inside a redaction mark that was never applied is
  * `marked`: the mark says it's gone, but the text is still there and shows.
+ * pdf.js leaves out text placed off the page, so that isn't found.
  * Pure helpers here; the drawing is in import/leakCheck.ts.
  */
 
@@ -34,8 +35,11 @@ export interface PixelBox {
   y1: number
 }
 
-/** How far a pixel's lightness must be from the region's usual one to be ink. */
-export const INK_STEP = 32
+/**
+ * How far a pixel's lightness must be from the region's usual one to be ink:
+ * a light grey watermark (#e5e5e5 on white) shows; #f4f4f4 doesn't.
+ */
+export const INK_STEP = 12
 /** Below this share of ink pixels, nothing is drawn there. Real words are 10% and more. */
 export const INK_SHARE = 0.01
 /** A region darker than this on average is under a box, not the page's own colour. */
@@ -104,29 +108,41 @@ export const wordsOf = (text: string): { text: string; from: number; to: number 
         to: (m.index + m[0].length) / text.length,
       }))
 
+/** Full height, for the box that blacks a word out: a little above its capitals to below its descenders. */
+export const WHOLE = { top: 0.85, bottom: -0.25, inset: 0 } as const
+/**
+ * The middle of a word, where its letters always have ink (from just above
+ * the baseline to under the x-height, short of its ends), for judging it: a
+ * box drawn tightly round the word still fills all of this.
+ */
+export const CORE = { top: 0.55, bottom: 0.1, inset: 0.1 } as const
+
 /**
  * A run of text's place on the drawing, from pdf.js's numbers: `tx` is the
  * run's transform already in canvas pixels (viewport × item), `width` its
- * length in pixels. The share `from`–`to` of the run, from a little above
- * its capitals to a little below its baseline, as an upright rectangle.
+ * length in pixels. The share `from`–`to` of the run, between `top` and
+ * `bottom` ems above its baseline, short of each end by `inset` of its
+ * length, as an upright rectangle.
  */
 export const runBox = (
   tx: readonly number[],
   width: number,
   from: number,
   to: number,
+  { top, bottom, inset }: { top: number; bottom: number; inset: number } = WHOLE,
 ): PixelBox => {
   const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = tx
   const size = Math.hypot(c, d)
   const angle = Math.atan2(b, a)
   const dir = { x: Math.cos(angle), y: Math.sin(angle) }
   const up = { x: Math.sin(angle), y: -Math.cos(angle) }
-  const points = [from, to].flatMap((t) => {
+  const cut = (to - from) * inset
+  const points = [from + cut, to - cut].flatMap((t) => {
     const px = e + dir.x * width * t
     const py = f + dir.y * width * t
     return [
-      { x: px + up.x * size * 0.85, y: py + up.y * size * 0.85 },
-      { x: px - up.x * size * 0.25, y: py - up.y * size * 0.25 },
+      { x: px + up.x * size * top, y: py + up.y * size * top },
+      { x: px + up.x * size * bottom, y: py + up.y * size * bottom },
     ]
   })
   return {
@@ -135,6 +151,16 @@ export const runBox = (
     x1: Math.max(...points.map((p) => p.x)),
     y1: Math.max(...points.map((p) => p.y)),
   }
+}
+
+/** Whether most of a box is off a `width` × `height` drawing. */
+export const mostlyOff = (box: PixelBox, width: number, height: number) => {
+  const w = box.x1 - box.x0
+  const h = box.y1 - box.y0
+  const on =
+    Math.max(0, Math.min(box.x1, width) - Math.max(box.x0, 0)) *
+    Math.max(0, Math.min(box.y1, height) - Math.max(box.y0, 0))
+  return on < (w * h) / 2
 }
 
 const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
@@ -166,37 +192,38 @@ const overlap = (a: Redaction, b: Redaction) =>
   })
 
 /**
- * Neighbouring hidden words of one kind on one line become one finding, in
- * reading order as pdf.js gave them: same line when they overlap by half
- * their height, neighbours when the gap is under a line's height.
+ * Hidden words of one kind that came one after the other (`at` counts every
+ * word pdf.js listed, shown or not) on one line become one finding, so a
+ * shown word between two hidden ones is never blacked out with them.
  */
-export const mergeLeaks = (leaks: readonly Leak[]): Leak[] => {
-  const out: Leak[] = []
-  for (const leak of leaks) {
+export const mergeLeaks = (words: readonly { leak: Leak; at: number }[]): Leak[] => {
+  const out: { leak: Leak; at: number }[] = []
+  for (const { leak, at } of words) {
     const last = out.at(-1)
-    if (last?.kind === leak.kind) {
-      const a = last.box
+    if (last?.at === at - 1 && last.leak.kind === leak.kind) {
+      const a = last.leak.box
       const b = leak.box
       const h = Math.min(a.y1 - a.y0, b.y1 - b.y0)
-      const sameLine = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) >= h / 2
-      const gap = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1)
-      if (sameLine && gap < Math.max(a.y1 - a.y0, b.y1 - b.y0)) {
+      if (Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) >= h / 2) {
         out[out.length - 1] = {
-          kind: last.kind,
-          text: `${last.text} ${leak.text}`,
-          box: {
-            x0: Math.min(a.x0, b.x0),
-            y0: Math.min(a.y0, b.y0),
-            x1: Math.max(a.x1, b.x1),
-            y1: Math.max(a.y1, b.y1),
+          at,
+          leak: {
+            kind: leak.kind,
+            text: `${last.leak.text} ${leak.text}`,
+            box: {
+              x0: Math.min(a.x0, b.x0),
+              y0: Math.min(a.y0, b.y0),
+              x1: Math.max(a.x1, b.x1),
+              y1: Math.max(a.y1, b.y1),
+            },
           },
         }
         continue
       }
     }
-    out.push(leak)
+    out.push({ leak, at })
   }
-  return out
+  return out.map((w) => w.leak)
 }
 
 /** Whether boxes on the page already cover nine tenths of a finding. */
@@ -210,8 +237,8 @@ export const isCoveredBy = (box: Redaction, redactions: readonly Redaction[]) =>
 /**
  * Whether a finding is dealt with in what Collated will export. A page with
  * any black-out box goes in as a picture (ADR 0009), which keeps only what
- * shows: text under a box or in the page's colour doesn't. An unapplied
- * mark's words still show, so they need a box of their own.
+ * shows: text under a box or in the page's colour doesn't. An
+ * unapplied mark's words still show, so they need a box of their own.
  */
 export const isDealtWith = (leak: Leak, redactions: readonly Redaction[] = []) =>
   isCoveredBy(leak.box, redactions) || (redactions.length > 0 && leak.kind !== 'marked')

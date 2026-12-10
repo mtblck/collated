@@ -6777,8 +6777,10 @@ for (const width of [375, 390]) {
 
 // 67. The redaction check (#209): a PDF from its task page, on a 1280px
 //     screen, opens the check by itself once its pages are in; it lists the
-//     account number under a box and the white note on page 1 and the
-//     unapplied mark on page 3, not page 2's empty bar; Black out what was
+//     account number under a box and the white note on page 1, the
+//     unapplied mark on page 3, and on page 4 a reference under a box drawn
+//     tight round it and two white words either side of a black one, kept
+//     apart; not page 2's empty bar or light grey watermark. Black out what was
 //     found boxes them and says it, and the saved PDF has none of that text
 //     (page 2 keeps its own). Undo brings back the findings in the check from
 //     More. By touch on a 375px and a 390px phone, the same check opens, its
@@ -6809,12 +6811,16 @@ for (const viewport of [
   const said = await check67.locator('li li').allTextContents()
   check(
     (await summary.textContent()) ===
-      'Hidden text on 2 of 3 pages. Anyone with the file could copy it out.' &&
-      listed.join() === 'Page 1,Page 3' &&
+      'Hidden text on 3 of 4 pages. Anyone with the file could copy it out.' &&
+      listed.join() === 'Page 1,Page 3,Page 4' &&
       said.some((t) => t.startsWith('“Account 4400 1234 5678 9010” under something drawn')) &&
       said.some((t) => t.startsWith('“Internal note do not send” that can’t be seen')) &&
-      said.some((t) => t.startsWith('“Name Jordan Rivera” marked to black out')),
-    `the check opens by itself and finds the boxed, white and marked text, not page 2's empty bar, ${size}`,
+      said.some((t) => t.startsWith('“Name Jordan Rivera” marked to black out')) &&
+      said.some((t) => t.startsWith('“Reference 55-0199” under something drawn')) &&
+      said.some((t) => t.startsWith('“Alice” that can’t be seen')) &&
+      said.some((t) => t.startsWith('“Main Street” that can’t be seen')) &&
+      said.length === 6,
+    `the check opens by itself and finds the boxed, white and marked text, not page 2's empty bar or watermark, ${size}`,
     JSON.stringify({ summary: await summary.textContent(), listed, said }),
   )
   if (phone) {
@@ -6836,9 +6842,9 @@ for (const viewport of [
     (await summary.textContent()) ===
       'Safe to send once you export: what was found is blacked out.' &&
       (await check67
-        .getByText('Blacked out 3 places on 2 pages. Undo takes the boxes off.')
+        .getByText('Blacked out 6 places on 3 pages. Undo takes the boxes off.')
         .count()) === 1,
-    `Black out what was found boxes all three and says so, ${size}`,
+    `Black out what was found boxes all six and says so, ${size}`,
     (await summary.textContent()) ?? '',
   )
   await tap(check67.getByRole('button', { name: 'Close' }))
@@ -6851,7 +6857,9 @@ for (const viewport of [
     ])
     const text = execFileSync('pdftotext', [await download.path(), '-'], { encoding: 'utf8' })
     check(
-      !/4400|Internal note|Jordan|Dear customer/.test(text) && text.includes('Nothing is hidden'),
+      !/4400|Internal note|Jordan|Dear customer|55-0199|Alice|Main Street/.test(text) &&
+        text.includes('Nothing is hidden') &&
+        text.includes('DRAFT COPY'),
       'the saved PDF has none of the found text, and page 2 keeps its own',
       text,
     )
@@ -6861,7 +6869,7 @@ for (const viewport of [
     await check67.waitFor()
     check(
       (await summary.textContent()) ===
-        'Hidden text on 2 of 3 pages. Anyone with the file could copy it out.',
+        'Hidden text on 3 of 4 pages. Anyone with the file could copy it out.',
       'after Undo, the check from More finds the text again',
       (await summary.textContent()) ?? '',
     )

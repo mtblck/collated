@@ -461,7 +461,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Does it find everything?',
         answer:
-          'It finds text the PDF holds that doesn’t show: under a box, in the page’s own colour, cut off or marked to black out. It doesn’t look inside pictures: a box drawn over a scan can leave the whole scan underneath. Black out with Collated to be sure, which removes what’s under each box.',
+          'It finds text the PDF holds that doesn’t show on the page: under a box, in the page’s own colour, cut off or marked to black out. It can’t see inside pictures, so a box drawn over a scan may leave the whole scan underneath, and it can’t see text placed outside the page’s edges. To be sure, black out what matters with Collated, which removes what’s under each box.',
       },
     ],
     related: ['redact-pdf', 'remove-pdf-metadata', 'password-protect-pdf'],

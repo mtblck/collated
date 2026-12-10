@@ -1,4 +1,4 @@
-import { useId, useState, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { boxesFor, isDealtWith, type LeakKind } from '../core/leaks'
 import type { Redaction } from '../core/model'
 import { leakKey, type LeakState, type LeakTarget } from '../hooks/useLeakCheck'
@@ -28,21 +28,35 @@ const pagesWord = (n: number) => `${String(n)} ${n === 1 ? 'page' : 'pages'}`
  * check itself is useLeakCheck's.
  */
 export const LeakCheck = ({
-  dialog,
+  open: shown,
+  onClose,
+  onCheck,
   state: { run, progress, failed, found: byKey },
   targets,
   onBlackOut,
 }: {
-  dialog: RefObject<HTMLDialogElement | null>
+  /** Shown as a modal while true; `onClose` once it closes (Close, Esc). */
+  open: boolean
+  onClose: () => void
+  /** Checks the pages not checked yet (added since it opened). */
+  onCheck: () => void
   state: LeakState
   targets: readonly LeakTarget[]
   onBlackOut: (patches: LeakPatch[]) => void
 }) => {
   const id = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = dialog.current
+    if (!d) return
+    if (shown && !d.open) d.showModal()
+    if (!shown && d.open) d.close()
+  }, [shown])
   const [said, setSaid] = useState({ run: -1, text: '' })
   const checking = progress !== null
   const results = targets.map((t) => ({ target: t, leaks: byKey.get(leakKey(t)) }))
   const known = results.filter((r) => r.leaks !== undefined)
+  const unchecked = targets.length - known.length
   const found = known.filter((r) => (r.leaks?.length ?? 0) > 0)
   const open = found.filter((r) => r.leaks?.some((l) => !isDealtWith(l, r.target.redactions)))
 
@@ -69,8 +83,8 @@ export const LeakCheck = ({
     ? `Checking page ${String(Math.min(progress.done + 1, progress.total))} of ${String(progress.total)}…`
     : failed
       ? 'The check couldn’t finish: a page couldn’t be drawn. Close this and try again.'
-      : known.length < targets.length
-        ? 'Checking your PDF pages…'
+      : unchecked > 0
+        ? `${pagesWord(unchecked)} added since the check ${unchecked === 1 ? 'isn’t' : 'aren’t'} checked yet.`
         : targets.length === 0
           ? 'There are no PDF pages to check. Photos and scans hold only what you can see.'
           : found.length === 0
@@ -82,6 +96,7 @@ export const LeakCheck = ({
   return (
     <dialog
       ref={dialog}
+      onClose={onClose}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-help`}
       className="m-auto w-[min(30rem,calc(100vw-2rem))] rounded-2xl bg-paper p-0 text-ink shadow-panel backdrop:bg-black/50"
@@ -133,6 +148,11 @@ export const LeakCheck = ({
           {said.run === run ? said.text : ''}
         </p>
         <div className="flex flex-wrap justify-end gap-2">
+          {!checking && unchecked > 0 && (
+            <Button variant={open.length > 0 ? 'secondary' : 'primary'} onClick={onCheck}>
+              Check them
+            </Button>
+          )}
           {!checking && open.length > 0 && (
             <Button variant="primary" onClick={blackOut}>
               Black out what was found
