@@ -15,6 +15,7 @@ import {
   TOOLS_URL,
 } from './links'
 import { savedWhen } from './format'
+import { SentBadge } from './SentReport'
 import { PROOF } from './proof'
 import type { Task } from './tasks'
 import { useTheme } from './theme'
@@ -138,11 +139,14 @@ const useHeaderRoom = (box: RefObject<HTMLElement | null>) => {
 export const Header = ({
   children,
   onHome,
+  onShowSent,
   inert = false,
   prerendered = false,
 }: {
   children?: ReactNode
   onHome?: () => void
+  /** In the workspace: the badge saying what the page has sent opens the report (#201). */
+  onShowSent?: () => void
   /** In index.html before the app runs (LandingShell). */
   prerendered?: boolean
   /** Behind a sheet (the phone's inspector, App): out of reach until it closes. */
@@ -185,7 +189,13 @@ export const Header = ({
             Collated
           </a>
           {children}
-          <TrustNote className="hidden justify-self-end xl:flex" />
+          {onShowSent ? (
+            <div className="hidden justify-self-end xl:flex">
+              <SentBadge onShow={onShowSent} />
+            </div>
+          ) : (
+            <TrustNote className="hidden justify-self-end xl:flex" />
+          )}
         </div>
       ) : (
         <SiteRow static={prerendered} />

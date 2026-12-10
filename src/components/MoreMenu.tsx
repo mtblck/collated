@@ -71,6 +71,7 @@ export const MoreMenu = ({
   onStartOver,
   keepWork,
   onKeepWork,
+  onShowSent,
   large = false,
 }: {
   pageCount: number
@@ -93,6 +94,8 @@ export const MoreMenu = ({
   onStartOver: () => void
   keepWork: boolean
   onKeepWork: (keep: boolean) => void
+  /** Opens the report on what this page has sent (#201). */
+  onShowSent: () => void
   /** A full 44 px touch target (the phone's header). */
   large?: boolean
 }) => {
@@ -302,6 +305,17 @@ export const MoreMenu = ({
             </button>
           </Group>
           <Group label="About Collated">
+            <button
+              type="button"
+              className={ITEM}
+              aria-haspopup="dialog"
+              onClick={(event) => {
+                closeOwnPopover(event.currentTarget)
+                onShowSent()
+              }}
+            >
+              What this page has sent
+            </button>
             <a className={ITEM} href={DOCS_URL} target="_blank" rel="noopener">
               Help and docs
               <span className="sr-only"> (opens in a new tab)</span>

@@ -6529,6 +6529,104 @@ for (const [label, viewport] of [
   await context.close()
 }
 
+// 63. What the page has sent (#201): after adding files and saving a PDF,
+//     the workspace says your files sent 0 bytes, on a 1280px screen in the
+//     header and on a 390px phone by touch from More, with Collated's own
+//     files counted and axe clean; a request it doesn't know turns the badge
+//     from 0 bytes to "1 unknown request" at once.
+{
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    const phone = viewport.width < 640
+    const size = `${String(viewport.width)}px`
+    const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+    await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    await p.setInputFiles('[data-testid="file-input"]', [
+      join(fixtures, 'quad-landscape.jpg'),
+      join(fixtures, 'quad-landscape.webp'),
+    ])
+    await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 20_000 })
+    const tap = (locator) => (phone ? locator.tap() : locator.click())
+    await tap(exportMenu(p))
+    const panel = p.getByRole('dialog', { name: 'Export options' })
+    await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(panel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const openReport = async () => {
+      if (phone) {
+        await p.getByRole('button', { name: 'More' }).first().tap()
+        await p.getByRole('button', { name: 'What this page has sent' }).tap()
+      } else {
+        await p
+          .locator('header')
+          .getByRole('button', { name: /^Your files sent:/ })
+          .click()
+      }
+      const report = p.getByRole('dialog', { name: 'What this page has sent' })
+      await report.waitFor()
+      return report
+    }
+    if (!phone) {
+      check(
+        (
+          await p
+            .locator('header')
+            .getByRole('button', { name: /^Your files sent:/ })
+            .textContent()
+        )?.trim() === 'Your files sent: 0 bytes',
+        `the workspace header says your files sent 0 bytes, ${size}`,
+      )
+    }
+    const report = await openReport()
+    const rows = await report
+      .locator('dl > div')
+      .evaluateAll((divs) =>
+        divs.map((d) => [
+          d.querySelector('dt')?.textContent ?? '',
+          d.querySelector('dd')?.textContent ?? '',
+        ]),
+      )
+    const own = Number(rows.find(([term]) => term === 'Collated’s own files')?.[1])
+    check(
+      rows[0]?.[1] === '0 bytes' &&
+        own >= 1 &&
+        rows.find(([t]) => t === 'Anonymous counts')?.[1] === '0',
+      `the report says 0 bytes of your files, no counts here (verify sends none) and ${String(own)} of Collated’s own files, ${size}`,
+      JSON.stringify(rows),
+    )
+    const links = await report
+      .getByRole('link')
+      .evaluateAll((as) =>
+        as.map((a) => [a.getAttribute('href'), Math.round(a.getBoundingClientRect().height)]),
+      )
+    check(
+      links.some(([href]) => href === '/privacy/#what-we-count-and-why') &&
+        links.some(([href]) => href === '/docs/check-it-yourself/') &&
+        links.every(([, h]) => h >= 44),
+      `the report links to what we count and how to check, each at least 44px tall, ${size}`,
+      JSON.stringify(links),
+    )
+    if (phone) await p.screenshot({ path: join(shots, 'sent-report-phone.png') })
+    await axe(p, `what this page has sent, ${size}`)
+    await tap(report.getByRole('button', { name: 'Close' }))
+    // A request it can't vouch for: never "0 bytes" again.
+    // Answered here, so it isn't a 404 in the console.
+    await context.route('**/not-a-thing', (route) => route.fulfill({ status: 204 }))
+    await p.evaluate(() => navigator.sendBeacon('/not-a-thing', 'x'))
+    await p.waitForTimeout(300)
+    const again = await openReport()
+    check(
+      (await again.locator('dl > div').first().locator('dd').first().textContent()) ===
+        '1 unknown request',
+      `an unknown request turns 0 bytes into “1 unknown request”, ${size}`,
+    )
+    await context.close()
+  }
+}
+
 checkSameOrigin()
 
 await browser.close()

@@ -89,6 +89,8 @@ import { download as saveFile, exportPdf, prepareExport, type Exported } from '.
 import { madeWith, trackAll, trackOnce, type Action } from './lib/track'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
 import { listenForIncoming, type Incoming } from './lib/incoming'
+import { sentLog } from './lib/sentLog'
+import { SentDialog } from './components/SentReport'
 import { assetStore } from './import/assetStore'
 import { ImportError, importFile, type ImportOptions, type Imported } from './import/importFile'
 import {
@@ -513,6 +515,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   // Once there's something to export, load the export code, so a deploy while
   // working can't leave Export without it (#42).
   const hasPages = pages.length > 0
+  // Restored work counts from when its pages come back (#201).
+  useEffect(() => {
+    if (hasPages) sentLog.start(performance.now())
+  }, [hasPages])
   useEffect(() => {
     if (hasPages) deps.prepareExport()
   }, [deps, hasPages])
@@ -600,6 +606,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       { corners, batch: pile }: { corners?: readonly (Quad | null)[]; batch?: string } = {},
     ) => {
       if (files.length === 0) return
+      // What the page sends is counted from here (#201): decoders fetched
+      // for these files included.
+      sentLog.start(performance.now())
       // Adding files instead of restoring starts a new document; it replaces
       // the saved one once it's saved. Also before we've looked: a late answer
       // then finds the offer settled and is dropped.
@@ -1871,6 +1880,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   // then offers this document back (#74). It's saved first, not 400 ms from
   // now; when it can't all come back, the person is asked.
   const leaveDialog = useRef<HTMLDialogElement>(null)
+  const sentDialog = useRef<HTMLDialogElement>(null)
+  const showSent = useCallback(() => {
+    sentDialog.current?.showModal()
+  }, [])
   const [leaveWhy, setLeaveWhy] = useState('')
   const leaving = useRef(false)
   const leave = useCallback(async () => {
@@ -1996,6 +2009,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       onStartOver={onStartOver}
       keepWork={keepWork}
       onKeepWork={onKeepWork}
+      onShowSent={showSent}
       busy={importing !== null || straightening || autoCropping || rotating}
       onAdd={chooseFiles}
       {...(touch && { onTakePhoto: takePhoto })}
@@ -2028,10 +2042,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       >
         Skip to content
       </a>
-      <Header {...(workspace && { onHome: () => void onHome() })} inert={sheet}>
+      <Header
+        {...(workspace && { onHome: () => void onHome(), onShowSent: showSent })}
+        inert={sheet}
+      >
         {workspace ? documentBar(phone ? 'top' : 'bar') : undefined}
       </Header>
       <LeaveConfirm dialog={leaveDialog} why={leaveWhy} onLeave={() => void leave()} />
+      <SentDialog dialog={sentDialog} />
       <main id="main" className="flex min-h-0 flex-1 flex-col">
         {!workspace ? (
           <div className="scroll-pane lg:overflow-y-auto">
