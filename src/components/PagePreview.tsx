@@ -22,7 +22,7 @@ export const PagePreview = ({
   thumbUrls,
   showMargins = false,
   selected = false,
-  mark = null,
+  margins = [],
   covers = [],
   marks = [],
   watermark = null,
@@ -40,8 +40,8 @@ export const PagePreview = ({
   showMargins?: boolean
   /** Rings the sheet itself: the page, not its card, is what's selected. */
   selected?: boolean
-  /** The page number to draw, placed exactly as the export places it. */
-  mark?: NumberMark | null
+  /** Page numbers, header, footer and Bates numbers (#212), placed exactly as the export places them. */
+  margins?: readonly NumberMark[]
   /** Signatures (#111), text and stamps (#112), placed exactly as the export places them (core/marks.ts). */
   marks?: readonly PlacedMark[]
   /** The watermark (#78), placed exactly as the export places it. */
@@ -241,8 +241,13 @@ export const PagePreview = ({
             }}
           />
         )}
-        {mark && (
+        {margins.map((mark) => (
           <span
+            key={`${String(mark.x)}:${String(mark.baseline)}`}
+            data-margin={mark.align}
+            // Drawn from the attribute, like the watermark (see index.css): a
+            // footer's words aren't in the page card's name (WCAG 2.5.3).
+            data-margin-text={mark.text}
             aria-hidden="true"
             className="absolute leading-none whitespace-nowrap"
             style={{
@@ -254,12 +259,10 @@ export const PagePreview = ({
               fontFamily: 'Helvetica, Arial, sans-serif',
               color: `rgb(${Math.round(NUMBER_GREY * 255)} ${Math.round(NUMBER_GREY * 255)} ${Math.round(NUMBER_GREY * 255)})`,
               // Anchor on the baseline: shift up by the ascent (~0.72 em for Helvetica).
-              transform: `translate(${mark.align === 'center' ? '-50%' : '-100%'}, -0.72em)`,
+              transform: `translate(${mark.align === 'left' ? '0' : mark.align === 'center' ? '-50%' : '-100%'}, -0.72em)`,
             }}
-          >
-            {mark.text}
-          </span>
-        )}
+          />
+        ))}
         {children}
       </div>
     </div>

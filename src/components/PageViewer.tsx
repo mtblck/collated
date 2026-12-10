@@ -27,7 +27,7 @@ export const PageViewer = ({
   layout,
   thumbUrl,
   loadDetail,
-  mark = null,
+  margins = [],
   covers = [],
   marks = [],
   watermark = null,
@@ -38,7 +38,7 @@ export const PageViewer = ({
   thumbUrl: string
   /** Resolves with an object URL for the full-resolution image (revoked on close). */
   loadDetail: () => Promise<string>
-  mark?: NumberMark | null
+  margins?: readonly NumberMark[]
   /** What's blacked out, as fractions of what the page shows (see PagePreview). */
   covers?: readonly Quad[]
   /** Signatures on the page (#111), as PagePreview draws them. */
@@ -417,7 +417,7 @@ export const PageViewer = ({
               thumbUrls={[detail ?? thumbUrl]}
               covers={[covers]}
               marks={marks}
-              mark={mark}
+              margins={margins}
               watermark={watermark}
             />
           </div>

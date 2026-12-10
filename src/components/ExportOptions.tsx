@@ -17,6 +17,7 @@ import { Button } from './controls'
 import { cx } from './cx'
 import type { ExportState } from './DocumentBar'
 import { ArrowRightIcon, DownloadIcon, LockIcon } from './Icons'
+import { MarginTextOptions } from './MarginTextOptions'
 import { NumberField } from './NumberField'
 import { PrintLayout } from './PrintLayout'
 import { POPOVER_FRAME, POPOVER_WIDTH, closeOwnPopover, useCloseOnFocusOut } from './popover'
@@ -126,6 +127,8 @@ export const ExportOptions = ({
     | 'quality'
     | 'maxBytes'
     | 'pageNumbers'
+    | 'headerFooter'
+    | 'bates'
     | 'watermark'
     | 'ocr'
     | 'ocrLanguage'
@@ -673,6 +676,13 @@ export const ExportOptions = ({
                 </div>
               )}
             </div>
+
+            <MarginTextOptions
+              id={id}
+              settings={settings}
+              splitting={splitting}
+              onSettings={onSettings}
+            />
 
             {!images && (
               <div className="mt-4">

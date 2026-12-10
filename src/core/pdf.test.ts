@@ -44,6 +44,8 @@ import {
   type ImageJob,
 } from './pdf'
 import { NO_WATERMARK, watermarkMark } from './watermark'
+import { NO_BATES, NO_HEADER_FOOTER, marginMarks } from './margins'
+import type { NumberMark } from './pageNumbers'
 
 const NOW = new Date('2026-10-21T12:00:00Z')
 
@@ -937,7 +939,7 @@ describe('watermark (#78)', () => {
     const { bytes } = await build(s, [{ file: 'quad-landscape.jpg' }])
     const ws = words(bytes, 1)
     expect(ws.map((w) => w.text).join(' ')).toBe('Copy for Acme Bank only')
-    const mark = watermarkMark(s.watermark, 'p0', { width: 612, height: 792 }, 72, s.pageNumbers)
+    const mark = watermarkMark(s.watermark, 'p0', { width: 612, height: 792 }, 72, false)
     if (!mark) throw new Error('no mark')
     const box = union(ws)
     expect((box.x0 + box.x1) / 2).toBeCloseTo(mark.x, 0)
@@ -945,6 +947,59 @@ describe('watermark (#78)', () => {
     expect(box.y0).toBeLessThan(mark.baseline - mark.size * 0.6)
     expect(box.y1).toBeGreaterThan(mark.baseline)
     expect(box.y1).toBeLessThan(mark.baseline + mark.size * 0.35)
+  })
+
+  it.skipIf(!hasPdftotext)(
+    'puts a header, footer and Bates number where marginMarks says (#212)',
+    async () => {
+      const s = settings({
+        size: 'letter',
+        orientation: 'portrait',
+        margin: 72,
+        title: 'Lease',
+        headerFooter: {
+          ...NO_HEADER_FOOTER,
+          show: true,
+          text: { ...NO_HEADER_FOOTER.text, 'top-left': '{file}', 'bottom-center': 'Page {page}' },
+        },
+        bates: { ...NO_BATES, show: true, prefix: 'ABC', start: 7 },
+      })
+      const { bytes } = await build(s, [{ file: 'quad-landscape.jpg' }])
+      const ws = words(bytes, 1)
+      const marks = marginMarks(
+        s,
+        0,
+        { count: 1, file: 'Lease', date: '' },
+        { width: 612, height: 792 },
+        72,
+      )
+      expect(marks.map((m) => m.text)).toEqual(['Lease', 'Page 1', 'ABC000007'])
+      const at = (text: string) => {
+        const found = ws.filter((w) => text.split(' ').includes(w.text))
+        if (!found.length) throw new Error(`no ${text}`)
+        return union(found)
+      }
+      const [left, centre, right] = marks as [NumberMark, NumberMark, NumberMark]
+      expect(at('Lease').x0).toBeCloseTo(left.x, 0)
+      expect((at('Page 1').x0 + at('Page 1').x1) / 2).toBeCloseTo(centre.x, 0)
+      expect(at('ABC000007').x1).toBeCloseTo(right.x, 0)
+      for (const mark of marks) {
+        const box = at(mark.text)
+        expect(box.y0).toBeLessThan(mark.baseline)
+        expect(box.y1).toBeGreaterThan(mark.baseline)
+      }
+    },
+  )
+
+  it('refuses header text its font can’t write', async () => {
+    const s = settings({
+      headerFooter: {
+        ...NO_HEADER_FOOTER,
+        show: true,
+        text: { ...NO_HEADER_FOOTER.text, 'top-center': 'Лист {page}' },
+      },
+    })
+    await expect(build(s, [{ file: 'quad-landscape.jpg' }])).rejects.toThrow(/can’t write/)
   })
 
   it.skipIf(!hasPdftotext)(
@@ -956,7 +1011,7 @@ describe('watermark (#78)', () => {
         { file: 'quad-landscape.jpg', page: { turns: 1 } },
       ])
       expect(words(bytes, 1)).toEqual([])
-      const mark = watermarkMark(s.watermark, 'p1', { width: 612, height: 792 }, 0, s.pageNumbers)
+      const mark = watermarkMark(s.watermark, 'p1', { width: 612, height: 792 }, 0, false)
       if (!mark) throw new Error('no mark')
       // Every word sits on the diagonal through the centre, and the words
       // spread evenly either side of it.

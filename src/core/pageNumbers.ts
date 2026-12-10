@@ -11,7 +11,7 @@ export interface NumberMark {
   x: number
   /** Baseline, in page points from the top. */
   baseline: number
-  align: 'center' | 'right'
+  align: 'left' | 'center' | 'right'
   size: number
 }
 

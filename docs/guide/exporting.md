@@ -9,7 +9,7 @@ order: 6
 
 ## Save as
 
-**PDF** is the usual choice. **JPG** or **PNG** saves each page as an image instead, for an upload form that won't take a PDF. The image is the page exactly as the PDF would show it: crop, filters, blacked-out areas, signatures and text you added, watermark and page numbers included. It's drawn at your image quality's resolution: 300 dpi for Original and High, 200 for Balanced, 150 for Small. JPG makes smaller files and suits photos; PNG keeps text perfectly sharp but is larger.
+**PDF** is the usual choice. **JPG** or **PNG** saves each page as an image instead, for an upload form that won't take a PDF. The image is the page exactly as the PDF would show it: crop, filters, blacked-out areas, signatures and text you added, watermark, page numbers, header, footer and Bates numbers included. It's drawn at your image quality's resolution: 300 dpi for Original and High, 200 for Balanced, 150 for Small. JPG makes smaller files and suits photos; PNG keeps text perfectly sharp but is larger.
 
 Images take **All pages** or **Selected pages**, one image each. One page downloads as an image (`Lease.jpg`); several come in one ZIP (`Lease.zip`, holding `Lease-page-1.jpg`, `Lease-page-2.jpg` and so on, numbered `01`, `02` once there are ten or more). On a phone, when they're ready, **Share…** opens the share sheet, so you can save them to your photos or send them straight to an app; **Download** (or **Download ZIP**) saves them as a file instead, and **Not now** drops them. An image can't carry searchable text, a password, bookmarks or a size limit, so those options are hidden while JPG or PNG is chosen.
 
@@ -28,7 +28,7 @@ Under the title, **Author, subject and keywords** opens three more fields that P
 - **Split by page ranges:** one PDF per range. Type them like `1-3, 4-10, 11-`: `11-` runs to the last page and `-3` starts at the first. Ranges can overlap and come in any order; each file follows the order you wrote. A single range, such as `3-5`, gives just those pages as one PDF.
 - **Split every few pages:** a new file every N pages, the last one holding what's left.
 
-Under the choices, a line says what you'll get, or what's wrong with the ranges. Several files download together as one ZIP, named from the title (`Bills.zip`, holding `Bills-part-1.pdf`, `Bills-part-2.pdf` and so on). Every file gets the same options: quality, size limit (each file on its own), searchable text, page numbers, watermark and password. With page numbers on, **In each file** chooses whether each file starts again from the first number or carries on from the file before.
+Under the choices, a line says what you'll get, or what's wrong with the ranges. Several files download together as one ZIP, named from the title (`Bills.zip`, holding `Bills-part-1.pdf`, `Bills-part-2.pdf` and so on). Every file gets the same options: quality, size limit (each file on its own), searchable text, page numbers, header and footer, watermark and password. Bates numbers carry on from one file to the next. With page numbers on, **In each file** chooses whether each file starts again from the first number or carries on from the file before.
 
 ## Print as
 
@@ -56,6 +56,16 @@ Pages from a PDF follow the quality too: the pictures inside them, such as a sca
 ## Page numbers
 
 Adds a number to every page: bottom centre, bottom right or top right, starting from any number.
+
+## Header and footer
+
+**Header and footer** puts a line of text in the top or bottom margin of every page, at the left, centre or right. Type `{page}` for the page's number (counted like page numbers, from their start), `{pages}` for the last page's number, `{date}` for the day you export (as 2026-12-10) and `{file}` for the PDF's file name without `.pdf` (with JPG or PNG, the name the PDF would have), such as `Page {page} of {pages}`. Text too long for its place is made smaller to fit, and cut short with … if it still runs into the text beside it. Where it shares a place with the page number or a Bates number, they go on one line in that order.
+
+## Bates numbers
+
+**Bates numbers** stamp every page with a prefix, a number padded with zeros and an optional suffix, such as `ABC000001`, as legal documents are numbered. Choose the prefix, the number to start at, how many digits, and where it goes; the first page's number shows under the options. Pages are numbered in the order they're saved: with **Selected pages** or a split, only the pages saved count, and the numbers carry on from one file to the next. The pages on screen show the numbers for the whole document.
+
+The header and footer text and the Bates numbers belong to this document: they aren't remembered for the next one. Like the watermark, they're written with the PDF's built-in font, so they take Latin letters, including accents.
 
 ## Bookmarks
 

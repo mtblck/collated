@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { ID_CARD, layoutSheet } from '../core/geometry'
-import { numberMark } from '../core/pageNumbers'
+import { marginFacts, marginMarks, usesFoot } from '../core/margins'
 import { placedMarks } from '../core/marks'
 import { SignSection } from './SignSection'
 import { watermarkMark } from '../core/watermark'
@@ -68,13 +68,19 @@ export const SheetInspector = ({
   const sheet = useMemo(() => layoutSheet(settings, assets, page), [settings, assets, page])
   const covers = useMemo(() => pageCovers(page, assets), [page, assets])
   const marks = useMemo(() => placedMarks(page, sheet.page, assets), [page, sheet.page, assets])
-  const mark = numberMark(settings.pageNumbers, index, sheet.page, sheet.content.x)
+  const margins = marginMarks(
+    settings,
+    index,
+    marginFacts(settings.title, count),
+    sheet.page,
+    sheet.content.x,
+  )
   const watermark = watermarkMark(
     settings.watermark,
     page.id,
     sheet.page,
     sheet.content.x,
-    settings.pageNumbers,
+    usesFoot(margins, sheet.page),
   )
   const thumbUrls = usePageThumbs(
     slots.flatMap((slot) => {
@@ -136,7 +142,7 @@ export const SheetInspector = ({
           covers={covers}
           marks={marks}
           showMargins
-          mark={mark}
+          margins={margins}
           watermark={watermark}
         />
       </div>
@@ -195,7 +201,7 @@ export const SheetInspector = ({
         thumbUrls={thumbUrls}
         covers={covers}
         watermark={watermark}
-        numbers={mark}
+        margins={margins}
         assets={assets}
         onMarks={actions.onMarks}
       />

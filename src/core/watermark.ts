@@ -1,4 +1,4 @@
-import type { PageNumbers, Watermark } from './model'
+import type { Watermark } from './model'
 import { NUMBER_SIZE, bandInset } from './pageNumbers'
 
 /** Off, and what it looks like once turned on. */
@@ -173,7 +173,8 @@ export const watermarks = (options: Watermark, pageId: string) =>
  * Across the page, it runs along the diagonal from bottom-left to top-right,
  * its capitals centred on the page's centre; text too long for the diagonal
  * shrinks to fit. Along the foot, it is centred in the bottom margin band
- * (as page numbers are), a line above the numbers when they are there too,
+ * (as page numbers are), a line above the page numbers, footer or Bates
+ * numbers when any are there,
  * shrinking to fit between the bands' insets.
  */
 export const watermarkMark = (
@@ -181,7 +182,8 @@ export const watermarkMark = (
   pageId: string,
   page: { width: number; height: number },
   margin: number,
-  numbers: PageNumbers,
+  /** Something else sits along the foot (page numbers, a footer or Bates numbers, #212). */
+  footUsed: boolean,
 ): WatermarkMark | null => {
   if (!watermarks(options, pageId)) return null
   const text = options.text.trim().normalize('NFC')
@@ -194,8 +196,7 @@ export const watermarkMark = (
   if (options.position === 'footer') {
     const inset = bandInset(margin)
     const size = fit(FOOTER_SIZE[options.size], page.width - 2 * inset)
-    const numbersBelow = numbers.show && numbers.position !== 'top-right'
-    const baseline = page.height - inset + size / 3 - (numbersBelow ? NUMBER_SIZE * 1.6 : 0)
+    const baseline = page.height - inset + size / 3 - (footUsed ? NUMBER_SIZE * 1.6 : 0)
     return { text, x: page.width / 2, baseline, size, angle: 0, colour, opacity }
   }
   const rad = -Math.atan2(page.height, page.width)

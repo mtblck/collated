@@ -47,6 +47,37 @@ export interface PageNumbers {
   start: number
 }
 
+/** The six places a line of text can go in the margins (#212). */
+export type MarginPosition =
+  'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right'
+
+/**
+ * A header and footer (#212): a line of text at any of the six positions,
+ * where `{page}`, `{pages}`, `{date}` and `{file}` stand for the page's
+ * number, the last page's number, the day of the export and the file's name.
+ * Per document: never remembered for the next one.
+ */
+export interface HeaderFooter {
+  show: boolean
+  /** Empty means nothing there. */
+  text: Record<MarginPosition, string>
+}
+
+/**
+ * Bates numbers (#212): a prefix, a zero-padded number and a suffix on every
+ * page, counting on across the files of a split. Per document.
+ */
+export interface Bates {
+  show: boolean
+  prefix: string
+  suffix: string
+  /** How many digits the number is padded to. */
+  digits: number
+  /** The number on the first page. */
+  start: number
+  position: MarginPosition
+}
+
 /** `diagonal` runs corner to corner through the middle; `footer` sits along the foot. */
 export type WatermarkPosition = 'diagonal' | 'footer'
 
@@ -99,6 +130,10 @@ export interface Settings {
   /** Pixels per inch for `image`-sized pages. */
   imageDpi: number
   pageNumbers: PageNumbers
+  /** Missing in work saved before (#212). */
+  headerFooter: HeaderFooter
+  /** Missing in work saved before (#212). */
+  bates: Bates
   watermark: Watermark
   /** Recognise text (on this device) and add an invisible, searchable layer. */
   ocr: boolean

@@ -142,7 +142,7 @@ export const MarkEditor = ({
   thumbUrls,
   covers,
   watermark = null,
-  numbers = null,
+  margins = [],
   initial,
   start = 'sign',
   assets,
@@ -155,7 +155,7 @@ export const MarkEditor = ({
   thumbUrls: readonly string[]
   covers?: readonly (readonly Quad[])[]
   watermark?: WatermarkMark | null
-  numbers?: NumberMark | null
+  margins?: readonly NumberMark[]
   initial: readonly Mark[]
   /** With nothing on the page yet: open the signature pad (`sign`), or the page itself (`fill`). */
   start?: 'sign' | 'fill'
@@ -496,7 +496,7 @@ export const MarkEditor = ({
             thumbUrls={thumbUrls}
             {...(covers ? { covers } : {})}
             marks={placedMarks({ marks }, page, all)}
-            mark={numbers}
+            margins={margins}
             watermark={watermark}
           >
             <div

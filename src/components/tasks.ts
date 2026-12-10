@@ -790,6 +790,11 @@ export const TASKS: readonly Task[] = [
         answer: 'Yes. Set the first number in Export, and the pages count on from there.',
       },
       {
+        question: 'Can I add a header, a footer or Bates numbers?',
+        answer:
+          'Yes. Header and footer in Export puts text at the top or bottom of every page, such as “Page {page} of {pages}”, and Bates numbers stamp each page with a prefix and a padded number, such as ABC000001, carrying on across split files.',
+      },
+      {
         question: 'Can I number only some pages?',
         answer:
           'Every page in the file gets a number. To number only part of a document, save those pages on their own with Selected pages.',

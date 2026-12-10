@@ -1494,13 +1494,39 @@ describe('App', () => {
     const { user, upload } = setup()
     await upload('a.jpg', 'b.jpg')
     const pages = await screen.findByRole('list', { name: '2 pages' })
-    expect(within(pages).queryByText('8')).not.toBeInTheDocument()
+    // Drawn from the attribute, as generated content (see PagePreview).
+    const said = () =>
+      [...pages.querySelectorAll('[data-margin-text]')].map((e) =>
+        e.getAttribute('data-margin-text'),
+      )
+    expect(said()).toEqual([])
     await user.click(exportMenu())
     await user.click(screen.getByRole('checkbox', { name: 'Page numbers' }))
     await user.clear(screen.getByLabelText('Start at'))
     await user.type(screen.getByLabelText('Start at'), '7{Enter}')
-    expect(within(pages).getByText('7')).toBeInTheDocument()
-    expect(within(pages).getByText('8')).toBeInTheDocument()
+    expect(said()).toEqual(['7', '8'])
+  })
+
+  it('shows a footer and Bates numbers on the pages (#212)', async () => {
+    const { user, upload } = setup()
+    await upload('a.jpg', 'b.jpg')
+    const pages = await screen.findByRole('list', { name: '2 pages' })
+    const said = () =>
+      [...pages.querySelectorAll('[data-margin-text]')].map((e) =>
+        e.getAttribute('data-margin-text'),
+      )
+    await user.click(exportMenu())
+    await user.click(screen.getByRole('checkbox', { name: 'Header and footer' }))
+    const footer = within(screen.getByRole('group', { name: 'Footer' }))
+    await user.type(footer.getByLabelText('Centre'), 'Page {{page} of {{pages}')
+    await user.click(screen.getByRole('checkbox', { name: 'Bates numbers' }))
+    await user.type(screen.getByLabelText('Prefix'), 'ABC')
+    expect(screen.getByText('ABC000001')).toBeInTheDocument()
+    expect(said()).toEqual(['Page 1 of 2', 'ABC000001', 'Page 2 of 2', 'ABC000002'])
+    // Typed in one field, undone in one step.
+    await user.click(exportMenu())
+    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    expect(said()).toEqual(['Page 1 of 2', '000001', 'Page 2 of 2', '000002'])
   })
 
   it('stamps a watermark on the pages, or just the chosen ones', async () => {

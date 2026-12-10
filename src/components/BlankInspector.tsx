@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef } from 'react'
 import { layoutSheet } from '../core/geometry'
-import { numberMark } from '../core/pageNumbers'
+import { marginFacts, marginMarks } from '../core/margins'
 import { placedMarks } from '../core/marks'
 import { SignSection } from './SignSection'
 import type { Asset, Mark, Page, Settings } from '../core/model'
@@ -56,7 +56,13 @@ export const BlankInspector = ({
     () => layoutSheet(settings, assets, page, like),
     [settings, assets, page, like],
   )
-  const mark = numberMark(settings.pageNumbers, index, sheet.page, sheet.content.x)
+  const margins = marginMarks(
+    settings,
+    index,
+    marginFacts(settings.title, count),
+    sheet.page,
+    sheet.content.x,
+  )
   const marks = useMemo(() => placedMarks(page, sheet.page, assets), [page, sheet.page, assets])
   const boxRatio = Math.max(sheet.page.width / sheet.page.height, 3 / 4)
   const landscape = page.turns % 2 === 1
@@ -102,7 +108,7 @@ export const BlankInspector = ({
         className="relative mx-auto w-full rounded-xl bg-paper-sunk p-5 max-lg:h-[min(36dvh,24rem)] max-lg:w-auto max-lg:max-w-full"
         style={{ aspectRatio: boxRatio }}
       >
-        <PagePreview sheet={sheet} thumbUrls={[]} marks={marks} showMargins mark={mark} />
+        <PagePreview sheet={sheet} thumbUrls={[]} marks={marks} showMargins margins={margins} />
       </div>
 
       <div>
@@ -133,7 +139,7 @@ export const BlankInspector = ({
         sheet={sheet}
         thumbUrls={[]}
         watermark={null}
-        numbers={mark}
+        margins={margins}
         assets={assets}
         onMarks={actions.onMarks}
       />

@@ -969,7 +969,9 @@ await context.close()
     .first()
     .evaluate((sheet) => {
       const s = sheet.getBoundingClientRect()
-      const n = [...sheet.querySelectorAll('span')].find((e) => e.textContent === '1')
+      const n = [...sheet.querySelectorAll('span')].find(
+        (e) => e.getAttribute('data-margin-text') === '1',
+      )
       const r = n?.getBoundingClientRect()
       return r ? { x: (r.right - s.left) / s.width, y: (r.bottom - s.top) / s.height } : null
     })
@@ -7047,6 +7049,102 @@ for (const viewport of [
         subject: saved.getSubject(),
         keywords: saved.getKeywords(),
       }),
+    )
+  }
+  await context.close()
+}
+
+// 70. Header, footer and Bates numbers (#212): by touch on a 375px and a
+//     390px phone, Export options' header, footer and Bates fields are 44px
+//     tall, nothing scrolls sideways and axe is clean; the page shows the
+//     footer with its placeholders filled in. On a 1280px screen the saved
+//     PDF has the header, footer and Bates text, the header's left edge where
+//     the preview puts it.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [
+    join(fixtures, 'quad-portrait.jpg'),
+    join(fixtures, 'quad-landscape.jpg'),
+  ])
+  await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+  await tap(exportMenu(p))
+  const panel = p.getByRole('dialog', { name: 'Export options' })
+  await panel.waitFor()
+  await panel.getByLabel('Title & filename').fill('Lease')
+  await tap(panel.getByRole('checkbox', { name: 'Header and footer' }))
+  await panel.locator('[id$="-margin-top-left"]').fill('{file}')
+  await panel.locator('[id$="-margin-bottom-center"]').fill('Page {page} of {pages}')
+  await tap(panel.getByRole('checkbox', { name: 'Bates numbers' }))
+  await panel.getByLabel('Prefix').fill('ABC')
+  const first = await panel.getByText(/^First page:/).innerText()
+  check(first.includes('ABC000001'), `the Bates options show the first number, ${size}`, first)
+  if (phone) {
+    const heights = await panel.evaluate((d) =>
+      [
+        ...d.querySelectorAll('input[id*="-margin-"], input[id*="-bates-"], select[id*="-bates-"]'),
+      ].map((e) => Math.round(e.getBoundingClientRect().height)),
+    )
+    check(
+      heights.length === 11 && heights.every((h) => h >= 44),
+      `header, footer and Bates fields are at least 44px tall by touch, ${size}`,
+      JSON.stringify(heights),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `Export options don't scroll sideways, ${size}`, String(wide))
+    await panel.getByRole('checkbox', { name: 'Bates numbers' }).scrollIntoViewIfNeeded()
+    await p.screenshot({ path: join(shots, `header-footer-${size}.png`) })
+  }
+  await axe(p, `export options with a header, footer and Bates numbers, ${size}`)
+  await p.keyboard.press('Escape')
+  const footer = await p
+    .locator('ol[aria-label="2 pages"] li')
+    .nth(1)
+    .locator('[data-margin]')
+    .evaluateAll((spans) => spans.map((e) => e.getAttribute('data-margin-text')))
+  check(
+    footer.includes('Lease') && footer.includes('Page 2 of 2') && footer.includes('ABC000002'),
+    `the page shows the header, footer and Bates number, ${size}`,
+    JSON.stringify(footer),
+  )
+  if (!phone) {
+    const sheet = p.locator('ol[aria-label="2 pages"] li').first().locator('[data-margin="left"]')
+    const previewX = await sheet.evaluate((e) => {
+      const page = e.parentElement?.getBoundingClientRect()
+      const r = e.getBoundingClientRect()
+      return page ? (r.left - page.left) / page.width : null
+    })
+    await tap(exportMenu(p))
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(panel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const path = await download.path()
+    const text = execFileSync('pdftotext', [path, '-']).toString().replace(/\s+/g, ' ')
+    check(
+      text.includes('Lease') &&
+        text.includes('Page 1 of 2') &&
+        text.includes('Page 2 of 2') &&
+        text.includes('ABC000001') &&
+        text.includes('ABC000002'),
+      'the saved PDF has the header, footer and Bates numbers on every page',
+      text,
+    )
+    const bbox = execFileSync('pdftotext', ['-f', '1', '-l', '1', '-bbox', path, '-']).toString()
+    const page = /<page width="([\d.]+)"/.exec(bbox)
+    const word = /<word xMin="([\d.]+)"[^>]*>Lease<\/word>/.exec(bbox)
+    const pdfX = page && word ? Number(word[1]) / Number(page[1]) : null
+    check(
+      previewX !== null && pdfX !== null && Math.abs(previewX - pdfX) < 0.01,
+      'the header sits where the preview puts it',
+      JSON.stringify({ previewX, pdfX }),
     )
   }
   await context.close()

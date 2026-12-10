@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { layoutPage, singleSheet, visiblePart } from '../core/geometry'
-import { numberMark } from '../core/pageNumbers'
+import { marginFacts, marginMarks, usesFoot } from '../core/margins'
 import { watermarkMark } from '../core/watermark'
 import type { Asset, Filter, FitMode, Mark, Page, PageTransform, Settings } from '../core/model'
 import type { Quad } from '../core/perspective'
@@ -99,13 +99,19 @@ export const Inspector = ({
 }) => {
   const id = useId()
   const layout = useMemo(() => layoutPage(settings, asset, page), [settings, asset, page])
-  const mark = numberMark(settings.pageNumbers, index, layout.page, layout.content.x)
+  const margins = marginMarks(
+    settings,
+    index,
+    marginFacts(settings.title, count),
+    layout.page,
+    layout.content.x,
+  )
   const watermark = watermarkMark(
     settings.watermark,
     page.id,
     layout.page,
     layout.content.x,
-    settings.pageNumbers,
+    usesFoot(margins, layout.page),
   )
   const vector = isVector(asset)
   const thumbUrl = usePageThumb(asset, page)
@@ -210,7 +216,7 @@ export const Inspector = ({
           covers={covers}
           marks={marks}
           showMargins
-          mark={mark}
+          margins={margins}
           watermark={watermark}
         />
         {/* Over the preview rather than around it: a button can't hold the
@@ -236,7 +242,7 @@ export const Inspector = ({
           title={`Page ${String(index + 1)}: ${asset.name}`}
           layout={layout}
           thumbUrl={thumbUrl}
-          mark={mark}
+          margins={margins}
           watermark={watermark}
           covers={covers[0] ?? []}
           marks={marks}
@@ -372,7 +378,7 @@ export const Inspector = ({
         thumbUrls={[thumbUrl]}
         covers={covers}
         watermark={watermark}
-        numbers={mark}
+        margins={margins}
         assets={assets}
         onMarks={actions.onMarks}
       />
