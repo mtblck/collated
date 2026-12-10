@@ -22,6 +22,9 @@ export interface Change {
   /** Where it is in each version: the page of its words, or of the word before it. */
   olderPage: number
   newerPage: number
+  /** The kept word just before it in each version, if any: where a side with no words of its own is shown. */
+  olderNear?: Redaction
+  newerNear?: Redaction
 }
 
 /** Matched as the same word: letters as typed, curly and straight quotes alike. */
@@ -31,6 +34,30 @@ export const wordKey = (text: string) =>
     .replace(/[‘’‚‛′]/g, "'")
     .replace(/[“”„‟″]/g, '"')
     .replace(/[‐‑‒–—―]/g, '-')
+    // "well-known" matches the "wellknown" a line-end hyphen leaves (see joinHyphens).
+    .replace(/(?<=\p{L})-(?=\p{L})/gu, '')
+
+/**
+ * Joins a word split by a hyphen at the end of a line to the rest of it on
+ * the next ("agree-" + "ment" is "agreement"), so text that only reflowed
+ * isn't a change. `lineEnd[i]` says word i ends its line.
+ */
+export const joinHyphens = (
+  words: readonly DiffWord[],
+  lineEnd: readonly boolean[],
+): DiffWord[] => {
+  const out: DiffWord[] = []
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i]
+    if (!word) continue
+    const next = words[i + 1]
+    if (next && lineEnd[i] && /\p{L}[-‐\u00AD]$/u.test(word.text) && /^\p{L}/u.test(next.text)) {
+      out.push({ ...word, text: word.text.slice(0, -1) + next.text })
+      i += 1
+    } else out.push(word)
+  }
+  return out
+}
 
 type Op =
   { kind: 'same'; a: number; b: number } | { kind: 'out'; a: number } | { kind: 'in'; b: number }
@@ -144,16 +171,27 @@ export const compareWords = (
   const changes: Change[] = []
   let olderPage = 0
   let newerPage = 0
+  let olderNear: Redaction | undefined
+  let newerNear: Redaction | undefined
   let open: Change | null = null
   for (const op of ops) {
     if (op.kind === 'same') {
       open = null
       olderPage = older[op.a]?.page ?? olderPage
       newerPage = newer[op.b]?.page ?? newerPage
+      olderNear = older[op.a]?.box
+      newerNear = newer[op.b]?.box
       continue
     }
     if (!open) {
-      open = { removed: [], added: [], olderPage, newerPage }
+      open = {
+        removed: [],
+        added: [],
+        olderPage,
+        newerPage,
+        ...(olderNear && { olderNear }),
+        ...(newerNear && { newerNear }),
+      }
       changes.push(open)
     }
     if (op.kind === 'out') {
@@ -184,6 +222,19 @@ export const changedPages = (changes: readonly Change[]) => [
   ...new Set(changes.map((c) => c.newerPage)),
 ]
 
+/**
+ * Where a change is on one version's page `page`: its own words there, or
+ * when it has none on that side, the kept word before it. Empty when
+ * neither is known (the change starts the document).
+ */
+export const changeBoxes = (change: Change, side: 'older' | 'newer'): Redaction[] => {
+  const words = side === 'older' ? change.removed : change.added
+  const page = side === 'older' ? change.olderPage : change.newerPage
+  const near = side === 'older' ? change.olderNear : change.newerNear
+  const own = words.filter((w) => w.page === page).map((w) => w.box)
+  return own.length > 0 ? own : near ? [near] : []
+}
+
 /** The strip of a page shown round a change: from `top` to `bottom`, fractions of its height. */
 export interface Band {
   top: number
@@ -194,10 +245,10 @@ export interface Band {
  * The strip of the page round some words, with room above and below, at
  * least `least` of the page tall, inside the page. Null when there are none.
  */
-export const bandAround = (words: readonly DiffWord[], least = 0.22, room = 0.06): Band | null => {
-  if (words.length === 0) return null
-  let top = Math.min(...words.map((w) => w.box.y0)) - room
-  let bottom = Math.max(...words.map((w) => w.box.y1)) + room
+export const bandAround = (boxes: readonly Redaction[], least = 0.22, room = 0.06): Band | null => {
+  if (boxes.length === 0) return null
+  let top = Math.min(...boxes.map((b) => b.y0)) - room
+  let bottom = Math.max(...boxes.map((b) => b.y1)) + room
   const grow = least - (bottom - top)
   if (grow > 0) {
     top -= grow / 2

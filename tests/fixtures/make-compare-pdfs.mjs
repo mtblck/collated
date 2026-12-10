@@ -5,8 +5,9 @@
  * next version. From v1 to v2:
  * 1. Page 1: the rent goes from "twelve" to "fifteen" hundred dollars, and
  *    pets go from "allowed" to "not allowed" (a word put in).
- * 2. Page 2: the sentence about a parking space is taken out, and the
- *    closing line uses curly quotes where v1 has straight ones (no change).
+ * 2. Page 2: the sentence about a parking space is taken out, the closing
+ *    line uses curly quotes where v1 has straight ones, and "agreement" is
+ *    split by a hyphen across two lines in v1 but not in v2 (neither a change).
  */
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -36,11 +37,14 @@ const first = (rent, pets) => [
   'due on the first day of each month.',
   `Pets are ${pets} in the flat.`,
 ]
-const second = (parking, quote) => [
+const second = (parking, quote, split) => [
   'The lease runs for twelve months.',
   ...(parking ? ['The tenant may use parking space 4.'] : []),
+  ...(split
+    ? ['Both parties make this agree-', 'ment in good faith.']
+    : ['Both parties make this agreement', 'in good faith.']),
   `Signed by both parties as ${quote}.`,
 ]
 
-await make([first('twelve', 'allowed'), second(true, '"agreed"')], 'lease-v1')
+await make([first('twelve', 'allowed'), second(true, '"agreed"', true)], 'lease-v1')
 await make([first('fifteen', 'not allowed'), second(false, '“agreed”')], 'lease-v2')

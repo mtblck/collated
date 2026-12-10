@@ -1,4 +1,4 @@
-import type { DiffWord } from '../core/pdfDiff'
+import { joinHyphens, type DiffWord } from '../core/pdfDiff'
 import { runBox, toFractions, wordsOf } from '../core/leaks'
 import { loadPdfJs } from './importPdf'
 
@@ -27,28 +27,39 @@ export const readPdfWords = async (bytes: Uint8Array): Promise<PdfWords> => {
   const { pdfjs, task, pdf } = await open(bytes)
   try {
     const words: DiffWord[] = []
+    /** Whether each word ends its line, for words a hyphen split across two. */
+    const lineEnd: boolean[] = []
     for (let index = 0; index < pdf.numPages; index += 1) {
       const page = await pdf.getPage(index + 1)
       try {
         const viewport = page.getViewport({ scale: 1 })
         const content = await page.getTextContent()
         for (const item of content.items) {
-          if (!('str' in item) || !item.str.trim()) continue
+          if (!('str' in item) || !item.str.trim()) {
+            // pdf.js often marks a line's end on an empty item of its own.
+            if ('hasEOL' in item && item.hasEOL && lineEnd.length > 0)
+              lineEnd[lineEnd.length - 1] = true
+            continue
+          }
           const tx = pdfjs.Util.transform(viewport.transform, item.transform)
-          for (const word of wordsOf(item.str)) {
+          const found = wordsOf(item.str)
+          found.forEach((word, i) => {
             const box = runBox(tx, item.width, word.from, word.to)
             words.push({
               text: word.text,
               page: index,
               box: toFractions(box, viewport.width, viewport.height, 0.1),
             })
-          }
+            lineEnd.push(i === found.length - 1 && item.hasEOL)
+          })
         }
+        // A page's last word ends its line too.
+        if (lineEnd.length > 0) lineEnd[lineEnd.length - 1] = true
       } finally {
         page.cleanup()
       }
     }
-    return { pages: pdf.numPages, words }
+    return { pages: pdf.numPages, words: joinHyphens(words, lineEnd) }
   } finally {
     void task.destroy()
   }

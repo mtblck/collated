@@ -174,6 +174,37 @@ describe('Compare two PDFs (#217)', () => {
     expect(within(screen.getByRole('dialog')).queryByRole('list')).toBeNull()
   })
 
+  it('compares again when it was closed before it finished', async () => {
+    const held: (() => void)[] = []
+    const props = {
+      onClose: vi.fn(),
+      files: [file('a', 'v1.pdf'), file('b', 'v2.pdf')],
+      readWords: vi.fn(
+        (id: string) =>
+          new Promise<{ pages: number; words: DiffWord[] }>((resolve) => {
+            held.push(() => {
+              resolve({ pages: 2, words: words(TEXT[id] ?? '') })
+            })
+          }),
+      ),
+      drawPage: vi.fn(() => Promise.resolve({ blob: new Blob(['png']), width: 600, height: 800 })),
+      onAddFiles: vi.fn(),
+    }
+    const view = render(<PdfCompare open {...props} />)
+    expect(summary()).toBe('Comparing…')
+    view.rerender(<PdfCompare open={false} {...props} />)
+    view.rerender(<PdfCompare open {...props} />)
+    await act(async () => {
+      for (const go of held) go()
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(summary()).toBe('2 changes on 2 pages of the newer version.')
+    })
+    // Each file was read once, not again on reopening.
+    expect(props.readWords).toHaveBeenCalledTimes(2)
+  })
+
   it('words where each change is and what they come to', () => {
     const change = { removed: [], added: [], olderPage: 1, newerPage: 2 }
     expect(changePlace(change)).toBe('Page 3 (page 2 before)')

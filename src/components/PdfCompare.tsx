@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import {
   bandAround,
+  changeBoxes,
   compareWords,
   wordsText,
   type Band,
@@ -149,7 +150,13 @@ export const PdfCompare = ({
   const ready = shown && older !== '' && newer !== '' && older !== newer
   useEffect(() => {
     if (!ready) return
-    if (result?.key === key && result.result.kind !== 'failed') return
+    // A finished result stands; one that failed or was cut off by closing is tried again.
+    if (
+      result?.key === key &&
+      result.result.kind !== 'failed' &&
+      result.result.kind !== 'comparing'
+    )
+      return
     let live = true
     setResult({ key, result: { kind: 'comparing' } })
     setChosen(0)
@@ -201,9 +208,9 @@ export const PdfCompare = ({
     const draw = (bytesId: string, page: number, side: 'older' | 'newer') =>
       drawPage(bytesId, page).then(
         ({ blob, width, height }) => {
+          if (!live) return
           const url = URL.createObjectURL(blob)
           urls.push(url)
-          if (!live) return
           setDrawn((d) => (d?.key === drawKey ? { ...d, [side]: { url, width, height } } : d))
         },
         (error: unknown) => {
@@ -224,8 +231,8 @@ export const PdfCompare = ({
 
   // The strip round the change, or whole pages.
   const [whole, setWhole] = useState(false)
-  const bandFor = (mine: readonly DiffWord[], theirs: readonly DiffWord[]) =>
-    whole ? null : (bandAround(mine) ?? bandAround(theirs) ?? { top: 0, bottom: 0.3 })
+  const bandFor = (side: 'older' | 'newer') =>
+    whole || !change ? null : (bandAround(changeBoxes(change, side)) ?? { top: 0, bottom: 0.3 })
 
   const view = useRef<HTMLDivElement>(null)
   const choose = (i: number) => {
@@ -352,7 +359,7 @@ export const PdfCompare = ({
               words={onPage('removed', change.olderPage)}
               chosen={change.removed}
               drawn={pictures?.older ?? null}
-              band={bandFor(change.removed, change.added)}
+              band={bandFor('older')}
             />
             <Marked
               label="Newer"
@@ -361,7 +368,7 @@ export const PdfCompare = ({
               words={onPage('added', change.newerPage)}
               chosen={change.added}
               drawn={pictures?.newer ?? null}
-              band={bandFor(change.added, change.removed)}
+              band={bandFor('newer')}
             />
           </div>
         )}

@@ -1076,7 +1076,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'Which one is the older version?',
         answer:
-          'The first one you add, unless you choose otherwise: pick each under Older version and Newer version, or use Swap.',
+          'The first PDF in your document, and the second is the newer one, unless you choose otherwise: pick each under Older version and Newer version, or use Swap.',
       },
     ],
     guide: { slug: 'comparing', label: 'Comparing two PDFs' },

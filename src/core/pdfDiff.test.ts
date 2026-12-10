@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   bandAround,
+  changeBoxes,
   changedPages,
   compareWords,
   editScript,
+  joinHyphens,
   wordKey,
   wordsText,
   type DiffWord,
@@ -115,14 +117,50 @@ describe('comparing two versions word by word (#217)', () => {
       page: 0,
       box: { x0: 0.1, y0, x1: 0.2, y1 },
     })
-    expect(bandAround([])).toBeNull()
-    const mid = bandAround([at(0.5, 0.52)])
+    const band = (words: DiffWord[]) => bandAround(words.map((w) => w.box))
+    expect(band([])).toBeNull()
+    const mid = band([at(0.5, 0.52)])
     expect(mid?.top).toBeCloseTo(0.4)
     expect(mid?.bottom).toBeCloseTo(0.62)
-    expect(bandAround([at(0.01, 0.03)])).toEqual({ top: 0, bottom: expect.closeTo(0.22) as number })
-    expect(bandAround([at(0.97, 0.99)])).toEqual({ top: expect.closeTo(0.78) as number, bottom: 1 })
-    const tall = bandAround([at(0.2, 0.22), at(0.7, 0.72)])
+    expect(band([at(0.01, 0.03)])).toEqual({ top: 0, bottom: expect.closeTo(0.22) as number })
+    expect(band([at(0.97, 0.99)])).toEqual({ top: expect.closeTo(0.78) as number, bottom: 1 })
+    const tall = band([at(0.2, 0.22), at(0.7, 0.72)])
     expect(tall?.top).toBeCloseTo(0.14)
     expect(tall?.bottom).toBeCloseTo(0.78)
+  })
+
+  it('joins words a line-end hyphen split, and matches hyphened words to joined ones', () => {
+    const split = words('the agree- ment holds')
+    expect(joinHyphens(split, [false, true, false, false]).map((w) => w.text)).toEqual([
+      'the',
+      'agreement',
+      'holds',
+    ])
+    // Not at a line's end, or before a number, it stays as it is.
+    expect(joinHyphens(split, [false, false, false, false])).toHaveLength(4)
+    expect(joinHyphens(words('pages 1- 2'), [false, true, false])).toHaveLength(3)
+    expect(wordKey('well-known')).toBe(wordKey('wellknown'))
+  })
+
+  it('places a change with no words on one side by the word before it there', () => {
+    const at = (text: string, page: number, y: number): DiffWord => ({
+      text,
+      page,
+      box: { x0: 0.1, y0: y, x1: 0.2, y1: y + 0.02 },
+    })
+    const [change] =
+      compareWords(
+        [at('keep', 0, 0.9), at('gone', 1, 0.1), at('end', 1, 0.2)],
+        [at('keep', 0, 0.9), at('end', 0, 0.95)],
+      ) ?? []
+    expect(change).toBeDefined()
+    if (!change) return
+    expect(changeBoxes(change, 'older')).toEqual([at('gone', 1, 0.1).box])
+    // The newer version has nothing of its own: the word before, at the foot of page 1.
+    expect(change.newerPage).toBe(0)
+    expect(changeBoxes(change, 'newer')).toEqual([at('keep', 0, 0.9).box])
+    // A change at the very start has nothing before it.
+    const [first] = compareWords([at('a', 0, 0.1)], [at('b', 0, 0.1)]) ?? []
+    expect(first && changeBoxes({ ...first, added: [] }, 'newer')).toEqual([])
   })
 })
