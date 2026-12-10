@@ -6504,7 +6504,8 @@ for (const [label, viewport] of [
       JSON.stringify(shown) ===
         JSON.stringify(['/digitally-sign-pdf/', '/password-protect-pdf/', '/unlock-pdf/']) &&
         status === `3 of ${String(tools)} tools match` &&
-        (await p.locator('main h2:visible').count()) === 1,
+        // Sign and Protect.
+        (await p.locator('main h2:visible').count()) === 2,
       `typing narrows the tools and their groups, and says how many match, ${size}`,
       `${JSON.stringify(shown)} ${String(status)}`,
     )
