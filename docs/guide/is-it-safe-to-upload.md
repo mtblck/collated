@@ -31,6 +31,6 @@ Neither problem needs a careless user: in the first, people used the site as int
 
 ## How Collated handles your files
 
-Collated does all its work in your browser. Your files are read and written on your device and never uploaded, and its security policy lets the page talk only to its own site. You need no account, and once it's loaded it works offline. **What this page has sent**, in the **More** menu, keeps a running tally of every request the page makes: 0 bytes of your files. The code is [open source](https://github.com/mtblck/collated).
+Collated does all its work in your browser. Your files are read and written on your device and never uploaded, and its security policy lets the page talk only to its own site. You need no account, and once it's loaded it works offline. **What this page has sent**, in the **More** menu, keeps a running tally of every request the page makes from the moment you add your first page: 0 bytes of your files. The code is [open source](https://github.com/mtblck/collated).
 
 It also helps with what goes inside the file: [blacked-out areas are removed, not covered](privacy-and-security.md#what-goes-into-the-pdf), **Check for hidden text** finds words still hiding under black boxes, and **What's hidden in your files** lists what your files carry besides what shows, such as a photo's location. See [Privacy and security](privacy-and-security.md) for the detail, and [Collated and the upload sites](compare.md) for how it compares.

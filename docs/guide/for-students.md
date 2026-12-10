@@ -5,7 +5,7 @@ order: 16
 
 # PDF tools for students
 
-Assignments, worksheets and handwritten notes often need to go in as one PDF, by a deadline, under the portal's size limit. Collated works in your browser on a phone, tablet or laptop, with no account and no limit on how often you use it, and it works offline once it's loaded.
+Assignments, worksheets and handwritten notes often need to go in as one PDF, by a deadline, under the portal's size limit. Collated works in your browser on a phone, tablet or laptop, with no account and no limit on how often you use it, and once it's loaded it works offline (HEIC photos and searchable text after you've used them once online).
 
 - **Turn photos of your work into one PDF.** Take a photo of each page, or use **Scan pages** to find and straighten each sheet as you go, then drag the pages into order and export. See [Scan to PDF](/scan-to-pdf/), [JPG to PDF](/jpg-to-pdf/) and, for iPhone photos, [HEIC to PDF](/heic-to-pdf/).
 - **Make it readable.** Crop each photo to the paper and choose the **B&W** filter for handwriting. See [Crop a photo of a document](/crop-document-photo/).

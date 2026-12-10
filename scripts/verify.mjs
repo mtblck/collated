@@ -7367,7 +7367,8 @@ for (const width of [375, 390]) {
       [...document.querySelectorAll('main a, main button, main summary')]
         .filter((el) => {
           const r = el.getBoundingClientRect()
-          return r.width > 1 && r.height > 1 && (r.width < 24 || r.height < 24)
+          const shown = r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'
+          return shown && (r.width < 24 || r.height < 24)
         })
         .map((el) => {
           const r = el.getBoundingClientRect()
