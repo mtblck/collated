@@ -4,6 +4,7 @@ import { cx } from './cx'
 import { Button } from './controls'
 import {
   InterleaveIcon,
+  LockIcon,
   MoonIcon,
   MoreIcon,
   PageIcon,
@@ -54,7 +55,7 @@ const Group = ({ label, children }: { label: string; children: ReactNode }) => (
 
 /**
  * Everything the toolbar doesn't need on show: Insert blank page, whole-document rotation,
- * auto-rotate and the check for hidden text, page order (interleave, reverse, sort), Start over, the theme, and links out. A disclosure (a popover of ordinary buttons and
+ * auto-rotate, the check for hidden text and the hidden-data report, page order (interleave, reverse, sort), Start over, the theme, and links out. A disclosure (a popover of ordinary buttons and
  * links, Tab to move), not an ARIA menu: menus promise arrow-key behaviour
  * and roles screen readers treat differently, for no gain here.
  */
@@ -74,6 +75,7 @@ export const MoreMenu = ({
   onKeepWork,
   onShowSent,
   onCheckLeaks,
+  onShowHidden,
   large = false,
 }: {
   pageCount: number
@@ -100,6 +102,8 @@ export const MoreMenu = ({
   onShowSent: () => void
   /** Opens the check for hidden text in PDF pages (#209). */
   onCheckLeaks: () => void
+  /** Opens the report on what the files carry besides what shows (#210). */
+  onShowHidden: () => void
   /** A full 44 px touch target (the phone's header). */
   large?: boolean
 }) => {
@@ -218,6 +222,25 @@ export const MoreMenu = ({
             <p id={`${id}-leaks-help`} className="px-3 pb-1 text-xs text-ink-muted">
               Finds text in PDF pages that can’t be seen but can still be copied, like words under a
               black box.
+            </p>
+            <button
+              type="button"
+              className={ITEM}
+              aria-haspopup="dialog"
+              aria-describedby={`${id}-hidden-help`}
+              {...(pageCount === 0 ? { 'aria-disabled': true } : {})}
+              onClick={(event) => {
+                if (pageCount === 0) return
+                closeOwnPopover(event.currentTarget)
+                onShowHidden()
+              }}
+            >
+              <LockIcon width={18} height={18} className="text-ink-muted" />
+              What’s hidden in your files
+            </button>
+            <p id={`${id}-hidden-help`} className="px-3 pb-1 text-xs text-ink-muted">
+              Author, comments, attachments, photo location: what your files carry and what the PDF
+              you export leaves out.
             </p>
           </Group>
           <Group label="Page order">

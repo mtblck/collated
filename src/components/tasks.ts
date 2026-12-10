@@ -31,6 +31,8 @@ export type TaskReady =
   | 'booklet'
   /** The check for hidden text opens on the pages just added (#209). */
   | 'check'
+  /** The report on what the files carry besides what shows opens (#210). */
+  | 'hidden'
 
 /** A question and its answer, as a task page shows it. */
 export interface Question {
@@ -880,6 +882,7 @@ export const TASKS: readonly Task[] = [
     action: 'Choose files to clean',
     steps: [
       'Choose the PDF or photos, or drop them on the page.',
+      'A report opens showing what each file carries besides what shows, such as the author, comments or where a photo was taken, and what the new copy has instead.',
       'Check the pages: what you see is what will be saved.',
       'Give the file a title under Title & filename in Export if you want one, or leave it empty.',
       'Choose Export to save the clean copy.',
@@ -888,6 +891,7 @@ export const TASKS: readonly Task[] = [
       'Photos lose their camera details, time and GPS location; the picture itself is unchanged.',
       'From PDFs, the original’s metadata, comment text, attachments, scripts and form data are left out.',
       'The new file names Collated as the tool that made it, with the date but not the time.',
+      'You can open the report again any time from the More menu: What’s hidden in your files.',
     ],
     questions: [
       {
@@ -903,6 +907,7 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'privacy-and-security', label: 'Privacy and security' },
     drop: 'Drop the files to clean here',
+    ready: 'hidden',
     related: ['redact-pdf', 'flatten-pdf', 'password-protect-pdf'],
   },
   {
