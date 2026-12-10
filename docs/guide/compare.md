@@ -7,7 +7,7 @@ order: 13
 
 _Checked December 2026._
 
-Most free PDF sites work by uploading your files to their servers, doing the job there and keeping a copy for a while so you can download the result. Collated does the job in your browser instead, so your files never leave your device. Here is how that compares, in the services' own words, with a link to each page we read. Their plans and policies change, so follow the links for the current terms.
+Most free PDF sites work by uploading your files to their servers, doing the job there and keeping a copy for a while so you can download the result. Collated does the job in your browser instead, so your files never leave your device. Here is how that compares, from what each service says on its own pages, with a link to each page we read. Their plans and policies change, so follow the links for the current terms.
 
 ## Collated
 
@@ -15,7 +15,7 @@ Most free PDF sites work by uploading your files to their servers, doing the job
 - **Copies on a server:** none, because none is sent.
 - **Free use:** every feature, with no daily, hourly or per-task limit. Each picture can be up to 100 megapixels and each PDF or TIFF up to 500 pages (see [Adding pages](adding-pages.md#limits)).
 - **Account:** none.
-- **Offline:** once loaded, it works without a connection, in the same browser tab or installed as an app.
+- **Offline:** once loaded, it works without a connection, in the browser or installed as an app. HEIC photos, TIFF scans and searchable text work offline once you've used them online once.
 - **Source code:** [open source](https://github.com/mtblck/collated), under the MIT licence.
 
 ## iLovePDF
@@ -57,4 +57,4 @@ The upload sites do some things Collated can't yet. If you need one of these tod
 
 ## About the names
 
-iLovePDF, Smallpdf, PDF24 and Sejda are trademarks of their owners. Collated isn't affiliated with any of them, and this page quotes only what their own pages say. If something here is out of date, please [tell us](https://github.com/mtblck/collated/issues).
+iLovePDF, Smallpdf, PDF24 and Sejda are trademarks of their owners. Collated isn't affiliated with any of them, and this page says only what their own pages say, linked where it says it. If something here is out of date, please [tell us](https://github.com/mtblck/collated/issues).

@@ -237,8 +237,8 @@ const pageText = (spec: PageSpec) => {
       .split(/\n\s*\n/)
       .map((block) => block.trim())
       .find(
-        // A sentence: not a heading, the date line, a table or a list.
-        (block) => block && !/^(#|\||[-*] |\d+\. |[*_]Last updated)/.test(block),
+        // A sentence: not a heading, a date line, a table or a list.
+        (block) => block && !/^(#|\||[-*] |\d+\. |[*_](Last updated|Checked) )/.test(block),
       )
       ?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`]/g, '')

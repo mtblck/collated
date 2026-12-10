@@ -264,6 +264,7 @@ describe('Comparison page (#205)', () => {
 
   it('is dated, and every link out goes to the service it describes or to Collated', () => {
     expect(body).toMatch(/Checked [A-Z][a-z]+ 20\d\d/)
+    expect(html).not.toMatch(/name="description" content="Checked/)
     const out = [...body.matchAll(/href="(https:[^"]+)"/g)].map(
       ([, href = '']) => new URL(href).host,
     )
