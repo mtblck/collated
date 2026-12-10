@@ -28,6 +28,8 @@ export const PRIVACY_URL = `${BASE}privacy/`
 /** How to check that files never leave the device (#200). */
 export const CHECK_URL = `${DOCS_URL}check-it-yourself/`
 export const TERMS_URL = `${BASE}terms/`
+/** The privacy notice's section on counting (#199). */
+export const COUNTED_URL = `${PRIVACY_URL}#what-we-count-and-why`
 
 export interface FooterLink {
   label: string

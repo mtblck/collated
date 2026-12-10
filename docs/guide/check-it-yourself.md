@@ -9,7 +9,9 @@ Collated says your files never leave your device. You don't have to take our wor
 
 ## Watch what the page sends
 
-Your browser's developer tools list every request a page makes.
+Collated keeps its own tally as you work: choose **What this page has sent** in the **More** menu (on a wide screen, the **Your files sent** badge at the top right). It counts the requests the page makes from the moment you add your first page, in three kinds: your files (0 bytes), anonymous counts, and Collated's own files as it loads them. If it ever sees a request it doesn't recognise, it says so and names where it went instead of showing 0 bytes. It reads only each request's address, never what's in it.
+
+That tally is Collated's own word, though. Your browser's developer tools list every request a page makes, independently of it.
 
 1. On a computer, open [Collated](/) in Chrome, Edge or Firefox and press **F12** (on a Mac, **Option-Command-I**). In Safari, first turn on **Show features for web developers** in **Settings › Advanced**, then press **Option-Command-I**.
 2. Choose the **Network** tab, and tick **Preserve log** (in Firefox, **Persist Logs** in its settings menu).

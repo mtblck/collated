@@ -56,6 +56,7 @@ export const DocumentBar = ({
   onStartOver,
   keepWork,
   onKeepWork,
+  onShowSent,
   busy = false,
   onAdd,
   onTakePhoto,
@@ -96,6 +97,7 @@ export const DocumentBar = ({
   /** Whether the document is kept on this device across a reload. */
   keepWork: boolean
   onKeepWork: (keep: boolean) => void
+  onShowSent: () => void
   /** Importing, straightening or auto-rotating: Start over waits (export is `exporting`). */
   busy?: boolean
   onAdd: () => void
@@ -182,6 +184,7 @@ export const DocumentBar = ({
       onStartOver={onStartOver}
       keepWork={keepWork}
       onKeepWork={onKeepWork}
+      onShowSent={onShowSent}
       large={part === 'top'}
     />
   )

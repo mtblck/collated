@@ -11,6 +11,8 @@ Collated is a web page that does all its work in your browser. There is no serve
 
 What the site does download, the first time you need it: the code that reads PDFs, HEIC photos and TIFF scans, the 4 MB of text-recognition data for searchable text, and the 6 MB that Auto-rotate pages uses to tell which way up a page is. These come from Collated's own site, and the host can see they were fetched, but not what you used them on.
 
+While you work, **What this page has sent** in the **More** menu (the **Your files sent** badge on a wide screen) shows the requests the page has made since you added your first page: 0 bytes of your files, the anonymous counts, and Collated's own files.
+
 The [privacy notice](../privacy.md) has the full detail, including what is kept on your device, and [Check it yourself](check-it-yourself.md) shows how to see all this in your own browser.
 
 ## What goes into the PDF

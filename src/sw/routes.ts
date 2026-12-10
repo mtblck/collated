@@ -52,6 +52,24 @@ export const routeFor = (manifest: SwManifest, request: RequestInfo, origin: str
   return 'network'
 }
 
+/**
+ * The service worker tells the pages about each request it sees (#201,
+ * lib/sentLog.ts): its address and method only, never its body.
+ */
+export const SENT_MESSAGE = 'collated-sent'
+
+export interface SentReport {
+  type: typeof SENT_MESSAGE
+  url: string
+  method: string
+}
+
+/** The report for a request, or null for a page load (which starts a new page). */
+export const sentReport = (request: RequestInfo): SentReport | null =>
+  request.mode === 'navigate'
+    ? null
+    : { type: SENT_MESSAGE, url: request.url, method: request.method }
+
 /** The page the server answers any other address with, status 404 (#183). */
 export const NOT_FOUND_PAGE = '/404.html'
 

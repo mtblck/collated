@@ -14,6 +14,7 @@ import {
   offlinePage,
   onDemandCache,
   routeFor,
+  sentReport,
   shellCache,
   staleCaches,
   type SwManifest,
@@ -29,12 +30,21 @@ interface ExtendableEvent extends Event {
 }
 interface FetchEvent extends ExtendableEvent {
   request: Request
+  clientId: string
   respondWith: (response: Promise<Response>) => void
+}
+interface WindowOrWorker {
+  type: 'window' | 'worker' | 'sharedworker'
+  postMessage: (message: unknown) => void
 }
 interface Scope {
   location: Location
   skipWaiting: () => Promise<void>
-  clients: { claim: () => Promise<void> }
+  clients: {
+    claim: () => Promise<void>
+    get: (id: string) => Promise<WindowOrWorker | undefined>
+    matchAll: (options: { type: 'window' }) => Promise<WindowOrWorker[]>
+  }
   addEventListener: ((type: 'install' | 'activate', fn: (e: ExtendableEvent) => void) => void) &
     ((type: 'fetch', fn: (e: FetchEvent) => void) => void)
 }
@@ -66,7 +76,25 @@ scope.addEventListener('activate', (event) => {
   )
 })
 
+/**
+ * Tells the page what it asked for (#201, ADR 0041): a page's own request
+ * goes to that page; a worker's (the OCR data, say) to every Collated window,
+ * since a worker's page can't be told apart. Address and method only.
+ */
+const report = async (event: FetchEvent) => {
+  const message = sentReport(event.request)
+  if (!message) return
+  const from = event.clientId ? await scope.clients.get(event.clientId) : undefined
+  // A page that's gone or not ready yet: nobody to tell, and never another tab.
+  if (!from) return
+  const to = from.type === 'window' ? [from] : await scope.clients.matchAll({ type: 'window' })
+  for (const client of to) client.postMessage(message)
+}
+
 scope.addEventListener('fetch', (event) => {
+  // Never holds up the request, and a failed report is no news; the worker
+  // stays awake until it's sent, even for a request it doesn't answer.
+  event.waitUntil(report(event).catch(() => undefined))
   const route = routeFor(manifest, event.request, scope.location.origin)
   if (route === 'network') return
   event.respondWith(
