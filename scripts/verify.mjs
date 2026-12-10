@@ -7468,6 +7468,10 @@ for (const viewport of [
     await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     `nothing scrolls sideways with the form open, ${size}`,
   )
+  // The apply button turns from inactive to accent once the fields are read;
+  // let its colour transition finish before axe reads the contrast.
+  await dialog.locator('[data-form-apply]:not([aria-disabled="true"])').waitFor()
+  await p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
   await axe(p, `fill in the form, ${size}`)
   await name.fill('Łukasz')
   await tap(dialog.getByRole('button', { name: 'Fill in 1 answer' }))
