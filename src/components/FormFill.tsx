@@ -20,12 +20,15 @@ export const FormFill = ({
   open: shown,
   fileName,
   fields,
+  pageNames,
   failed,
   onApply,
   onClose,
 }: {
   open: boolean
   fileName: string
+  /** The heading for each of the file's pages (zero-based) in the document: its place there. */
+  pageNames: ReadonlyMap<number, string>
   /** Null while the form is read. */
   fields: readonly FormField[] | null
   /** The form couldn't be read. */
@@ -62,14 +65,16 @@ export const FormFill = ({
     setError('')
   }
   const changed = fields ? changedFields(fields, answers).length : 0
-  const pages = [...new Set((fields ?? []).map((f) => f.pages[0] ?? 0))].sort((a, b) => a - b)
+  // Each field under the first of its pages that's in the document.
+  const home = (f: FormField) => f.pages.find((p) => pageNames.has(p)) ?? f.pages[0] ?? 0
+  const pages = [...new Set((fields ?? []).map(home))].sort((a, b) => a - b)
 
   const input = (field: FormField, index: number) => {
     const fid = fieldId(id, index)
     const value = answerOf(field, answers)
     const note = field.readOnly ? (
       <p id={`${fid}-note`} className="text-xs text-ink-muted">
-        The form doesn’t let this be changed.
+        This can’t be changed here.
       </p>
     ) : null
     const described = field.readOnly ? { 'aria-describedby': `${fid}-note` } : {}
@@ -154,18 +159,6 @@ export const FormFill = ({
                 {option.label}
               </label>
             ))}
-            {!field.readOnly && value !== '' && (
-              <Button
-                size="sm"
-                variant="quiet"
-                className="self-start"
-                onClick={() => {
-                  set(field.name, '')
-                }}
-              >
-                Clear choice
-              </Button>
-            )}
             {note}
           </fieldset>
         )
@@ -230,6 +223,10 @@ export const FormFill = ({
     <dialog
       ref={dialog}
       onClose={onClose}
+      onCancel={(event) => {
+        // Esc waits while the answers are being written, as Cancel does.
+        if (busy) event.preventDefault()
+      }}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-help`}
       className="m-auto w-[min(32rem,calc(100vw-2rem))] rounded-2xl bg-paper p-0 text-ink shadow-panel backdrop:bg-black/50"
@@ -271,10 +268,10 @@ export const FormFill = ({
                 className="flex flex-col gap-4"
               >
                 <h3 id={`${id}-p${String(pdfPage)}`} className="label text-ink-faint">
-                  {`Page ${String(pdfPage + 1)}`}
+                  {pageNames.get(pdfPage) ?? `Page ${String(pdfPage + 1)}`}
                 </h3>
                 {fields.map((field, index) =>
-                  (field.pages[0] ?? 0) === pdfPage ? (
+                  home(field) === pdfPage ? (
                     <div key={field.name}>{input(field, index)}</div>
                   ) : null,
                 )}
@@ -289,7 +286,9 @@ export const FormFill = ({
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <Button onClick={onClose}>Cancel</Button>
+            <Button inactive={busy} onClick={onClose}>
+              Cancel
+            </Button>
             <Button
               type="submit"
               variant="primary"

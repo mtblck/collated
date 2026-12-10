@@ -1243,6 +1243,15 @@ describe('App', () => {
     expect(thumbs()).not.toEqual(filled)
   })
 
+  it('the form task says when the PDF has no form, instead of pointing at a missing button (#216)', async () => {
+    const { upload } = setup({ task: TASKS.find((t) => t.slug === 'fill-pdf-form') ?? null })
+    await upload('flat.pdf')
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('These pages have no form fields.')
+    })
+    expect(status()).not.toHaveTextContent('Choose Fill in the form')
+  })
+
   it('blacks out part of a page with the keyboard, undoably (#77)', async () => {
     const { user, upload } = setup()
     await upload('photo.jpg')

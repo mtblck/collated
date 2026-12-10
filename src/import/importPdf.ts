@@ -386,8 +386,11 @@ export const importPdf = async (
       const upright = page.getViewport({ scale: 1 })
       const thumb = await renderThumb(page, upright.width, upright.height)
       const name = pdf.numPages === 1 ? file.name : `${base} · p${index + 1}`
-      const form =
-        formFields([(await page.getAnnotations({ intent: 'display' })) as WidgetData[]]).length > 0
+      // A page whose annotations can't be read just offers no form.
+      const widgets = (await page
+        .getAnnotations({ intent: 'display' })
+        .catch(() => [])) as WidgetData[]
+      const form = formFields([widgets]).length > 0
       const thumbUrl = assetStore.thumbUrl(thumb)
       if (kept) {
         assets.push({

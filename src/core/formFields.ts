@@ -111,8 +111,20 @@ export const formFields = (pages: readonly (readonly WidgetData[])[]): FormField
             existing.options.push({ value: w.buttonValue, label: w.buttonValue })
           }
         }
-        // A check box ticked in any of its widgets is ticked.
-        if (existing.kind === 'check' && checked(w)) existing.value = true
+        if (existing.kind === 'check') {
+          // A check box ticked in any of its widgets is ticked.
+          if (checked(w)) existing.value = true
+          // Boxes sharing a name with different values (Yes and No) act as
+          // a choice that pdf.js can't save one box at a time: shown, not changed.
+          const first = existing.widgets[0]?.value
+          if (w.exportValue !== undefined && first !== undefined && w.exportValue !== first) {
+            existing.readOnly = true
+          }
+          existing.widgets[existing.widgets.length - 1] = {
+            id: w.id,
+            ...(w.exportValue ? { value: w.exportValue } : {}),
+          }
+        }
         continue
       }
       const base = {
@@ -131,7 +143,12 @@ export const formFields = (pages: readonly (readonly WidgetData[])[]): FormField
           ...(w.maxLen && w.maxLen > 0 ? { maxLength: w.maxLen } : {}),
         })
       } else if (kind === 'check') {
-        fields.set(w.fieldName, { ...base, kind, widgets: [{ id: w.id }], value: checked(w) })
+        fields.set(w.fieldName, {
+          ...base,
+          kind,
+          widgets: [{ id: w.id, ...(w.exportValue ? { value: w.exportValue } : {}) }],
+          value: checked(w),
+        })
       } else if (kind === 'radio') {
         const value = w.buttonValue ?? ''
         fields.set(w.fieldName, {

@@ -49,9 +49,11 @@ export const filledBytes = async (
   for (const { id, value } of storageValues(fields, answers)) {
     pdf.annotationStorage.setValue(id, { value })
   }
+  const { length: original } = await pdf.getDownloadInfo()
   const saved = await pdf.saveDocument()
-  // The saved PDF is the original with an update after it: look only there.
-  const update = new TextDecoder('latin1').decode(saved.subarray(-Math.min(saved.length, 65536)))
+  // The saved PDF is the original with pdf.js's update after it: look only
+  // there, since a form may ask readers to draw its fields already.
+  const update = new TextDecoder('latin1').decode(saved.subarray(original))
   if (/\/NeedAppearances\s+true/.test(update)) {
     const odd = changedFields(fields, answers).flatMap((field) => {
       const answer = answerOf(field, answers)

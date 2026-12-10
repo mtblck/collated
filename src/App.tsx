@@ -699,6 +699,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       setImporting(null)
       if (generation.current !== started) return
       let ready: Task['ready']
+      /** The form task's PDF has no fields (#216): said instead of its button. */
+      let noForm = false
       if (added.length > 0) {
         trackOnce('files_added')
         const pageIds = added.map(() => deps.newId())
@@ -737,6 +739,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         act({ type: 'addPages', assets: tagged, pageIds, corners: cropped })
         // The form task (#216) starts on the first page with a form.
         const formAt = ready === 'form' ? tagged.findIndex((a) => a.form) : -1
+        noForm = ready === 'form' && formAt < 0
         const lead = pageIds[Math.max(0, formAt)]
         setSelection((current) => {
           const first = formAt >= 0 ? lead : pageIds[0]
@@ -745,7 +748,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
             : { ids: [first], anchor: first }
         })
         reportNext.current = (ready && CHECK_READY[ready]?.report) ?? null
-        const tool = ready && TOOL_READY[ready]
+        const tool = ready && !noForm ? TOOL_READY[ready] : undefined
         if (tool) {
           toolNext.current = tool.button
           // Read now: the import may have taken a while (a turned tablet).
@@ -763,7 +766,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       setStatus(
         [
           added.length > 0 && `Added ${plural(added.length, 'page')}.`,
-          ready && TOOL_READY[ready]?.status,
+          noForm
+            ? 'These pages have no form fields. Choose Sign this page to type on them instead.'
+            : ready && TOOL_READY[ready]?.status,
           ready && CHECK_READY[ready]?.status,
           failed.length > 0 && `${plural(failed.length, 'file')} could not be added.`,
         ]
@@ -1656,6 +1661,12 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     fields: FormField[] | null
     failed: boolean
   } | null>(null)
+  /** Counts each closing, so a fill that finishes after its dialog closed changes nothing. */
+  const formGenRef = useRef(0)
+  const closeForm = useCallback(() => {
+    formGenRef.current++
+    setForm(null)
+  }, [])
   /** The file's pages in the document, as asset ids by zero-based page. */
   const formPages = useCallback(
     (bytesId: string) => {
@@ -1696,7 +1707,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       if (!form) return
       const used = formPages(form.bytesId)
       const indexes = [...used.keys()]
+      const gen = formGenRef.current
       const filled = await deps.fillForm(assetStore.get(form.bytesId), answers, indexes)
+      // Closed meanwhile (the dialog waits, but the page may have gone): nothing changes.
+      if (formGenRef.current !== gen) return
       const bytesId = deps.newId()
       assetStore.putBytes(bytesId, filled.bytes)
       const replace: Record<string, Asset> = {}
@@ -1720,6 +1734,20 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     },
     [act, assets, deps, form, formPages],
   )
+  /** Each of the file's pages in the document named by its place there. */
+  const formPageNames = useMemo(() => {
+    const names = new Map<number, string>()
+    if (!form) return names
+    pages.forEach((page, i) => {
+      for (const slot of picturesOf(page)) {
+        const asset = assets[slot.assetId]
+        if (asset?.bytesId === form.bytesId && asset.pdfPage !== undefined) {
+          if (!names.has(asset.pdfPage)) names.set(asset.pdfPage, `Page ${String(i + 1)}`)
+        }
+      }
+    })
+    return names
+  }, [assets, form, pages])
 
   const inspectorActions = useMemo<InspectorActions | null>(() => {
     if (!selected) return null
@@ -2326,11 +2354,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         open={form !== null}
         fileName={form?.name ?? ''}
         fields={form?.fields ?? null}
+        pageNames={formPageNames}
         failed={form?.failed ?? false}
         onApply={fillForm}
-        onClose={() => {
-          setForm(null)
-        }}
+        onClose={closeForm}
       />
       <HiddenData
         open={hiddenOpen}

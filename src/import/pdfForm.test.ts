@@ -3,9 +3,9 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PDFDocument } from '@cantoo/pdf-lib'
+import { PDFBool, PDFDocument, PDFName } from '@cantoo/pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { changedFields, readableName, type FormField } from '../core/formFields'
+import { changedFields, formFields, readableName, type FormField } from '../core/formFields'
 import { buildPdf } from '../core/pdf'
 import { asset, page, settings } from '../../tests/helpers'
 import { FormFillError, fieldsOf, filledBytes } from './pdfForm'
@@ -123,6 +123,31 @@ describe('a PDF form (#216)', () => {
     const filling = filledBytes(pdf, fields, { 'applicant.full_name': 'Łukasz 王', notes: 'ok' })
     await expect(filling).rejects.toBeInstanceOf(FormFillError)
     await expect(filling).rejects.toThrow('Your full name (Ł 王)')
+  })
+
+  it('fills a form that already asks readers to draw its fields', async () => {
+    const doc = await PDFDocument.load(FORM)
+    doc.getForm().acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True)
+    const pdf = await open(await doc.save())
+    const filled = await filledBytes(pdf, await fieldsOf(pdf), { 'applicant.full_name': 'Ana' })
+    expect(
+      (await PDFDocument.load(filled)).getForm().getTextField('applicant.full_name').getText(),
+    ).toBe('Ana')
+  })
+
+  it('shows check boxes that share a name with different values, but leaves them be', () => {
+    const box = (id: string, exportValue: string, fieldValue = 'Off') => ({
+      id,
+      subtype: 'Widget',
+      fieldName: 'smoker',
+      fieldType: 'Btn',
+      checkBox: true,
+      exportValue,
+      fieldValue,
+    })
+    const [field] = formFields([[box('1R', 'Yes', 'No'), box('2R', 'No', 'No')]])
+    expect(field).toMatchObject({ kind: 'check', readOnly: true, value: true })
+    expect(changedFields(field ? [field] : [], { smoker: false })).toEqual([])
   })
 
   it('finds no fields in a PDF without a form', async () => {

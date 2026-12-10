@@ -7486,10 +7486,20 @@ for (const viewport of [
   await p.screenshot({ path: join(shots, `form-fill-${size}.png`) })
   await tap(dialog.getByRole('button', { name: 'Fill in 5 answers' }))
   await dialog.waitFor({ state: 'hidden', timeout: 30_000 })
-  check(
-    /Filled in the form in form\.pdf/.test((await p.locator('#status').textContent()) ?? ''),
-    `filling in says so, ${size}`,
-  )
+  const said = await p
+    .waitForFunction(
+      () =>
+        /Filled in the form in form(\.pdf)?\./.test(
+          document.getElementById('status')?.textContent ?? '',
+        ),
+      null,
+      { timeout: 10_000 },
+    )
+    .then(
+      () => true,
+      () => false,
+    )
+  check(said, `filling in says so, ${size}`, (await p.locator('#status').textContent()) ?? '')
   if (!phone) {
     await exportMenu(p).click()
     const panel = p.getByRole('dialog', { name: 'Export options' })
