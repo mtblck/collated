@@ -2,7 +2,6 @@
 import { buildWithin, compressionFor } from '../core/compression'
 import { buildPdf, type BuildInput } from '../core/pdf'
 import { NeedsDrawing } from '../core/pdfSanitize'
-import { signPdf } from '../core/pdfSign'
 import { unlockedCopy } from '../core/pdfUnlock'
 import { listPdfImages } from '../core/pdfImages'
 import { buildSplit } from '../core/splitBuild'
@@ -56,7 +55,10 @@ self.onmessage = async ({ data }: MessageEvent<ExportRequest | UnlockRequest | I
             },
           )
           // Signed last, so a size limit counts the signature (#220).
-          return data.sign ? signPdf(pdf, data.sign.id, data.sign.details) : pdf
+          if (!data.sign) return pdf
+          // PKI.js only for exports that sign (#220): its own chunk.
+          const { signPdf } = await import('../core/pdfSign')
+          return signPdf(pdf, data.sign.id, data.sign.details)
         },
         compressionFor(settings.quality),
         settings.maxBytes,
