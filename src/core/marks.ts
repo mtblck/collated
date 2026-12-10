@@ -2,6 +2,8 @@ import type { Layout } from './geometry'
 import type {
   Asset,
   DocState,
+  FieldKind,
+  FieldMark,
   ImageMark,
   LabelMark,
   Mark,
@@ -19,6 +21,8 @@ import { textWidth, unsupportedCharacters } from './watermark'
  * here; the preview draws them with CSS from `markBox`, the export with
  * pdf-lib from the same box, so both put them in the same place.
  */
+
+const FIELD_KINDS: readonly FieldKind[] = ['text', 'check', 'choice', 'signature']
 
 /** A mark turns at most this far either way: a signature sits on a line, not up a margin. */
 export const MARK_ANGLE_LIMIT = 30
@@ -54,6 +58,32 @@ export const LABEL_SIZE = 20
 /** The longest a stamp's words or date may be: a stamp, not a sentence. */
 export const LABEL_MAX_LENGTH = 40
 /** The stamps offered first (#213); anything else can be typed. */
+/** Field sizes (#219), fractions of the page's width: smallest and largest side. */
+export const FIELD_MIN_SIDE = 0.015
+export const FIELD_MAX_SIDE = 1
+/** A field's label (its name and description in the PDF), and a list's choices. */
+export const FIELD_LABEL_MAX_LENGTH = 80
+export const FIELD_OPTION_MAX_LENGTH = 80
+export const FIELD_OPTIONS_MAX = 50
+/** New fields' sizes, in points: width and height. */
+export const FIELD_SIZES: Record<FieldKind, { width: number; height: number }> = {
+  text: { width: 180, height: 20 },
+  check: { width: 14, height: 14 },
+  choice: { width: 140, height: 20 },
+  signature: { width: 180, height: 40 },
+}
+/** What each kind is called where people choose one. */
+export const FIELD_KIND_NAMES: Record<FieldKind, string> = {
+  text: 'Text box',
+  check: 'Tick box',
+  choice: 'List',
+  signature: 'Signature box',
+}
+/** The grey a field's box is drawn in, on the page and in the PDF (0 black, 1 white). */
+export const FIELD_GREY = 0.5
+/** Its stroke, in points. */
+export const FIELD_STROKE = 0.75
+
 export const LABEL_WORDS = ['Approved', 'Draft', 'Paid', 'Copy', 'Confidential'] as const
 
 /** The pens marks are drawn in: black ink first. */
@@ -70,6 +100,13 @@ const cleanColour = (hex: string) =>
 export const isImageMark = (mark: Mark): mark is ImageMark =>
   mark.kind === 'signature' || mark.kind === 'picture'
 
+/** Whether a mark is a fillable form field (#219) rather than something drawn on the page. */
+export const isFieldMark = (mark: Mark): mark is FieldMark => mark.kind === 'field'
+
+/** Whether a mark has a colour of its own (text, stamps, ticks and crosses). */
+export const hasColour = (mark: Mark): mark is TextMark | StampMark | LabelMark =>
+  !isImageMark(mark) && !isFieldMark(mark)
+
 /** Whether a mark's size is a font size (text and rubber stamps) rather than a width. */
 const isSized = (mark: Mark): mark is TextMark | LabelMark =>
   mark.kind === 'text' || mark.kind === 'label'
@@ -83,11 +120,22 @@ export const sizeLimits = (mark: Pick<Mark, 'kind'>) =>
     ? { min: TEXT_MIN_SIZE, max: TEXT_MAX_SIZE }
     : mark.kind === 'signature' || mark.kind === 'picture'
       ? { min: MARK_MIN_WIDTH, max: MARK_MAX_WIDTH }
-      : { min: STAMP_MIN_WIDTH, max: STAMP_MAX_WIDTH }
+      : mark.kind === 'field'
+        ? { min: FIELD_MIN_SIDE, max: FIELD_MAX_SIDE }
+        : { min: STAMP_MIN_WIDTH, max: STAMP_MAX_WIDTH }
 
 /** The mark at another size (cleaned by `cleanMark`). */
-export const withSize = (mark: Mark, size: number): Mark =>
-  isSized(mark) ? { ...mark, size } : { ...mark, width: size }
+export const withSize = (mark: Mark, size: number): Mark => {
+  if (isSized(mark)) return { ...mark, size }
+  // A field keeps its shape: both sides scale, and neither passes its limits.
+  if (isFieldMark(mark)) {
+    const big = Math.max(mark.width, mark.height)
+    const small = Math.min(mark.width, mark.height)
+    const factor = clamp(size / mark.width, FIELD_MIN_SIDE / small, FIELD_MAX_SIDE / big)
+    return { ...mark, width: mark.width * factor, height: mark.height * factor }
+  }
+  return { ...mark, width: size }
+}
 
 /** A stamp's words or date: composed, on one line, and not too long. */
 const oneLine = (text: string) =>
@@ -126,6 +174,25 @@ export const cleanMark = <M extends Mark>(mark: M): M => {
       date,
       size: clamp(mark.size, min, Math.max(min, Math.min(max, 1 / Math.max(1e-9, across)))),
       colour: cleanColour(mark.colour),
+    })
+  }
+  if (mark.kind === 'field') {
+    const words = (text: string, most: number) =>
+      Array.from(text.normalize('NFC').replace(/\s+/g, ' ').trim()).slice(0, most).join('')
+    const options = [
+      ...new Set(mark.options.map((o) => words(o, FIELD_OPTION_MAX_LENGTH)).filter(Boolean)),
+    ].slice(0, FIELD_OPTIONS_MAX)
+    const field = FIELD_KINDS.includes(mark.field) ? mark.field : 'text'
+    return clean({
+      ...mark,
+      ...place,
+      angle: 0,
+      field,
+      label: words(mark.label, FIELD_LABEL_MAX_LENGTH),
+      width: clamp(mark.width, min, max),
+      height: clamp(mark.height, min, max),
+      multiline: field === 'text' && mark.multiline,
+      options,
     })
   }
   const width = clamp(mark.width, min, max)
@@ -285,6 +352,7 @@ export function markBox(
   page: { width: number; height: number },
   asset?: Pick<Asset, 'width' | 'height'>,
 ): Layout['image'] | null {
+  if (isFieldMark(mark)) return fieldBox(mark, page)
   if (!isImageMark(mark)) return vectorMark(mark, page).box
   const width = mark.width * page.width
   if (!asset) return null
@@ -318,6 +386,18 @@ export type VectorMark =
     }
 
 /** A text or stamp mark ready to draw on a page of `page` points. */
+/** Where a form field (#219) goes on a page of `page` points, like `markBox` (never turned). */
+export const fieldBox = (
+  mark: FieldMark,
+  page: { width: number; height: number },
+): Layout['image'] => ({
+  cx: mark.x * page.width,
+  cy: mark.y * page.height,
+  rotation: 0,
+  width: mark.width * page.width,
+  height: mark.height * page.width,
+})
+
 export const vectorMark = (
   mark: TextMark | StampMark | LabelMark,
   page: { width: number; height: number },
@@ -342,7 +422,10 @@ export const vectorMark = (
 
 /** A mark ready to draw: a picture and its box, or text and strokes. */
 export type PlacedMark = { id: string } & (
-  { kind: 'image'; src: string; box: Layout['image'] } | VectorMark
+  | { kind: 'image'; src: string; box: Layout['image'] }
+  | VectorMark
+  /** A form field's empty box (#219), as the PDF's field draws it before it's filled in. */
+  | { kind: 'field'; box: Layout['image']; field: FieldKind }
 )
 
 /** A page's marks as the preview draws them; signatures whose picture is missing are left out. */
@@ -352,6 +435,9 @@ export const placedMarks = (
   assets: Readonly<Record<string, Pick<Asset, 'width' | 'height' | 'thumbUrl'> | undefined>>,
 ): PlacedMark[] =>
   (page.marks ?? []).flatMap((mark): PlacedMark[] => {
+    if (isFieldMark(mark)) {
+      return [{ id: mark.id, kind: 'field', box: fieldBox(mark, size), field: mark.field }]
+    }
     if (!isImageMark(mark)) return [{ id: mark.id, ...vectorMark(mark, size) }]
     const asset = assets[mark.assetId]
     const box = markBox(mark, size, asset)
@@ -464,6 +550,51 @@ export const newStamp = (
     width: STAMP_WIDTH / Math.max(1, page.width),
     colour,
   })
+
+/**
+ * A new form field (#219): its kind's usual size in points (never more than
+ * most of the page), level, its middle at `at`, asking nothing until it's
+ * given a label.
+ */
+export const newField = (
+  id: string,
+  field: FieldKind,
+  page: { width: number },
+  at: { x: number; y: number },
+): FieldMark => {
+  const pageWidth = Math.max(1, page.width)
+  const size = FIELD_SIZES[field]
+  return cleanMark({
+    id,
+    kind: 'field',
+    field,
+    label: '',
+    x: at.x,
+    y: at.y,
+    angle: 0,
+    width: Math.min(0.8, size.width / pageWidth),
+    height: Math.min(0.8, size.height / pageWidth),
+    multiline: false,
+    options: [],
+  })
+}
+
+/** A field made another kind, keeping its place, label and choices; a tick box takes its own size. */
+export const asFieldKind = (
+  mark: FieldMark,
+  field: FieldKind,
+  page: { width: number },
+): FieldMark => {
+  if (mark.field === field) return mark
+  const fresh = newField(mark.id, field, page, mark)
+  const keepWidth = field !== 'check' && mark.field !== 'check'
+  return cleanMark({
+    ...fresh,
+    label: mark.label,
+    options: mark.options,
+    width: keepWidth ? mark.width : fresh.width,
+  })
+}
 
 /**
  * Today's date as the person's device writes it, in characters the text's

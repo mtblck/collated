@@ -70,6 +70,7 @@ export const SignSection = ({
         {count === 0 && (
           <Button
             className="flex-1"
+            data-fill-start
             onClick={() => {
               setEditing('fill')
             }}

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import type { SheetLayout } from '../core/geometry'
-import { STAMP_STROKE, type PlacedMark } from '../core/marks'
+import { FIELD_GREY, FIELD_STROKE, STAMP_STROKE, type PlacedMark } from '../core/marks'
 import type { Quad } from '../core/perspective'
 import { NUMBER_GREY, type NumberMark } from '../core/pageNumbers'
 import { WATERMARK_FONT, type WatermarkMark } from '../core/watermark'
@@ -169,6 +169,31 @@ export const PagePreview = ({
                     className="absolute max-w-none select-none"
                     style={style}
                   />
+                )
+              }
+              if (placed.kind === 'field') {
+                // A form field's empty box (#219), drawn as the PDF's field is.
+                const grey = Math.round(FIELD_GREY * 255)
+                return (
+                  <svg
+                    key={placed.id}
+                    data-mark={placed.id}
+                    data-mark-kind="field"
+                    viewBox={`0 0 ${String(box.width)} ${String(box.height)}`}
+                    preserveAspectRatio="none"
+                    className="absolute overflow-visible select-none"
+                    style={style}
+                  >
+                    <rect
+                      x={FIELD_STROKE / 2}
+                      y={FIELD_STROKE / 2}
+                      width={Math.max(0, box.width - FIELD_STROKE)}
+                      height={Math.max(0, box.height - FIELD_STROKE)}
+                      fill="none"
+                      stroke={`rgb(${String(grey)} ${String(grey)} ${String(grey)})`}
+                      strokeWidth={FIELD_STROKE}
+                    />
+                  </svg>
                 )
               }
               // Text and stamps (#112) in the box's own points, so the font

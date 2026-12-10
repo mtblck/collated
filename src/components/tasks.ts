@@ -13,6 +13,8 @@ export type TaskReady =
   | 'scan'
   /** The first page's Fill and sign button is brought into view and focused. */
   | 'sign'
+  /** The first page's Add text or ticks button, where Field adds a fillable field (#219). */
+  | 'field'
   /** Image quality goes to Small, which shrinks pictures in PDF pages too. */
   | 'small'
   /** The first page's Black out button, like sign (#186). */
@@ -918,7 +920,50 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'signing', label: 'Filling in and signing a page' },
     drop: 'Drop the PDF form here',
     ready: 'form',
-    related: ['sign-pdf', 'flatten-pdf', 'merge-pdf'],
+    related: ['make-fillable-pdf', 'sign-pdf', 'flatten-pdf'],
+  },
+  {
+    slug: 'make-fillable-pdf',
+    group: 'sign',
+    summary: 'Add boxes others can type into and tick.',
+    heading: 'Make a fillable PDF form',
+    title: 'Make a fillable PDF form, free and private',
+    description:
+      'Turn any PDF or scan into a form others can fill in: add text boxes, tick boxes, lists and signature boxes, by touch too. In your browser: nothing is uploaded.',
+    lead: 'Turn a printed form, a scan or any PDF into one people can fill in on their computer or phone: put a box wherever an answer goes, say what it asks, and save.',
+    action: 'Choose a PDF or scan',
+    steps: [
+      'Choose the PDF, or photos or scans of the form.',
+      'Select a page and choose Add text or ticks in the panel, then Field.',
+      'Drag the box to where the answer goes, and drag its corner to size it. Choose its kind and say what it asks.',
+      'Add the rest of the fields the same way, then choose Export.',
+    ],
+    notes: [
+      'Fields are real PDF form fields: Acrobat, Preview, Chrome, Firefox and Collated itself can fill them in.',
+      'What a field asks is its name in the PDF, which readers show and read out to whoever fills it in.',
+      'A signature box is where someone signs in their PDF reader.',
+    ],
+    questions: [
+      {
+        question: 'What kinds of field can I add?',
+        answer:
+          'Text boxes, on one line or several, tick boxes, lists to choose from, and signature boxes.',
+      },
+      {
+        question: 'Can I make a form from a scan or a photo?',
+        answer:
+          'Yes. Add the scan or photos, straighten them if they need it, and put the fields on the pages like any other.',
+      },
+      {
+        question: 'Does it work in a PDF/A file or a booklet?',
+        answer:
+          'Those can’t carry a form, so the fields are printed there as empty boxes, to fill in by hand.',
+      },
+    ],
+    guide: { slug: 'signing', label: 'Filling in and signing a page' },
+    drop: 'Drop the PDF or scan here',
+    ready: 'field',
+    related: ['fill-pdf-form', 'sign-pdf', 'scan-to-pdf'],
   },
   {
     slug: 'remove-pdf-metadata',

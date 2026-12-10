@@ -17,6 +17,12 @@ Your answers go into the form's own fields, in the form's own font, as a PDF rea
 
 A form with nowhere to type is filled in with **Fill and sign**, below.
 
+## Making a form others can fill in
+
+To turn any page, a scan or a printed form into one people can fill in on their computer or phone, open **Add text or ticks…** and choose **Field**. A box goes in the middle of the page: drag it to where the answer goes, and drag its corner to make it wider, narrower, taller or shorter. Under the page, choose its **Kind**: a **Text box** (tick **Several lines** for a longer answer), a **Tick box**, a **List** to choose from (type its choices one per line) or a **Signature box**. In **What it asks**, say what goes there, such as "Your name": that's the field's name in the PDF, which readers show and read out to whoever fills it in. A field that asks nothing is named by its kind, such as "Text box 1".
+
+When you export, each one is a real PDF form field, drawn as a thin grey box until it's filled in, which Acrobat, Preview, Chrome, Firefox and Collated itself can fill in. A signature box is where someone signs in their PDF reader. A PDF/A file, a booklet or a poster can't carry a form, so there the fields are printed as empty boxes, to fill in by hand.
+
 ## Making a signature
 
 The first time, Collated asks for a signature. There are three ways:

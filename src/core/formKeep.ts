@@ -243,7 +243,7 @@ export const keepableWidgets = (
 /** Per output document, the fields built so far. */
 interface Form {
   /** Terminal fields by full name, with the source they came from. */
-  fields: Map<string, { src: PDFDocument; ref: PDFRef; dict: PDFDict }>
+  fields: Map<string, { src: unknown; ref: PDFRef; dict: PDFDict }>
   /** Non-terminal fields by their dotted name. */
   groups: Map<string, { dict: PDFDict; ref: PDFRef }>
   roots: PDFArray
@@ -335,32 +335,44 @@ export const freeName = (
   }
 }
 
-const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidget) => {
-  const name = freeName(kept.name, src, form.fields, form.groups)
-  const found = form.fields.get(name)
-  if (found) return found
-  const copier = copierFor(src, out)
-  const parts = name.split('.')
+/** A group (dotted name's parent) for each part before the last, made as needed. */
+const parentFor = (out: PDFDocument, form: Form, parts: readonly string[]) => {
   let parent: { dict: PDFDict; ref: PDFRef } | undefined
-  const attach = (dict: PDFDict, ref: PDFRef) => {
-    if (parent) {
-      dict.set(PDFName.of('Parent'), parent.ref)
-      parent.dict.lookup(PDFName.of('Kids'), PDFArray).push(ref)
-    } else {
-      form.roots.push(ref)
-    }
-  }
   for (let i = 0; i < parts.length - 1; i++) {
     const path = parts.slice(0, i + 1).join('.')
     let group = form.groups.get(path)
     if (!group) {
       const dict = out.context.obj({ T: PDFHexString.fromText(parts[i] ?? ''), Kids: [] })
       group = { dict, ref: out.context.register(dict) }
-      attach(dict, group.ref)
+      attachTo(form, parent, dict, group.ref)
       form.groups.set(path, group)
     }
     parent = group
   }
+  return parent
+}
+
+const attachTo = (
+  form: Form,
+  parent: { dict: PDFDict; ref: PDFRef } | undefined,
+  dict: PDFDict,
+  ref: PDFRef,
+) => {
+  if (parent) {
+    dict.set(PDFName.of('Parent'), parent.ref)
+    parent.dict.lookup(PDFName.of('Kids'), PDFArray).push(ref)
+  } else {
+    form.roots.push(ref)
+  }
+}
+
+const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidget) => {
+  const name = freeName(kept.name, src, form.fields, form.groups)
+  const found = form.fields.get(name)
+  if (found) return found
+  const copier = copierFor(src, out)
+  const parts = name.split('.')
+  const parent = parentFor(out, form, parts)
   const dict = out.context.obj({
     T: PDFHexString.fromText(parts[parts.length - 1] ?? ''),
     Kids: [],
@@ -371,7 +383,7 @@ const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidg
     if (value !== undefined) dict.set(PDFName.of(key), copier.copy(value))
   }
   const ref = out.context.register(dict)
-  attach(dict, ref)
+  attachTo(form, parent, dict, ref)
   const made = { src, ref, dict }
   form.fields.set(name, made)
   return made
@@ -478,4 +490,140 @@ export const keepFields = (
     field.dict.lookup(PDFName.of('Kids'), PDFArray).push(ref)
     outPage.node.addAnnot(ref)
   }
+}
+
+/** A field drawn on a page in Collated (#219), ready to write: its kind, what it asks, and where. */
+export interface NewField {
+  field: 'text' | 'check' | 'choice' | 'signature'
+  /** What it asks: its name and description. Empty: named by its kind. */
+  label: string
+  /** Its name when it asks nothing ("Text box 1"). */
+  fallback: string
+  multiline: boolean
+  options: readonly string[]
+  /** In page space, lower left corner. */
+  rect: Box
+}
+
+const MULTILINE = 1 << 12
+const COMBO = 1 << 17
+/** ZapfDingbats' check mark, and its width in thousandths of the font size. */
+const CHECK_GLYPH = '4'
+const CHECK_WIDTH = 0.846
+
+/** The fonts new fields type and tick in, in the form's default resources. */
+const standardFonts = (out: PDFDocument, form: Form) => {
+  let fonts = form.dr.lookupMaybe(PDFName.of('Font'), PDFDict)
+  if (!fonts) {
+    fonts = out.context.obj({})
+    form.dr.set(PDFName.of('Font'), fonts)
+  }
+  if (!fonts.has(PDFName.of('Helv'))) {
+    fonts.set(
+      PDFName.of('Helv'),
+      out.context.register(
+        out.context.obj({
+          Type: 'Font',
+          Subtype: 'Type1',
+          BaseFont: 'Helvetica',
+          Encoding: 'WinAnsiEncoding',
+        }),
+      ),
+    )
+  }
+  if (!fonts.has(PDFName.of('ZaDb'))) {
+    fonts.set(
+      PDFName.of('ZaDb'),
+      out.context.register(
+        out.context.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'ZapfDingbats' }),
+      ),
+    )
+  }
+  return fonts
+}
+
+/** The box's grey border as content: what an empty field looks like. */
+export const fieldBorder = (width: number, height: number, grey: number, stroke: number) =>
+  `q ${fmt(grey)} G ${fmt(stroke)} w ${fmt(stroke / 2)} ${fmt(stroke / 2)} ${fmt(
+    Math.max(0, width - stroke),
+  )} ${fmt(Math.max(0, height - stroke))} re S Q`
+
+/**
+ * Adds a new, empty form field to `outPage` (#219, ADR 0051): a text box,
+ * tick box, list or signature box any PDF reader can fill in, drawn as a
+ * grey box (`grey`, `stroke`) until it is. Its name is its label (made
+ * unique in the document, " 2" on a repeat), and its label is also its
+ * description, which readers show and read out.
+ */
+export const addNewField = (
+  out: PDFDocument,
+  outPage: PDFPage,
+  spec: NewField,
+  key: unknown,
+  look: { grey: number; stroke: number },
+) => {
+  const form = formOf(out)
+  const fonts = standardFonts(out, form)
+  const { width, height } = spec.rect
+  const named = spec.label.replace(/\./g, ' ').trim() || spec.fallback
+  const name = freeName(named, key, form.fields, form.groups)
+  const border = fieldBorder(width, height, look.grey, look.stroke)
+  const stream = (content: string, resources?: PDFDict) =>
+    out.context.register(
+      out.context.flateStream(content, {
+        Type: 'XObject',
+        Subtype: 'Form',
+        BBox: [0, 0, width, height],
+        ...(resources ? { Resources: resources } : {}),
+      }),
+    )
+  const dict = out.context.obj({
+    T: PDFHexString.fromText(name),
+    Type: 'Annot',
+    Subtype: 'Widget',
+    Rect: [spec.rect.x, spec.rect.y, spec.rect.x + width, spec.rect.y + height],
+    F: 4,
+    P: outPage.ref,
+    MK: { BC: [look.grey] },
+    BS: { W: look.stroke, S: 'S' },
+  })
+  if (spec.label) dict.set(PDFName.of('TU'), PDFHexString.fromText(spec.label))
+  const empty = stream(border)
+  if (spec.field === 'check') {
+    const size = height * 0.8
+    const x = (width - size * CHECK_WIDTH) / 2
+    const y = (height - size * 0.7) / 2
+    const ticked = stream(
+      `${border} q BT 0 g /ZaDb ${fmt(size)} Tf ${fmt(x)} ${fmt(y)} Td (${CHECK_GLYPH}) Tj ET Q`,
+      out.context.obj({ Font: { ZaDb: fonts.get(PDFName.of('ZaDb')) ?? null } }),
+    )
+    dict.set(PDFName.of('FT'), PDFName.of('Btn'))
+    dict.set(PDFName.of('V'), PDFName.of('Off'))
+    dict.set(PDFName.of('AS'), PDFName.of('Off'))
+    dict.set(PDFName.of('DA'), PDFString.of('/ZaDb 0 Tf 0 g'))
+    dict.set(PDFName.of('MK'), out.context.obj({ BC: [look.grey], CA: PDFString.of(CHECK_GLYPH) }))
+    dict.set(PDFName.of('AP'), out.context.obj({ N: { Yes: ticked, Off: empty } }))
+  } else {
+    dict.set(PDFName.of('AP'), out.context.obj({ N: empty }))
+    if (spec.field === 'signature') {
+      dict.set(PDFName.of('FT'), PDFName.of('Sig'))
+    } else {
+      dict.set(PDFName.of('FT'), PDFName.of(spec.field === 'choice' ? 'Ch' : 'Tx'))
+      dict.set(PDFName.of('DA'), PDFString.of('/Helv 0 Tf 0 g'))
+      if (spec.field === 'choice') {
+        dict.set(PDFName.of('Ff'), PDFNumber.of(COMBO))
+        dict.set(
+          PDFName.of('Opt'),
+          out.context.obj(spec.options.map((o) => PDFHexString.fromText(o))),
+        )
+      } else if (spec.multiline) {
+        dict.set(PDFName.of('Ff'), PDFNumber.of(MULTILINE))
+      }
+    }
+  }
+  const ref = out.context.register(dict)
+  form.roots.push(ref)
+  form.fields.set(name, { src: key, ref, dict })
+  outPage.node.addAnnot(ref)
+  return name
 }
