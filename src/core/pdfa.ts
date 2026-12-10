@@ -215,6 +215,16 @@ const escapeXml = (value: string) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
 
+/** What the XMP says, the same as the Info dictionary; empty strings are left out. */
+export interface ArchiveInfo {
+  title: string
+  author?: string
+  subject?: string
+  keywords?: string
+  tool: string
+  date: Date
+}
+
 /** The date as XMP writes it, to the second, in UTC, matching the Info dictionary's. */
 const xmpDate = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, 'Z')
 
@@ -223,11 +233,20 @@ const xmpDate = (date: Date) => date.toISOString().replace(/\.\d{3}Z$/, 'Z')
  * tool and dates as the document information dictionary (which veraPDF
  * compares).
  */
-export const xmpPacket = (info: { title: string; tool: string; date: Date }) => {
+export const xmpPacket = (info: ArchiveInfo) => {
   const date = xmpDate(info.date)
   const title = info.title
     ? `<dc:title><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(info.title)}</rdf:li></rdf:Alt></dc:title>`
     : ''
+  // PDF/A matches each against the Info dictionary (#211): Author is the
+  // first dc:creator, Subject dc:description, Keywords pdf:Keywords.
+  const author = info.author
+    ? `<dc:creator><rdf:Seq><rdf:li>${escapeXml(info.author)}</rdf:li></rdf:Seq></dc:creator>`
+    : ''
+  const subject = info.subject
+    ? `<dc:description><rdf:Alt><rdf:li xml:lang="x-default">${escapeXml(info.subject)}</rdf:li></rdf:Alt></dc:description>`
+    : ''
+  const keywords = info.keywords ? `<pdf:Keywords>${escapeXml(info.keywords)}</pdf:Keywords>` : ''
   const tool = escapeXml(info.tool)
   return [
     '<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>',
@@ -242,11 +261,14 @@ export const xmpPacket = (info: { title: string; tool: string; date: Date }) => 
     `<pdfaid:conformance>${PDFA_CONFORMANCE}</pdfaid:conformance>`,
     '<dc:format>application/pdf</dc:format>',
     title,
+    author,
+    subject,
     `<xmp:CreatorTool>${tool}</xmp:CreatorTool>`,
     `<xmp:CreateDate>${date}</xmp:CreateDate>`,
     `<xmp:ModifyDate>${date}</xmp:ModifyDate>`,
     `<xmp:MetadataDate>${date}</xmp:MetadataDate>`,
     `<pdf:Producer>${tool}</pdf:Producer>`,
+    keywords,
     '</rdf:Description>',
     '</rdf:RDF>',
     '</x:xmpmeta>',
@@ -261,10 +283,7 @@ export const xmpPacket = (info: { title: string; tool: string; date: Date }) => 
  * sRGB output intent (every colour in the file is RGB or grey) and a file
  * identifier. Call it last, before saving; never on an encrypted document.
  */
-export const makeArchival = (
-  doc: PDFDocument,
-  info: { title: string; tool: string; date: Date },
-) => {
+export const makeArchival = (doc: PDFDocument, info: ArchiveInfo) => {
   const { context, catalog } = doc
   const metadata = context.register(
     // Uncompressed, so tools that don't parse PDF can still find it.

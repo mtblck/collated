@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  GIVEN,
   REMOVED,
   earlierVersions,
+  hasJavaScriptAction,
   extraItems,
   infoItems,
   pdfDate,
@@ -58,8 +60,8 @@ describe('infoItems', () => {
       Custom: { Department: 'Finance', Client: 'Acme' },
     })
     expect(items).toEqual([
-      { label: 'Title', value: 'Q3', after: 'Only a title you give in Export' },
-      { label: 'Author', value: 'Jordan', after: REMOVED },
+      { label: 'Title', value: 'Q3', after: GIVEN },
+      { label: 'Author', value: 'Jordan', after: GIVEN },
       { label: 'Made with', value: 'Word', after: 'Collated' },
       {
         label: 'Last changed',
@@ -103,5 +105,23 @@ describe('extraItems', () => {
       ['Scripts', 'JavaScript that runs in some viewers'],
       ['Earlier versions', '1 saved edit, keeping what it replaced'],
     ])
+  })
+})
+
+describe('hasJavaScriptAction', () => {
+  const bytes = (text: string) => new TextEncoder().encode(text)
+  it('finds a script action, spaced or not', () => {
+    expect(hasJavaScriptAction(bytes('<< /S /JavaScript /JS (app.alert(1)) >>'))).toBe(true)
+    expect(hasJavaScriptAction(bytes('<</S/JavaScript/JS(x)>>'))).toBe(true)
+    expect(hasJavaScriptAction(bytes('<< /S\n  /JavaScript >>'))).toBe(true)
+  })
+  it('ignores the word anywhere else', () => {
+    expect(hasJavaScriptAction(bytes('<< /Names << /JavaScript 4 0 R >> >>'))).toBe(false)
+    expect(hasJavaScriptAction(bytes('(about /JavaScript) Tj'))).toBe(false)
+    expect(hasJavaScriptAction(bytes('<< /JS /JavaScript >>'))).toBe(false)
+    expect(hasJavaScriptAction(bytes('<< /S /JavaScripts >>'))).toBe(false)
+  })
+  it('finds the script in the fixture', () => {
+    expect(hasJavaScriptAction(fixture('hidden.pdf'))).toBe(true)
   })
 })

@@ -16,7 +16,7 @@ import { WATERMARK_OPACITY_MIN, unsupportedCharacters } from '../core/watermark'
 import { Button } from './controls'
 import { cx } from './cx'
 import type { ExportState } from './DocumentBar'
-import { DownloadIcon, LockIcon } from './Icons'
+import { ArrowRightIcon, DownloadIcon, LockIcon } from './Icons'
 import { NumberField } from './NumberField'
 import { PrintLayout } from './PrintLayout'
 import { POPOVER_FRAME, POPOVER_WIDTH, closeOwnPopover, useCloseOnFocusOut } from './popover'
@@ -82,6 +82,13 @@ const progress = (exporting: ExportState) =>
         ? `Shrinking, try ${String(exporting.attempt)} · ${String(exporting.done)}/${String(exporting.total)}…`
         : `Building ${String(exporting.done)}/${String(exporting.total)}…`
 
+/** The document properties besides the title (#211), in the order readers list them. */
+const DETAILS = [
+  { key: 'author', label: 'Author', placeholder: 'Your name' },
+  { key: 'subject', label: 'Subject', placeholder: 'What it’s about' },
+  { key: 'keywords', label: 'Keywords', placeholder: 'tax, 2026, receipts' },
+] as const
+
 /**
  * Export, in one place (#49): the toolbar button says what will be exported
  * and opens everything about the file — its title and name, image quality,
@@ -113,6 +120,9 @@ export const ExportOptions = ({
   settings: Pick<
     Settings,
     | 'title'
+    | 'author'
+    | 'subject'
+    | 'keywords'
     | 'quality'
     | 'maxBytes'
     | 'pageNumbers'
@@ -154,6 +164,10 @@ export const ExportOptions = ({
   const panelId = givenPanelId ?? `${id}-export-options`
   const passwordId = `${panelId}-password`
   const [showPassword, setShowPassword] = useState(false)
+  // Open when there's something in it, so what will be written is in view.
+  const [details, setDetails] = useState(
+    () => (settings.author + settings.subject + settings.keywords).trim() !== '',
+  )
   const panel = useRef<HTMLDivElement>(null)
 
   useCloseOnFocusOut(panel, panelId)
@@ -271,6 +285,45 @@ export const ExportOptions = ({
                 Optional. Shown by PDF readers, and names the file.
               </p>
             </div>
+
+            <details
+              className="group/details mt-3"
+              open={details}
+              onToggle={(event) => {
+                setDetails(event.currentTarget.open)
+              }}
+            >
+              <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm text-ink-muted hover:text-ink pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
+                <ArrowRightIcon className="size-3.5 shrink-0 transition-transform group-open/details:rotate-90 motion-reduce:transition-none" />
+                Author, subject and keywords
+              </summary>
+              <div className="mt-2 flex flex-col gap-3">
+                {DETAILS.map(({ key, label, placeholder }) => (
+                  <div key={key}>
+                    <label htmlFor={`${id}-doc-${key}`} className="label mb-2 block text-ink-faint">
+                      {label}
+                    </label>
+                    <input
+                      id={`${id}-doc-${key}`}
+                      className="field w-full"
+                      placeholder={placeholder}
+                      value={settings[key]}
+                      maxLength={200}
+                      autoComplete="off"
+                      spellCheck={false}
+                      aria-describedby={`${id}-doc-details-hint`}
+                      onChange={(event) => {
+                        onSettings({ [key]: event.target.value })
+                      }}
+                    />
+                  </div>
+                ))}
+                <p id={`${id}-doc-details-hint`} className="text-xs text-ink-muted">
+                  Optional, shown in PDF readers’ document properties. Left empty, the PDF says
+                  nothing. Not kept for your next document.
+                </p>
+              </div>
+            </details>
 
             <fieldset className="mt-4">
               <legend className="label mb-2 text-ink-faint">Save as</legend>

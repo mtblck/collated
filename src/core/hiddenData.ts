@@ -17,6 +17,9 @@ export interface HiddenItem {
 }
 
 export const REMOVED = 'Left out'
+
+/** What the export has for a detail people can type in Export options (#211). */
+export const GIVEN = 'Only what you type in Export'
 const TOOL = 'Collated'
 const DAY = 'The day you export, without the time'
 
@@ -199,10 +202,10 @@ export const earlierVersions = (bytes: Uint8Array): number => {
 
 /** The document-information fields people recognise, in this order. */
 const INFO_FIELDS: readonly [key: string, label: string, after: string][] = [
-  ['Title', 'Title', 'Only a title you give in Export'],
-  ['Author', 'Author', REMOVED],
-  ['Subject', 'Subject', REMOVED],
-  ['Keywords', 'Keywords', REMOVED],
+  ['Title', 'Title', GIVEN],
+  ['Author', 'Author', GIVEN],
+  ['Subject', 'Subject', GIVEN],
+  ['Keywords', 'Keywords', GIVEN],
   ['Creator', 'Made with', TOOL],
   ['Producer', 'Saved as PDF by', TOOL],
   ['CreationDate', 'Created', DAY],
@@ -261,7 +264,8 @@ export const extraItems = (extras: PdfExtras): HiddenItem[] => {
     items.push({
       label: 'XMP metadata',
       value: '',
-      after: 'Left out (with PDF/A on, a new one with only the title, Collated and the day)',
+      after:
+        'Left out (with PDF/A on, a new one with only the details you type, Collated and the day)',
     })
   }
   if (extras.comments > 0) {
@@ -296,4 +300,32 @@ export const extraItems = (extras: PdfExtras): HiddenItem[] => {
     })
   }
   return items
+}
+
+const isSpace = (b: number | undefined) =>
+  b === 0x20 || b === 0x0a || b === 0x0d || b === 0x09 || b === 0x0c || b === 0x00
+
+/** Bytes that end a PDF name: whitespace or a delimiter. */
+const endsName = (b: number | undefined) =>
+  b === undefined || isSpace(b) || '()<>[]{}/%'.includes(String.fromCharCode(b))
+
+const JAVASCRIPT = new TextEncoder().encode('/JavaScript')
+
+/**
+ * Whether the file has an uncompressed `/S /JavaScript` action anywhere, read
+ * byte by byte without decoding the whole file. pdf.js doesn't report a
+ * link's script, so this catches what its document actions miss.
+ */
+export function hasJavaScriptAction(bytes: Uint8Array): boolean {
+  outer: for (let i = bytes.indexOf(0x2f); i !== -1; i = bytes.indexOf(0x2f, i + 1)) {
+    for (let k = 1; k < JAVASCRIPT.length; k++) {
+      if (bytes[i + k] !== JAVASCRIPT[k]) continue outer
+    }
+    if (!endsName(bytes[i + JAVASCRIPT.length])) continue
+    let j = i - 1
+    while (j >= 0 && isSpace(bytes[j])) j--
+    // `/S` as its own name: the byte before the slash must end a token.
+    if (bytes[j] === 0x53 && bytes[j - 1] === 0x2f) return true
+  }
+  return false
 }

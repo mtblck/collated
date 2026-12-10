@@ -25,7 +25,7 @@ Only what you see on the pages, and what you chose to add:
 - **PDF pages bring only what they show.** Filled-in form fields, stamps, signatures and highlights are drawn onto the page as they look; the form data behind them, comment text, attachments, scripts and the original file's metadata are left out, and so are images from pages you removed. A PDF page with a hidden layer is exported as it looks, as an image, so nothing hidden comes with it. Its own text can't be selected, but **Make text searchable** reads it from that image. Anything a PDF page draws outside its visible area is still there, clipped (as it was in the original).
 - **Searchable text,** only if you turn it on.
 - **Bookmarks,** only if you add them: the section names you type and, with **Bookmark each imported file** on, your files' names.
-- **The title** you gave, "Collated" as the creating tool, and the date (without the time of day).
+- **The title, author, subject and keywords** you typed in Export (each only if you gave one), "Collated" as the creating tool, and the date (without the time of day).
 
 To see what your own files carry, choose **What's hidden in your files** in the **More** menu. It reads each file on your device and lists what it found besides what shows, such as the author, the software that made it, comments, form fields, attached files, scripts, earlier saved versions, and a photo's camera, time and location, each with what the PDF you export has instead.
 

@@ -85,6 +85,14 @@ export interface Settings {
   margin: number
   /** PDF title metadata and the download filename. */
   title: string
+  /**
+   * The PDF's author, subject and keywords (#211), as typed; empty writes
+   * none. Per document like the title: never remembered between visits.
+   * Missing in work saved before.
+   */
+  author: string
+  subject: string
+  keywords: string
   quality: Quality
   /** Optional ceiling on the exported file, in bytes; lower quality steps are tried to meet it. */
   maxBytes: number | null

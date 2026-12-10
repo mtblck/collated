@@ -884,7 +884,7 @@ export const TASKS: readonly Task[] = [
       'Choose the PDF or photos, or drop them on the page.',
       'A report opens showing what each file carries besides what shows, such as the author, comments or where a photo was taken, and what the new copy has instead.',
       'Check the pages: what you see is what will be saved.',
-      'Give the file a title under Title & filename in Export if you want one, or leave it empty.',
+      'Give the file a title, author, subject or keywords under Title & filename in Export if you want them, or leave them empty.',
       'Choose Export to save the clean copy.',
     ],
     notes: [
@@ -897,7 +897,7 @@ export const TASKS: readonly Task[] = [
       {
         question: 'What does the new file still say about itself?',
         answer:
-          'The title you gave, if any, “Collated” as the tool that made it, and the date it was made, without the time of day.',
+          'Only the title, author, subject and keywords you typed in Export, if any, “Collated” as the tool that made it, and the date it was made, without the time of day.',
       },
       {
         question: 'Does anything outside the page stay?',

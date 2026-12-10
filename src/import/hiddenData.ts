@@ -1,4 +1,10 @@
-import { earlierVersions, extraItems, infoItems, type HiddenItem } from '../core/hiddenData'
+import {
+  earlierVersions,
+  extraItems,
+  hasJavaScriptAction,
+  infoItems,
+  type HiddenItem,
+} from '../core/hiddenData'
 import { loadPdfJs } from './importPdf'
 
 /** How many entries pdf.js's answer has: a Map in its types, a plain object at times. */
@@ -8,8 +14,6 @@ const entries = (found: unknown) =>
     : found && typeof found === 'object'
       ? Object.keys(found).length
       : 0
-
-const latin1 = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes)
 
 /** Annotations that are a page's own machinery, not someone's comment. */
 const NOT_COMMENTS = new Set(['Link', 'Widget', 'Popup'])
@@ -61,10 +65,9 @@ export const inspectPdf = async (bytes: Uint8Array): Promise<HiddenItem[]> => {
       if (typeof a.filename === 'string') attached.push(a.filename)
     }
     // Document scripts, the one run on opening included. pdf.js doesn't
-    // report a link's script, so a file naming JavaScript anywhere outside a
+    // report a link's script, so any `/S /JavaScript` action outside a
     // compressed object stream counts too.
-    const documentScripts =
-      entries(await pdf.getJSActions()) > 0 || latin1(bytes).includes('/JavaScript')
+    const documentScripts = entries(await pdf.getJSActions()) > 0 || hasJavaScriptAction(bytes)
     return [
       ...infoItems(info as Record<string, unknown>),
       ...extraItems({

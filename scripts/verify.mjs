@@ -6984,6 +6984,74 @@ for (const viewport of [
   await context.close()
 }
 
+// 69. Author, subject and keywords (#211): by touch on a 375px and a 390px
+//     phone, Export options' Author, subject and keywords fold opens, its
+//     summary and fields are 44px tall, nothing scrolls sideways and axe is
+//     clean. On a 1280px screen the three typed details are in the saved
+//     PDF, trimmed, and an empty one isn't there at all.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'quad-portrait.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]', { timeout: 30_000 })
+  await tap(exportMenu(p))
+  const panel = p.getByRole('dialog', { name: 'Export options' })
+  await panel.waitFor()
+  const fold = panel.getByText('Author, subject and keywords', { exact: true })
+  await tap(fold)
+  const author = panel.getByRole('textbox', { name: 'Author' })
+  await author.waitFor()
+  await author.fill('  Jordan Lee ')
+  await panel.getByRole('textbox', { name: 'Keywords' }).fill('tax, 2026')
+  if (phone) {
+    const heights = await panel.evaluate((d) =>
+      [
+        d.querySelector('summary'),
+        ...d.querySelectorAll(
+          'input[id$="-doc-author"], input[id$="-doc-subject"], input[id$="-doc-keywords"]',
+        ),
+      ].map((e) => Math.round(e?.getBoundingClientRect().height ?? 0)),
+    )
+    check(
+      heights.length === 4 && heights.every((h) => h >= 44),
+      `the details fold and its fields are at least 44px tall by touch, ${size}`,
+      JSON.stringify(heights),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `Export options don't scroll sideways, ${size}`, String(wide))
+    await p.screenshot({ path: join(shots, `document-details-${size}.png`) })
+  }
+  await axe(p, `export options with author, subject and keywords, ${size}`)
+  if (!phone) {
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(panel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const saved = await PDFDocument.load(readFileSync(await download.path()), {
+      updateMetadata: false,
+    })
+    check(
+      saved.getAuthor() === 'Jordan Lee' &&
+        saved.getKeywords() === 'tax, 2026' &&
+        saved.getSubject() === undefined,
+      'the saved PDF has the typed author and keywords, and no subject',
+      JSON.stringify({
+        author: saved.getAuthor(),
+        subject: saved.getSubject(),
+        keywords: saved.getKeywords(),
+      }),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()
