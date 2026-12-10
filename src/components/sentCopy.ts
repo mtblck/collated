@@ -1,10 +1,6 @@
 /** The words and figures of the sent report (#201), shared by the badge, the dialog and the tests. */
 import { useSyncExternalStore } from 'react'
 import { sentLog, type SentSummary } from '../lib/sentLog'
-import { PRIVACY_URL } from './links'
-
-/** The privacy notice's section on counting (#199). */
-export const COUNTED_URL = `${PRIVACY_URL}#what-we-count-and-why`
 
 /** The page's tallies, kept current (#201). */
 export const useSent = (): SentSummary =>
@@ -20,13 +16,15 @@ export const filesSent = (summary: SentSummary) =>
   summary.other === 0 ? '0 bytes' : plural(summary.other, 'unknown request', 'unknown requests')
 
 /** The three rows of the report, in order, for the dialog and the tests. */
-export const sentRows = (summary: SentSummary) => [
+export const sentRows = (summary: SentSummary, watched = true) => [
   {
     term: 'Your files',
     value: filesSent(summary),
     about:
       summary.other === 0
-        ? 'No request from this page has carried anything you added.'
+        ? watched
+          ? 'No request from this page has carried anything you added.'
+          : 'No request this page could see has carried anything you added. Its offline helper isn’t running here, so what its background workers fetch can’t be seen.'
         : `Requests Collated doesn’t recognise went to ${summary.otherAddresses.join(', ')}. Please report this.`,
   },
   {
@@ -42,3 +40,9 @@ export const sentRows = (summary: SentSummary) => [
       'Parts of Collated fetched as you use them, such as text-recognition data. They come from collatedpdf.com, or from the copy kept on this device for offline use.',
   },
 ]
+
+/** Whether the service worker is reporting this page's requests, its workers' included (ADR 0041). */
+export const watchedBySw = () =>
+  typeof navigator !== 'undefined' &&
+  'serviceWorker' in navigator &&
+  navigator.serviceWorker.controller !== null

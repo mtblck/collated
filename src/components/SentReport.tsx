@@ -1,8 +1,8 @@
 import { useId, type RefObject } from 'react'
 import { cx } from './cx'
 import { Button } from './controls'
-import { CHECK_URL } from './links'
-import { COUNTED_URL, filesSent, sentRows, useSent } from './sentCopy'
+import { CHECK_URL, COUNTED_URL } from './links'
+import { filesSent, sentRows, useSent, watchedBySw } from './sentCopy'
 
 const DOT = 'inline-block size-1.5 shrink-0 rounded-full'
 
@@ -52,7 +52,7 @@ export const SentDialog = ({ dialog }: { dialog: RefObject<HTMLDialogElement | n
           Every request this page has made since you added your first page, counted as it happens.
         </p>
         <dl className="flex flex-col divide-y divide-rule-soft rounded-xl border border-rule">
-          {sentRows(summary).map((row) => (
+          {sentRows(summary, watchedBySw()).map((row) => (
             <div
               key={row.term}
               className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-4 gap-y-1 px-4 py-3"

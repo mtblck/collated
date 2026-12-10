@@ -24,8 +24,15 @@ export type SentKind =
   /** Anything else: another site, or a request that could carry data. */
   | 'other'
 
-/** The counter (vercel.json rewrites it) and Vercel Web Analytics. */
-const COUNT_PATHS = ['/_mb/events', '/_vercel/insights/']
+/** The counter (vercel.json rewrites it), exactly, and Vercel Web Analytics' paths. */
+const isCount = (path: string) => path === '/_mb/events' || path.startsWith('/_vercel/insights/')
+
+/**
+ * The method of a request the page's Resource Timing saw but can't name
+ * (a fetch or XHR): Collated makes none from the page itself, so one is
+ * unknown unless it's a count.
+ */
+export const UNKNOWN_METHOD = '?'
 
 /** What one request was, from its address and method alone. */
 export const classify = (url: string, method: string, origin: string): SentKind => {
@@ -36,7 +43,7 @@ export const classify = (url: string, method: string, origin: string): SentKind 
     return 'other'
   }
   if (parsed.origin !== origin) return 'other'
-  if (COUNT_PATHS.some((path) => parsed.pathname.startsWith(path))) return 'count'
+  if (isCount(parsed.pathname)) return 'count'
   // Only reading: a GET of our own file carries nothing of yours.
   if (method.toUpperCase() === 'GET') return 'program'
   return 'other'
@@ -87,6 +94,17 @@ export const createSentLog = (origin: string) => {
   }
 
   return {
+    /** Forgets everything, for a new document (Start over); counting starts again with its files. */
+    reset() {
+      since = null
+      for (const source of [tally.page, tally.worker]) {
+        source.count = 0
+        source.program = 0
+        source.other = 0
+      }
+      others.clear()
+      update()
+    },
     /** Starts counting from `at` (a performance.now() time); later calls change nothing. */
     start(at: number) {
       if (since !== null) return
@@ -124,8 +142,14 @@ const watch = (log: SentLog) => {
     try {
       new PerformanceObserver((list) => {
         for (const entry of list.getEntries() as PerformanceResourceTiming[]) {
-          // Beacons are the only posts a page's Resource Timing shows.
-          const method = entry.initiatorType === 'beacon' ? 'POST' : 'GET'
+          // Resource Timing has no method: a beacon posts, a fetch or XHR
+          // could do anything, and the rest (scripts, workers, fonts) read.
+          const method =
+            entry.initiatorType === 'beacon'
+              ? 'POST'
+              : ['fetch', 'xmlhttprequest'].includes(entry.initiatorType)
+                ? UNKNOWN_METHOD
+                : 'GET'
           log.record('page', entry.name, method, entry.startTime)
         }
       }).observe({ type: 'resource', buffered: true })

@@ -85,13 +85,16 @@ const report = async (event: FetchEvent) => {
   const message = sentReport(event.request)
   if (!message) return
   const from = event.clientId ? await scope.clients.get(event.clientId) : undefined
-  const to = from?.type === 'window' ? [from] : await scope.clients.matchAll({ type: 'window' })
+  // A page that's gone or not ready yet: nobody to tell, and never another tab.
+  if (!from) return
+  const to = from.type === 'window' ? [from] : await scope.clients.matchAll({ type: 'window' })
   for (const client of to) client.postMessage(message)
 }
 
 scope.addEventListener('fetch', (event) => {
-  // Never holds up the request, and a failed report is no news.
-  report(event).catch(() => undefined)
+  // Never holds up the request, and a failed report is no news; the worker
+  // stays awake until it's sent, even for a request it doesn't answer.
+  event.waitUntil(report(event).catch(() => undefined))
   const route = routeFor(manifest, event.request, scope.location.origin)
   if (route === 'network') return
   event.respondWith(

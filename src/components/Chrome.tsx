@@ -6,6 +6,7 @@ import { CameraIcon, CloseIcon, HeartIcon, MoonIcon, PlusIcon, ScanIcon, SunIcon
 import {
   APP_URL,
   CHECK_URL,
+  COUNTED_URL,
   DOCS_URL,
   FOOTER,
   PRIVACY_URL,
@@ -60,9 +61,6 @@ const TrustNote = ({ className }: { className?: string }) => (
     Files stay on this device
   </p>
 )
-
-/** The privacy notice's section on counting (#199). */
-const COUNTED_URL = `${PRIVACY_URL}#what-we-count-and-why`
 
 const PROOF_LINK =
   'inline-flex min-h-11 items-center underline decoration-rule underline-offset-4 hover:text-ink hover:decoration-ink'

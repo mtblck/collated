@@ -1766,6 +1766,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const onStartOver = useCallback(() => {
     const count = pages.length
     generation.current += 1
+    // The next document's report starts with its own files (#201).
+    sentLog.reset()
     reset(loadSettings(deps.storage, deps.locale))
     tooBig.current = false
     void deps.work.clear()

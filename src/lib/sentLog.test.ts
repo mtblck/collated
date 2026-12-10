@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { classify, createSentLog } from './sentLog'
+import { UNKNOWN_METHOD, classify, createSentLog } from './sentLog'
 import { SENT_MESSAGE, sentReport } from '../sw/routes'
 import { filesSent, sentRows } from '../components/sentCopy'
 
@@ -17,6 +17,10 @@ describe('classify', () => {
     expect(classify(`${ORIGIN}/assets/x.js`, 'PUT', ORIGIN)).toBe('other')
     expect(classify('https://example.com/x.js', 'GET', ORIGIN)).toBe('other')
     expect(classify('http://[bad', 'GET', ORIGIN)).toBe('other')
+    // Only the counter's own address, and a fetch whose method the page can't see.
+    expect(classify(`${ORIGIN}/_mb/events-upload`, 'POST', ORIGIN)).toBe('other')
+    expect(classify(`${ORIGIN}/assets/x.json`, UNKNOWN_METHOD, ORIGIN)).toBe('other')
+    expect(classify(`${ORIGIN}/_mb/events`, UNKNOWN_METHOD, ORIGIN)).toBe('count')
   })
 })
 
@@ -29,6 +33,17 @@ describe('createSentLog', () => {
     expect(log.summary()).toMatchObject({ since: 10, count: 0, program: 0, other: 0 })
     log.start(50)
     expect(log.summary().since).toBe(10)
+  })
+
+  it('starts again after a reset, for a new document', () => {
+    const log = createSentLog(ORIGIN)
+    log.start(0)
+    log.record('page', 'https://example.com/x', 'GET', 1)
+    log.reset()
+    expect(log.summary()).toMatchObject({ since: null, other: 0, otherAddresses: [] })
+    log.record('page', 'https://example.com/x', 'GET', 2)
+    log.start(3)
+    expect(log.summary().other).toBe(0)
   })
 
   it('takes the larger tally of each kind, so one request seen twice counts once', () => {
@@ -54,6 +69,10 @@ describe('createSentLog', () => {
     expect(filesSent(log.summary())).toBe('1 unknown request')
     expect(sentRows(log.summary())[0]?.about).toContain('https://example.com/collect')
     expect(sentRows(log.summary())[0]?.about).not.toContain('id=1')
+    // Without the service worker it says what it can't see.
+    const fresh = createSentLog(ORIGIN)
+    fresh.start(0)
+    expect(sentRows(fresh.summary(), false)[0]?.about).toContain('can’t be seen')
   })
 })
 
