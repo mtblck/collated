@@ -6681,6 +6681,38 @@ for (const width of [375, 390]) {
   await context.close()
 }
 
+// 65. llms.txt (#207): served as text from the build, it links every page
+//     in the sitemap, and each of its links is a page the site serves.
+{
+  const res = await fetch(`${URL_ROOT}llms.txt`)
+  const text = await res.text()
+  check(
+    res.ok &&
+      /^text\/plain/.test(res.headers.get('content-type') ?? '') &&
+      text.startsWith('# Collated\n'),
+    '/llms.txt is served as text and starts with its title',
+    `${String(res.status)} ${String(res.headers.get('content-type'))}`,
+  )
+  const sitemapXml = await (await fetch(`${URL_ROOT}sitemap.xml`)).text()
+  const pages = [...sitemapXml.matchAll(/<loc>https:\/\/collatedpdf\.com(\/[^<]*)<\/loc>/g)].map(
+    ([, path]) => path,
+  )
+  const missing = pages.filter((path) => !text.includes(`(https://collatedpdf.com${path})`))
+  check(missing.length === 0, '/llms.txt links every page in the sitemap', missing.join(', '))
+  const links = [...text.matchAll(/\]\(https:\/\/collatedpdf\.com(\/[^)#]*)/g)].map(
+    ([, path]) => path,
+  )
+  const broken = []
+  for (const path of new Set(links)) {
+    if (!(await fetch(`${URL_ROOT}${path.slice(1)}`)).ok) broken.push(path)
+  }
+  check(
+    broken.length === 0,
+    `every link in /llms.txt answers (${String(new Set(links).size)})`,
+    broken.join(', '),
+  )
+}
+
 checkSameOrigin()
 
 await browser.close()

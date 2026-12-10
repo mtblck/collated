@@ -7,6 +7,7 @@ import {
   clip,
   headingId,
   homeData,
+  llmsTxt,
   prerenderHome,
   renderNotFound,
   renderPage,
@@ -220,6 +221,38 @@ describe('task pages (#120)', () => {
     expect(readFileSync(join(docs, '..', 'public', 'robots.txt'), 'utf8')).toContain(
       'Sitemap: https://collatedpdf.com/sitemap.xml',
     )
+  })
+})
+
+describe('llms.txt (#207)', () => {
+  const text = llmsTxt()
+
+  it('follows llmstxt.org: one h1, a summary quote, then h2 sections of links', () => {
+    const lines = text.split('\n')
+    expect(lines[0]).toBe('# Collated')
+    expect(lines.filter((l) => l.startsWith('# '))).toHaveLength(1)
+    expect(lines[2]).toMatch(/^> .+never uploaded\.$/i)
+    for (const l of lines.filter((l) => l.startsWith('- ['))) {
+      expect(l).toMatch(/^- \[[^\]]+\]\(https:\/\/collatedpdf\.com\/[^)]*\): \S/)
+    }
+  })
+
+  it('lists every tool once, under its All tools group, and every published docs page', () => {
+    for (const task of TASKS) {
+      const entry = `- [${task.heading}](${ORIGIN}${taskUrl(task)}): ${task.summary}`
+      expect(text.split(entry)).toHaveLength(2)
+      const group = TOOL_GROUPS.find((g) => g.id === task.group)?.label ?? ''
+      const section = text.split('\n## ').find((part) => part.startsWith(`${group}\n`))
+      expect(section).toContain(entry)
+    }
+    for (const page of PAGES) expect(text).toContain(`](${ORIGIN}${page.url}): `)
+  })
+
+  it('says how files stay on the device and what is counted, with links to check', () => {
+    expect(text).toContain(`${ORIGIN}${CHECK_URL}`)
+    expect(text).toContain(`${ORIGIN}${PRIVACY_URL}#what-we-count-and-why`)
+    expect(text).toContain(SOURCE_URL)
+    expect(text).toMatch(/never files, their names/i)
   })
 })
 
