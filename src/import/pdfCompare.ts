@@ -72,7 +72,11 @@ export interface DrawnPage {
   height: number
 }
 
-/** Draws one page, its long edge `edge` pixels, as the preview does (annotations included). */
+/**
+ * Draws one page, its long edge `edge` pixels, as the preview does (annotations included).
+ * Each call opens the file afresh: the dialog draws at most two pages per change chosen, so
+ * keeping documents open between calls (and closing them right) isn't worth it yet.
+ */
 export const drawPdfPage = async (
   bytes: Uint8Array,
   index: number,

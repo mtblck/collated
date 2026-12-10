@@ -143,6 +143,11 @@ export const PdfCompare = ({
     next.catch(() => read.current.delete(bytesId))
     return next
   }
+  // Forget the words of files that left the document (Start over, Discard, a removed file).
+  useEffect(() => {
+    for (const bytesId of read.current.keys())
+      if (!files.some((f) => f.bytesId === bytesId)) read.current.delete(bytesId)
+  }, [files])
 
   const [result, setResult] = useState<{ key: string; result: Result } | null>(null)
   const [chosen, setChosen] = useState(0)
