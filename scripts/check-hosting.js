@@ -70,7 +70,7 @@ if (taskSlugs.length === 0 || taskSlugs.length !== slugLines) {
     "Couldn't read every task slug in src/components/tasks.ts (write each as `    slug: 'name',`).",
   )
 }
-const SLASH_SOURCE = `${BASE}:page(${['docs', 'docs/[^/.]+', 'privacy', 'terms', 'tools', ...taskSlugs].join('|')})`
+const SLASH_SOURCE = `${BASE}:page(${['docs', 'docs/[^/.]+', 'privacy', 'terms', 'tools', 'es', 'es/[^/.]+', ...taskSlugs].join('|')})`
 if (
   !(config.redirects ?? []).some(
     (r) => r.source === SLASH_SOURCE && r.destination === `${BASE}:page/`,

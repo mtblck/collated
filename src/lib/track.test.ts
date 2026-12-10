@@ -61,6 +61,8 @@ describe('ROUTES', () => {
       [PRIVACY_URL, '/privacy/*'],
       [TERMS_URL, '/terms/*'],
       ['/share', '/_other'],
+      ['/es/', '/es/*'],
+      ['/es/sign-pdf/', '/es/*'],
       ...TASKS.map((task): [string, string] => [taskUrl(task), `${taskUrl(task)}*`]),
     ]
     for (const [path, kind] of kinds) expect(routeOf(path, ROUTES), path).toBe(kind)

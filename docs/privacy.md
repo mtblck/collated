@@ -46,7 +46,7 @@ Collated counts page views with [Vercel Web Analytics](https://vercel.com/docs/a
 
 Collated also keeps daily totals of visits and of a few things done in it, on mattblack.space, the site of Collated's maker, through [peepless](https://github.com/mtblck/peepless), an open-source counter. The page sends each count to its own site, which passes it on; there it is added to that day's total, and nothing else is kept:
 
-- **Page views,** with the kind of page (the app, the All tools page, a task page like JPG to PDF, the guide, or this notice and the terms), never its address.
+- **Page views,** with the kind of page (the app, the All tools page, a task page like JPG to PDF, the guide, the Spanish pages, or this notice and the terms), never its address.
 - **Visits:** when you arrive from another site, that site's name (for example google.com), which is turned into a kind of place (a search engine, LinkedIn, another site) and then forgotten, and your country, from the header Vercel adds to every request (never from your IP address). A visit counts as a person once you tap, click, press a key or turn the scroll wheel, or after 10 seconds with the page on screen; to count that once across the pages of one visit, this tab remembers it (see below).
 - **What was done,** as a name and nothing more: pages added (once a visit, and whether by the scan camera or sent from another app), a PDF saved, pages saved or shared as images, and whether the saved file was searchable, a booklet or poster, signed or filled in, or had something blacked out; and following a link to Ko-fi.
 

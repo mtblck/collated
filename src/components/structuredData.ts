@@ -7,7 +7,7 @@
  * app; no ratings or reviews are made up.
  */
 import { APP_URL, ORIGIN, SHARE_IMAGE, SOURCE_URL } from './links'
-import { TASKS, taskQuestions, taskUrl, type Task } from './tasks'
+import { TASKS, taskQuestions, taskUrl, type Question, type Task } from './tasks'
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
@@ -37,8 +37,17 @@ export const appData = (description: string): Json => ({
  * A task page: its how-to, its questions (#197, the same ones the page shows)
  * and where it sits under the home page.
  */
-export const taskData = (task: Task): Json => {
-  const url = `${ORIGIN}${taskUrl(task)}`
+export const taskData = (
+  task: Task,
+  /** A translation (#215): its address, language, questions and home page. */
+  {
+    path = taskUrl(task),
+    lang = 'en-GB',
+    questions = taskQuestions(task),
+    home = APP_URL,
+  }: { path?: string; lang?: string; questions?: readonly Question[]; home?: string } = {},
+): Json => {
+  const url = `${ORIGIN}${path}`
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -48,7 +57,7 @@ export const taskData = (task: Task): Json => {
         name: task.heading,
         description: task.description,
         url,
-        inLanguage: 'en-GB',
+        inLanguage: lang,
         tool: { '@type': 'HowToTool', name: 'Collated, in a web browser' },
         estimatedCost: { '@type': 'MonetaryAmount', currency: 'GBP', value: '0' },
         step: task.steps.map((text, i) => ({
@@ -62,8 +71,8 @@ export const taskData = (task: Task): Json => {
         '@type': 'FAQPage',
         '@id': `${url}#questions`,
         url,
-        inLanguage: 'en-GB',
-        mainEntity: taskQuestions(task).map(({ question, answer }) => ({
+        inLanguage: lang,
+        mainEntity: questions.map(({ question, answer }) => ({
           '@type': 'Question',
           name: question,
           acceptedAnswer: { '@type': 'Answer', text: answer },
@@ -72,7 +81,7 @@ export const taskData = (task: Task): Json => {
       {
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Collated', item: `${ORIGIN}${APP_URL}` },
+          { '@type': 'ListItem', position: 1, name: 'Collated', item: `${ORIGIN}${home}` },
           { '@type': 'ListItem', position: 2, name: task.heading, item: url },
         ],
       },

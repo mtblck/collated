@@ -49,7 +49,10 @@ export const startTaskDrop = (doc: Document = document) => {
     const kept = files.filter((file) => file.size > 0 || file.type !== '')
     if (status) status.textContent = ''
     if (kept.length === 0) {
-      if (status) status.textContent = 'Those couldn’t be read. Choose files instead of a folder.'
+      // The page's own words for it, where it gives them (the Spanish pages, #215).
+      if (status)
+        status.textContent =
+          status.dataset.unreadable ?? 'Those couldn’t be read. Choose files instead of a folder.'
       return
     }
     const id = crypto.randomUUID()

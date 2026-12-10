@@ -7404,6 +7404,122 @@ for (const width of [375, 390]) {
   await context.close()
 }
 
+// 74. Spanish pages (#215), by touch on a 375px and a 390px phone: the
+//     footer's language switch goes from a task page to its Spanish twin and
+//     back; the Spanish home, a task page and the privacy notice are in
+//     Spanish (lang="es"), name their twins with hreflang, have every control
+//     at least 24 px (the switch 44 px), don't scroll sideways and pass axe;
+//     a tool card on the home opens its page, and every page they link to
+//     opens.
+for (const width of [375, 390]) {
+  const { context, page: p } = await open({
+    viewport: { width, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.goto(`${URL_ROOT}jpg-to-pdf/`, { waitUntil: 'networkidle' })
+  const toSpanish = p.getByRole('navigation', { name: 'Language' }).getByRole('link', {
+    name: 'Español',
+  })
+  await toSpanish.scrollIntoViewIfNeeded()
+  const switchBox = await toSpanish.boundingBox()
+  check(
+    (switchBox?.height ?? 0) >= 44,
+    `the language switch is at least 44 px tall, ${width}px`,
+    String(switchBox?.height),
+  )
+  await Promise.all([p.waitForURL(/\/es\/jpg-to-pdf\/$/), toSpanish.tap()])
+  check(
+    (await p.getAttribute('html', 'lang')) === 'es' &&
+      (await p.getByRole('heading', { level: 1 }).innerText()) === 'JPG a PDF',
+    `the switch opens the Spanish JPG to PDF page by touch, ${width}px`,
+  )
+  check(
+    ((await p.getByRole('link', { name: 'Elegir imágenes' }).getAttribute('href')) ?? '').endsWith(
+      '?task=jpg-to-pdf',
+    ),
+    `the Spanish task page opens the app with its task, ${width}px`,
+  )
+  const pages = [
+    ['task page', `${URL_ROOT}es/jpg-to-pdf/`],
+    ['home', `${URL_ROOT}es/`],
+    ['privacy notice', `${URL_ROOT}es/privacy/`],
+  ]
+  const internal = new Set()
+  for (const [name, url] of pages) {
+    if (p.url() !== url) await p.goto(url, { waitUntil: 'networkidle' })
+    check(
+      (await p.getAttribute('html', 'lang')) === 'es',
+      `the Spanish ${name} is lang="es", ${width}px`,
+    )
+    const alternates = await p
+      .locator('link[rel="alternate"][hreflang]')
+      .evaluateAll((els) => els.map((el) => el.getAttribute('hreflang')).join(' '))
+    check(
+      alternates === 'en es x-default',
+      `the Spanish ${name} names its twins, ${width}px`,
+      alternates,
+    )
+    const small = await p.evaluate(() =>
+      [...document.querySelectorAll('body a, body button, body summary')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect()
+          const shown = r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'
+          return shown && !el.closest('.sr-only') && (r.width < 24 || r.height < 24)
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect()
+          return `${(el.textContent ?? '').trim().slice(0, 30)} ${String(Math.round(r.width))}×${String(Math.round(r.height))}`
+        }),
+    )
+    check(
+      small.length === 0,
+      `every control on the Spanish ${name} is at least 24 px, ${width}px`,
+      small.join(', '),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= width, `the Spanish ${name} doesn't scroll sideways, ${width}px`, String(wide))
+    await axe(p, `Spanish ${name}, ${width}px`)
+    for (const href of await p.locator('a[href]').evaluateAll((els) => els.map((a) => a.href))) {
+      if (href.startsWith(URL_ROOT)) internal.add(href.split('#')[0])
+    }
+    if (name === 'home') {
+      await p.screenshot({ path: join(shots, `spanish-home-${String(width)}.png`) })
+      const card = p.locator('#tools ~ section a').first()
+      await card.scrollIntoViewIfNeeded()
+      await Promise.all([p.waitForURL(/\/es\/[a-z0-9-]+\/$/), card.tap()])
+      check(
+        (await p.getAttribute('html', 'lang')) === 'es',
+        `a tool on the Spanish home opens its Spanish page by touch, ${width}px`,
+        p.url(),
+      )
+    }
+  }
+  const toEnglish = p.getByRole('navigation', { name: 'Idioma' }).getByRole('link', {
+    name: 'English',
+  })
+  await toEnglish.scrollIntoViewIfNeeded()
+  await Promise.all([p.waitForURL(/\/privacy\/$/), toEnglish.tap()])
+  check(
+    new URL(p.url()).pathname === '/privacy/' && (await p.getAttribute('html', 'lang')) === 'en',
+    `the switch goes back to the English privacy notice by touch, ${width}px`,
+    p.url(),
+  )
+  if (width === 375) {
+    const broken = []
+    for (const href of internal) {
+      const response = await p.request.get(href)
+      if (response.status() !== 200) broken.push(`${href} ${String(response.status())}`)
+    }
+    check(
+      broken.length === 0,
+      `every page the Spanish pages link to opens (${String(internal.size)})`,
+      broken.join(', '),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()

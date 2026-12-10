@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Collated's pages in Spanish: a Spanish home at /es/ with every tool, each tool's page and the privacy notice. Every page has a language switch in its footer. The app itself is still in English for now (#215).
 - New guides: Is it safe to upload PDFs?, on what happens to files you upload, what has gone wrong before (with sources) and how to choose a tool; and pages for renters, students and small offices that point to the tools each needs (#208).
 - Export can save the words alone as a text file: choose TXT under Save as. Pages that are only pictures are read on your device, blacked-out text stays out, and on a phone you can share the file straight to another app (#214).
 - Fill and sign can stamp a page: Approved, Draft, Paid, Copy, Confidential or your own words, in a frame, with today's date if you like. It can also put any picture on a page, such as a logo, sized and turned like a signature. Only the picture's pixels are kept (#213).

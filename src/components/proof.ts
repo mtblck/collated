@@ -1,3 +1,5 @@
+import type { Locale } from './i18n'
+
 /**
  * The privacy proof (#198): four facts anyone can check, where people decide
  * whether to trust Collated with a file: on the home page and every task page
@@ -14,3 +16,14 @@ export const PROOF: readonly { term: string; value: string }[] = [
   { term: 'Account', value: 'None' },
   { term: 'Offline', value: 'Once loaded' },
 ]
+
+/** The same four facts, per language (#215): Spanish pages show their own. */
+export const PROOF_TEXT: Record<Locale, readonly { term: string; value: string }[]> = {
+  en: PROOF,
+  es: [
+    { term: 'Archivos subidos', value: '0 bytes' },
+    { term: 'Precio', value: 'Gratis' },
+    { term: 'Cuenta', value: 'Ninguna' },
+    { term: 'Sin conexión', value: 'Una vez cargado' },
+  ],
+}

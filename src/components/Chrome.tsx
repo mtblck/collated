@@ -8,6 +8,9 @@ import {
   CHECK_URL,
   COUNTED_URL,
   DOCS_URL,
+  ES_COUNTED_URL,
+  ES_PRIVACY_URL,
+  ES_URL,
   FOOTER,
   PRIVACY_URL,
   SOURCE_URL,
@@ -17,7 +20,8 @@ import {
 } from './links'
 import { savedWhen } from './format'
 import { SentBadge } from './SentReport'
-import { PROOF } from './proof'
+import { PROOF_TEXT } from './proof'
+import { CHROME, LOCALE_NAME, LOCALES, type Locale } from './i18n'
 import type { Task } from './tasks'
 import { useTheme } from './theme'
 
@@ -38,8 +42,8 @@ const ThemeToggle = () => {
  * theme.js also switches it on a tap (`data-theme-toggle`) until, on the
  * home page, the app replaces it.
  */
-const StaticThemeToggle = () => (
-  <IconButton label="Switch between light and dark" data-theme-toggle="">
+const StaticThemeToggle = ({ locale = 'en' }: { locale?: Locale }) => (
+  <IconButton label={CHROME[locale].theme} data-theme-toggle="">
     <span className="theme-when-light">
       <MoonIcon />
     </span>
@@ -52,13 +56,13 @@ const StaticThemeToggle = () => (
 const NAV_LINK =
   'inline-flex items-center rounded-full px-3 py-1.5 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink pointer-coarse:min-h-11 max-[359px]:px-2'
 
-const TrustNote = ({ className }: { className?: string }) => (
+const TrustNote = ({ className, locale = 'en' }: { className?: string; locale?: Locale }) => (
   <p className={cx('label items-center gap-2 text-ink-faint', className)}>
     <span
       className="inline-block size-1.5 rounded-full bg-accent shadow-[0_0_8px_var(--c-accent)]"
       aria-hidden="true"
     />
-    Files stay on this device
+    {CHROME[locale].trust}
   </p>
 )
 
@@ -66,13 +70,19 @@ const PROOF_LINK =
   'inline-flex min-h-11 items-center underline decoration-rule underline-offset-4 hover:text-ink hover:decoration-ink'
 
 /** The privacy proof (#198): the four facts in `proof.ts`, and how to check them. */
-export const ProofStrip = ({ className }: { className?: string }) => (
+export const ProofStrip = ({
+  className,
+  locale = 'en',
+}: {
+  className?: string
+  locale?: Locale
+}) => (
   <div className={cx('flex w-full max-w-md flex-col gap-1', className)}>
     <dl
-      aria-label="Privacy at a glance"
+      aria-label={CHROME[locale].proofLabel}
       className="grid grid-cols-2 gap-px overflow-hidden rounded-[1.125rem] border border-rule bg-rule sm:grid-cols-4"
     >
-      {PROOF.map(({ term, value }) => (
+      {PROOF_TEXT[locale].map(({ term, value }) => (
         <div key={term} className="flex flex-col gap-1 bg-paper px-4 py-3">
           <dt className="label text-ink-faint">{term}</dt>
           <dd className="text-base font-semibold tracking-tight text-ink">{value}</dd>
@@ -80,17 +90,18 @@ export const ProofStrip = ({ className }: { className?: string }) => (
       ))}
     </dl>
     <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink-muted">
-      <a className={PROOF_LINK} href={CHECK_URL}>
-        Check it yourself
+      <a className={PROOF_LINK} href={CHECK_URL} {...(locale !== 'en' && { hrefLang: 'en' })}>
+        {CHROME[locale].check}
       </a>
-      <a className={PROOF_LINK} href={PRIVACY_URL}>
-        Privacy notice
+      <a className={PROOF_LINK} href={locale === 'es' ? ES_PRIVACY_URL : PRIVACY_URL}>
+        {CHROME[locale].privacy}
       </a>
-      <a className={PROOF_LINK} href={COUNTED_URL}>
-        What we count
+      <a className={PROOF_LINK} href={locale === 'es' ? ES_COUNTED_URL : COUNTED_URL}>
+        {CHROME[locale].counted}
       </a>
       <a className={PROOF_LINK} href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
-        Source code<span className="sr-only"> (opens in a new tab)</span>
+        {CHROME[locale].sourceCode}
+        <span className="sr-only">{CHROME[locale].newTab}</span>
       </a>
     </p>
   </div>
@@ -214,7 +225,10 @@ export const SiteRow = ({
   home = true,
   docs = false,
   tools = false,
+  locale = 'en',
 }: {
+  /** The page's language (#215); Spanish pages link to Spanish ones where there are any. */
+  locale?: Locale
   /** Static HTML, no React behind it: the theme switch is theme.js's. */
   static?: boolean
   /** On the home page itself, the wordmark is the page's name, not a link. */
@@ -228,25 +242,39 @@ export const SiteRow = ({
     {home ? (
       <span className={WORDMARK_LINK}>Collated</span>
     ) : (
-      <a href={APP_URL} aria-label="Collated home" className={cx(WORDMARK_LINK, 'rounded-sm')}>
+      <a
+        href={locale === 'es' ? ES_URL : APP_URL}
+        aria-label={CHROME[locale].home}
+        className={cx(WORDMARK_LINK, 'rounded-sm')}
+      >
         Collated
       </a>
     )}
-    <TrustNote className="ml-auto hidden md:flex" />
+    <TrustNote className="ml-auto hidden md:flex" locale={locale} />
     <nav
-      aria-label="About Collated"
+      aria-label={CHROME[locale].nav}
       className="ml-auto flex items-center gap-1 max-[359px]:gap-0 md:ml-4"
     >
-      <a className={NAV_LINK} href={TOOLS_URL} aria-current={tools ? 'page' : undefined}>
-        Tools
+      <a
+        className={NAV_LINK}
+        href={locale === 'es' ? `${ES_URL}#tools` : TOOLS_URL}
+        aria-current={tools ? 'page' : undefined}
+      >
+        {CHROME[locale].tools}
       </a>
-      <a className={NAV_LINK} href={DOCS_URL} aria-current={docs ? 'page' : undefined}>
-        Docs
+      <a
+        className={NAV_LINK}
+        href={DOCS_URL}
+        aria-current={docs ? 'page' : undefined}
+        {...(locale !== 'en' && { hrefLang: 'en' })}
+      >
+        {CHROME[locale].docs}
       </a>
       <a className={NAV_LINK} href={SOURCE_URL} rel="noopener noreferrer" target="_blank">
-        Source<span className="sr-only"> code (opens in a new tab)</span>
+        {CHROME[locale].source}
+        <span className="sr-only">{CHROME[locale].sourceNewTab}</span>
       </a>
-      {isStatic ? <StaticThemeToggle /> : <ThemeToggle />}
+      {isStatic ? <StaticThemeToggle locale={locale} /> : <ThemeToggle />}
     </nav>
   </div>
 )
@@ -709,6 +737,42 @@ export const LandingShell = () => (
 )
 
 /** Landing-view footer; the docs pages render the same columns (docs-site.ts). */
+/**
+ * The footer's language switch (#215): each language named in itself, the
+ * current one marked, each other one linking to this page in it (its home
+ * when the page has no translation).
+ */
+export const LanguageSwitch = ({
+  locale = 'en',
+  alternates,
+}: {
+  locale?: Locale
+  alternates: Readonly<Record<Locale, string>>
+}) => (
+  <nav
+    aria-label={CHROME[locale].language}
+    className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 px-4 pb-8 text-sm sm:px-6"
+  >
+    {LOCALES.map((l) =>
+      l === locale ? (
+        <span key={l} lang={l} aria-current="true" className="py-1 font-medium text-ink">
+          {LOCALE_NAME[l]}
+        </span>
+      ) : (
+        <a
+          key={l}
+          lang={l}
+          hrefLang={l}
+          href={alternates[l]}
+          className="inline-flex min-h-11 items-center text-ink-muted underline decoration-rule underline-offset-4 hover:text-ink"
+        >
+          {LOCALE_NAME[l]}
+        </a>
+      ),
+    )}
+  </nav>
+)
+
 export const Footer = () => (
   <footer className="border-t border-rule">
     <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-4">
@@ -732,6 +796,7 @@ export const Footer = () => (
         </div>
       ))}
     </div>
+    <LanguageSwitch alternates={{ en: APP_URL, es: ES_URL }} />
   </footer>
 )
 
