@@ -95,7 +95,10 @@ export const trackOnce = (action: Action): void => {
  */
 export function madeWith(pages: readonly Page[]): Action[] {
   const actions: Action[] = []
-  if (pages.some((page) => (page.marks?.length ?? 0) > 0)) actions.push('signed')
+  // A form field (#219) is left for someone else to fill in: it isn't a mark made.
+  if (pages.some((page) => page.marks?.some((mark) => mark.kind !== 'field'))) {
+    actions.push('signed')
+  }
   if (pages.some((page) => picturesOf(page).some(isRedacted))) actions.push('blacked_out')
   return actions
 }

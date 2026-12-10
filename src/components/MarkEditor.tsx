@@ -24,6 +24,7 @@ import {
   newText,
   placedMarks,
   sizeLimits,
+  fieldName,
   sizeOf,
   todayText,
   withSize,
@@ -262,8 +263,9 @@ export const MarkEditor = ({
     if (!mark) return ''
     // A form field by what it asks, else by its kind ("Text box 2").
     if (isFieldMark(mark)) {
-      if (mark.label) return mark.label
-      const same = list.filter((m) => isFieldMark(m) && m.field === mark.field)
+      const label = fieldName(mark)
+      if (label) return label
+      const same = list.filter((m) => isFieldMark(m) && m.field === mark.field && !fieldName(m))
       return `${FIELD_KIND_NAMES[mark.field]} ${String(same.indexOf(mark) + 1)}`
     }
     const same = list.filter((m) => m.kind === mark.kind)
@@ -310,8 +312,17 @@ export const MarkEditor = ({
     )
   }
 
-  /** Where a new text or stamp goes: the middle of the page, each one a little lower. */
-  const spot = () => ({ x: 0.5, y: 0.4 + (marks.length % 8) * 0.06 })
+  /**
+   * Where a new mark goes: the middle of the page, each one a little lower,
+   * far enough apart on screen that their targets don't touch (WCAG 2.5.8).
+   */
+  const spot = () => {
+    // Apart on screen: a target is 24 px tall at its smallest.
+    // 40 px leaves room for the page to shrink a little as a field's settings open.
+    const step = Math.max(0.06, 40 / Math.max(1, overlay.current?.clientHeight ?? 0))
+    const steps = Math.max(1, Math.floor(0.5 / step))
+    return { x: 0.5, y: Math.min(0.95, 0.4 + (marks.length % (steps + 1)) * step) }
+  }
 
   const add = (mark: Mark, focus: 'mark' | 'text' | 'field') => {
     setPictureProblem(null)
@@ -546,8 +557,13 @@ export const MarkEditor = ({
     }
   }
 
-  const atMin = (mark: Mark) => sizeOf(mark) <= sizeLimits(mark).min + 1e-9
-  const atMax = (mark: Mark) => sizeOf(mark) >= sizeLimits(mark).max - 1e-9
+  // A field's smaller side stops it shrinking, its larger side growing.
+  const atMin = (mark: Mark) =>
+    (isFieldMark(mark) ? Math.min(mark.width, mark.height) : sizeOf(mark)) <=
+    sizeLimits(mark).min + 1e-9
+  const atMax = (mark: Mark) =>
+    (isFieldMark(mark) ? Math.max(mark.width, mark.height) : sizeOf(mark)) >=
+    sizeLimits(mark).max - 1e-9
   const boxOf = (mark: Mark) =>
     markBox(mark, page, isImageMark(mark) ? all[mark.assetId] : undefined)
   const problems = [...new Set(marks.flatMap(markTextProblems))]
@@ -836,46 +852,46 @@ export const MarkEditor = ({
                   }}
                 />
               </div>
+              {current.field === 'text' && (
+                <label className="flex min-h-11 items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="accent-[var(--c-ink)]"
+                    checked={current.multiline}
+                    onChange={(event) => {
+                      const multiline = event.target.checked
+                      update(current.id, (m) => ({ ...m, multiline }), false)
+                    }}
+                  />
+                  Several lines
+                </label>
+              )}
+              {current.field === 'choice' && (
+                <div className="min-w-0 flex-[2] basis-48">
+                  <label
+                    htmlFor={`${id}-field-options`}
+                    className="mb-1 block text-xs text-ink-muted"
+                  >
+                    Choices, one per line
+                  </label>
+                  <textarea
+                    id={`${id}-field-options`}
+                    data-field-options
+                    rows={2}
+                    value={optionsText[current.id] ?? current.options.join('\n')}
+                    className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
+                    onChange={(event) => {
+                      const text = event.target.value
+                      setOptionsText((all) => ({ ...all, [current.id]: text }))
+                      update(current.id, (m) => ({ ...m, options: text.split('\n') }), false)
+                    }}
+                  />
+                </div>
+              )}
             </div>
-            <p id={`${id}-field-label-hint`} className="text-xs text-ink-muted">
+            <p id={`${id}-field-label-hint`} className="text-xs text-ink-muted max-sm:sr-only">
               Its name in the PDF, which readers show and read out to whoever fills it in.
             </p>
-            {current.field === 'text' && (
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-[var(--c-ink)]"
-                  checked={current.multiline}
-                  onChange={(event) => {
-                    const multiline = event.target.checked
-                    update(current.id, (m) => ({ ...m, multiline }), false)
-                  }}
-                />
-                Several lines
-              </label>
-            )}
-            {current.field === 'choice' && (
-              <div>
-                <label
-                  htmlFor={`${id}-field-options`}
-                  className="mb-1 block text-xs text-ink-muted"
-                >
-                  Choices, one per line
-                </label>
-                <textarea
-                  id={`${id}-field-options`}
-                  data-field-options
-                  rows={3}
-                  value={optionsText[current.id] ?? current.options.join('\n')}
-                  className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
-                  onChange={(event) => {
-                    const text = event.target.value
-                    setOptionsText((all) => ({ ...all, [current.id]: text }))
-                    update(current.id, (m) => ({ ...m, options: text.split('\n') }), false)
-                  }}
-                />
-              </div>
-            )}
           </div>
         )}
         {pictureProblem && (

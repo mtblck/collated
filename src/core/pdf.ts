@@ -49,6 +49,7 @@ import {
   FIELD_STROKE,
   STAMP_STROKE,
   fieldBox,
+  fieldName,
   isFieldMark,
   isImageMark,
   markBox,
@@ -1142,14 +1143,15 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
         continue
       }
       const kind = mark.field
-      if (!mark.label) drawnFields.set(kind, (drawnFields.get(kind) ?? 0) + 1)
+      const label = fieldName(mark)
+      if (!label) drawnFields.set(kind, (drawnFields.get(kind) ?? 0) + 1)
       addNewField(
         doc,
         pdfPage,
         {
           field: kind,
-          label: mark.label,
-          fallback: `${FIELD_KIND_NAMES[kind]} ${String(drawnFields.get(kind))}`,
+          label: mark.label.trim(),
+          fallback: `${FIELD_KIND_NAMES[kind]} ${String(drawnFields.get(kind) ?? 1)}`,
           multiline: mark.multiline,
           options: mark.options,
           rect,

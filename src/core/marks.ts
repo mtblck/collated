@@ -57,7 +57,6 @@ export const PICTURE_WIDTH = 144
 export const LABEL_SIZE = 20
 /** The longest a stamp's words or date may be: a stamp, not a sentence. */
 export const LABEL_MAX_LENGTH = 40
-/** The stamps offered first (#213); anything else can be typed. */
 /** Field sizes (#219), fractions of the page's width: smallest and largest side. */
 export const FIELD_MIN_SIDE = 0.015
 export const FIELD_MAX_SIDE = 1
@@ -84,6 +83,7 @@ export const FIELD_GREY = 0.5
 /** Its stroke, in points. */
 export const FIELD_STROKE = 0.75
 
+/** The stamps offered first (#213); anything else can be typed. */
 export const LABEL_WORDS = ['Approved', 'Draft', 'Paid', 'Copy', 'Confidential'] as const
 
 /** The pens marks are drawn in: black ink first. */
@@ -188,7 +188,10 @@ export const cleanMark = <M extends Mark>(mark: M): M => {
       ...place,
       angle: 0,
       field,
-      label: words(mark.label, FIELD_LABEL_MAX_LENGTH),
+      // Not trimmed at the end: the label is typed into, and a space comes before the next word.
+      label: Array.from(mark.label.normalize('NFC').replace(/\s+/g, ' ').replace(/^ /, ''))
+        .slice(0, FIELD_LABEL_MAX_LENGTH)
+        .join(''),
       width: clamp(mark.width, min, max),
       height: clamp(mark.height, min, max),
       multiline: field === 'text' && mark.multiline,
@@ -385,7 +388,14 @@ export type VectorMark =
       paths: (typeof STAMP_PATHS)[StampMark['kind']]
     }
 
-/** A text or stamp mark ready to draw on a page of `page` points. */
+/**
+ * The name a field (#219) has in the PDF, from what it asks: no dots (they
+ * part a field's name), no space at either end. Empty when it asks nothing,
+ * and then it's named by its kind.
+ */
+export const fieldName = (mark: FieldMark) =>
+  mark.label.replace(/\./g, ' ').replace(/\s+/g, ' ').trim()
+
 /** Where a form field (#219) goes on a page of `page` points, like `markBox` (never turned). */
 export const fieldBox = (
   mark: FieldMark,
@@ -398,6 +408,7 @@ export const fieldBox = (
   height: mark.height * page.width,
 })
 
+/** A text or stamp mark ready to draw on a page of `page` points. */
 export const vectorMark = (
   mark: TextMark | StampMark | LabelMark,
   page: { width: number; height: number },

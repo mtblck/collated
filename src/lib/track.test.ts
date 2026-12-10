@@ -43,6 +43,8 @@ describe('madeWith', () => {
     expect(madeWith([page({ marks: [] }), page({ redactions: [] })])).toEqual([])
     const mark = { id: 'm', kind: 'tick', x: 0.5, y: 0.5, w: 0.1, h: 0.1, rotate: 0 } as never
     expect(madeWith([page(), page({ marks: [mark] })])).toEqual(['signed'])
+    // A form field is left for others to fill in, so it isn't counted as signing.
+    expect(madeWith([page({ marks: [{ kind: 'field' } as never] })])).toEqual([])
     const box = { x0: 0, y0: 0, x1: 0.5, y1: 0.5 }
     expect(madeWith([page({ redactions: [box] })])).toEqual(['blacked_out'])
     // A black-out on a combined page's second picture counts too.

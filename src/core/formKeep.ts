@@ -565,7 +565,7 @@ export const addNewField = (
   const form = formOf(out)
   const fonts = standardFonts(out, form)
   const { width, height } = spec.rect
-  const named = spec.label.replace(/\./g, ' ').trim() || spec.fallback
+  const named = spec.label.replace(/\./g, ' ').replace(/\s+/g, ' ').trim() || spec.fallback
   const name = freeName(named, key, form.fields, form.groups)
   const border = fieldBorder(width, height, look.grey, look.stroke)
   const stream = (content: string, resources?: PDFDict) =>

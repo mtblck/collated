@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PDFDocument, PDFName } from '@cantoo/pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { asFieldKind, cleanMark, newField, withSize } from '../core/marks'
+import { asFieldKind, cleanMark, fieldName, newField, withSize } from '../core/marks'
 import type { FieldMark, Mark } from '../core/model'
 import { buildPdf } from '../core/pdf'
 import { page, settings } from '../../tests/helpers'
@@ -109,6 +109,19 @@ describe('making a fillable form (#219)', () => {
     expect(names).toEqual(['Name', 'Name 2'])
   })
 
+  it('names a field that asks nothing usable by its kind', async () => {
+    const out = await build([
+      field({ field: 'text', label: '...', y: 0.2 }),
+      field({ field: 'text', label: ' ', y: 0.4 }),
+      field({ field: 'check', label: 'Agree. ', y: 0.6 }),
+    ])
+    const names = (await PDFDocument.load(out))
+      .getForm()
+      .getFields()
+      .map((f) => f.getName())
+    expect(names).toEqual(['Text box 1', 'Text box 2', 'Agree'])
+  })
+
   it('shows as the same grey box the page preview and a PDF/A file draw', async () => {
     const marks = [
       field({ field: 'text', label: 'Name', width: 0.5, height: 0.05, y: 0.3 }),
@@ -138,7 +151,9 @@ describe('making a fillable form (#219)', () => {
     expect(f.angle).toBe(0)
     expect(f.width).toBe(1)
     expect(f.height).toBeGreaterThan(0)
-    expect(f.label).toBe('a. b')
+    // Kept as typed but for runs of spaces: the space before the next word stays.
+    expect(f.label).toBe('a. b ')
+    expect(cleanMark(field({ field: 'text', label: 'Your ' })).label).toBe('Your ')
     const sized = withSize(field({ field: 'text', width: 0.2, height: 0.04 }), 0.4)
     expect(sized.kind === 'field' && sized.height).toBeCloseTo(0.08)
     const list = field({ field: 'choice', options: [' A ', '', 'A', 'B'] })
@@ -147,5 +162,6 @@ describe('making a fillable form (#219)', () => {
     const check = asFieldKind(field({ field: 'text', label: 'X' }), 'check', LETTER)
     expect(check.width).toBeCloseTo(check.height)
     expect(check.label).toBe('X')
+    expect(fieldName(field({ field: 'text', label: ' a..b ' }))).toBe('a b')
   })
 })
