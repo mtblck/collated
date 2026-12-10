@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { PAGES, renderPage, renderTaskPage, sitemap } from '../docs-site'
 import { HEADER_ROW, WORDMARK } from '../src/components/brand'
-import { FOOTER, SOURCE_URL } from '../src/components/links'
+import { FOOTER, ORIGIN, SHARE_IMAGE, SOURCE_URL } from '../src/components/links'
 import { TASKS, taskAppUrl, taskFrom, taskUrl } from '../src/components/tasks'
 
 const docs = join(import.meta.dirname, '..', 'docs')
@@ -156,5 +156,53 @@ describe('task pages (#120)', () => {
     expect(readFileSync(join(docs, '..', 'public', 'robots.txt'), 'utf8')).toContain(
       'Sitemap: https://collatedpdf.com/sitemap.xml',
     )
+  })
+})
+
+describe('share previews (#181)', () => {
+  /** A page's meta tags, by property or name. */
+  const metaOf = (html: string) =>
+    new Map(
+      [...html.matchAll(/<meta\s+(?:property|name)="([^"]+)"\s+content="([^"]*)"\s*\/>/g)].map(
+        ([, key = '', value = '']) => [key, value],
+      ),
+    )
+  const pages = [
+    ...PAGES.map((page) => ({ url: page.url, html: renderPage(page, '/assets/x.css').html })),
+    ...TASKS.map((task) => ({
+      url: taskUrl(task),
+      html: renderTaskPage(task, '/assets/x.css').html,
+    })),
+    {
+      url: '/',
+      html: readFileSync(join(docs, '..', 'index.html'), 'utf8').replace(/\n\s+/g, ' '),
+    },
+  ]
+  const image = join(docs, '..', 'public', 'og-image.png')
+
+  it('every page has Open Graph and a large Twitter card, with its own title and URL', () => {
+    for (const { url, html } of pages) {
+      const meta = metaOf(html)
+      const title = /<title>([^<]+)<\/title>/.exec(html)?.[1]
+      expect(meta.get('og:url'), url).toBe(`${ORIGIN}${url}`)
+      expect(meta.get('og:title'), url).toBe(title)
+      expect(meta.get('twitter:title'), url).toBe(title)
+      expect(meta.get('og:description'), url).toBe(meta.get('description'))
+      expect(meta.get('twitter:card'), url).toBe('summary_large_image')
+      expect(meta.get('og:image'), url).toBe(SHARE_IMAGE.url)
+      expect(meta.get('twitter:image'), url).toBe(SHARE_IMAGE.url)
+      expect(meta.get('og:image:alt'), url).toBe(SHARE_IMAGE.alt)
+    }
+  })
+
+  it('the picture is ours, 1200×630, small, and served from collatedpdf.com', () => {
+    const png = readFileSync(image)
+    expect(png.subarray(1, 4).toString()).toBe('PNG')
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([
+      SHARE_IMAGE.width,
+      SHARE_IMAGE.height,
+    ])
+    expect(png.length).toBeLessThan(300_000)
+    expect(SHARE_IMAGE.url).toBe(`${ORIGIN}/og-image.png`)
   })
 })

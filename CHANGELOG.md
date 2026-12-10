@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Links to Collated show a picture, title and description when you share them in a chat or on social media (#181).
 - The home page's words, heading and links are there before the app loads, so it reads on a slow phone connection and in search results (#180).
 - A security policy for reporting problems privately, and short bug report and feature request forms when you open an issue on GitHub (#174).
 - Zoom in when you crop or black out a page: pinch with two fingers, or use the zoom buttons or Ctrl and the scroll wheel, to put corners and boxes exactly where they go on a phone (#121).

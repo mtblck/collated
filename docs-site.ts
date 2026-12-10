@@ -8,7 +8,9 @@ import {
   APP_URL,
   DOCS_URL,
   FOOTER,
+  ORIGIN,
   PRIVACY_URL,
+  SHARE_IMAGE,
   SOURCE_URL,
   TERMS_URL,
 } from './src/components/links'
@@ -81,7 +83,44 @@ const escape = (text: string) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
   )
 
-const ORIGIN = 'https://collatedpdf.com'
+/**
+ * Open Graph and Twitter card tags (#181), so a shared link shows its title,
+ * description and the brand kit's picture. index.html carries the same set.
+ */
+export const shareTags = ({
+  title,
+  description,
+  url,
+}: {
+  title: string
+  description: string
+  url: string
+}) =>
+  [
+    ['og:type', 'website'],
+    ['og:site_name', 'Collated'],
+    ['og:title', title],
+    ['og:description', description],
+    ['og:url', `${ORIGIN}${url}`],
+    ['og:image', SHARE_IMAGE.url],
+    ['og:image:width', String(SHARE_IMAGE.width)],
+    ['og:image:height', String(SHARE_IMAGE.height)],
+    ['og:image:alt', SHARE_IMAGE.alt],
+  ]
+    .map(
+      ([property = '', content = '']) =>
+        `<meta property="${property}" content="${escape(content)}" />`,
+    )
+    .concat(
+      [
+        ['twitter:card', 'summary_large_image'],
+        ['twitter:title', title],
+        ['twitter:description', description],
+        ['twitter:image', SHARE_IMAGE.url],
+        ['twitter:image:alt', SHARE_IMAGE.alt],
+      ].map(([name = '', content = '']) => `<meta name="${name}" content="${escape(content)}" />`),
+    )
+    .join('\n    ')
 
 const footerHtml = () =>
   FOOTER.map(
@@ -190,6 +229,7 @@ export const renderPage = (
     <meta name="description" content="${escape(description)}" />
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href="${ORIGIN}${spec.url}" />
+    ${shareTags({ title: `${title} · Collated`, description, url: spec.url })}
     <script src="${APP_URL}theme.js"></script>
     ${COUNTER_SCRIPT}
     ${fontPreloads(fonts)}
@@ -246,10 +286,7 @@ export const renderTaskPage = (
     <meta name="description" content="${escape(task.description)}" />
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href="${ORIGIN}${url}" />
-    <meta property="og:title" content="${escape(task.title)}" />
-    <meta property="og:description" content="${escape(task.description)}" />
-    <meta property="og:url" content="${ORIGIN}${url}" />
-    <meta property="og:type" content="website" />
+    ${shareTags({ title: `${task.title} · Collated`, description: task.description, url })}
     <script src="${APP_URL}theme.js"></script>
     <script src="${APP_URL}analytics.js" defer></script>
     ${COUNTER_SCRIPT}
