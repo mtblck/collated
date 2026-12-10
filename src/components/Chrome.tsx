@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react'
 import { Button, IconButton } from './controls'
-import { HEADER_ROW, HEADER_STICKY, WORDMARK } from './brand'
+import { HEADER_ROW, HEADER_STICKY, WORDMARK, WORDMARK_LINK } from './brand'
 import { cx } from './cx'
 import { CameraIcon, CloseIcon, HeartIcon, MoonIcon, PlusIcon, ScanIcon, SunIcon } from './Icons'
 import { APP_URL, DOCS_URL, FOOTER, SOURCE_URL, SPONSORS_URL, SUPPORT_URL } from './links'
@@ -19,12 +19,14 @@ const ThemeToggle = () => {
 }
 
 /**
- * The theme switch as the prerendered home page carries it (#180): the build
- * can't know the theme, so both icons are there and theme.js's data-theme
- * shows one (index.css). Works once the app has replaced it.
+ * The theme switch as static HTML carries it: the prerendered home page
+ * (#180) and the docs, task and 404 pages. The build can't know the theme,
+ * so both icons are there and theme.js's data-theme shows one (index.css);
+ * theme.js also switches it on a tap (`data-theme-toggle`) until, on the
+ * home page, the app replaces it.
  */
-const PrerenderedThemeToggle = () => (
-  <IconButton label="Switch between light and dark">
+const StaticThemeToggle = () => (
+  <IconButton label="Switch between light and dark" data-theme-toggle="">
     <span className="theme-when-light">
       <MoonIcon />
     </span>
@@ -138,23 +140,51 @@ export const Header = ({
           <TrustNote className="hidden justify-self-end xl:flex" />
         </div>
       ) : (
-        <div className={cx(HEADER_ROW, 'mx-auto flex max-w-6xl flex-wrap')}>
-          <span className={WORDMARK}>Collated</span>
-          <TrustNote className="ml-auto hidden md:flex" />
-          <nav aria-label="About Collated" className="ml-auto flex items-center gap-1 md:ml-4">
-            <a className={NAV_LINK} href={DOCS_URL}>
-              Docs
-            </a>
-            <a className={NAV_LINK} href={SOURCE_URL} rel="noopener noreferrer" target="_blank">
-              Source<span className="sr-only"> code (opens in a new tab)</span>
-            </a>
-            {prerendered ? <PrerenderedThemeToggle /> : <ThemeToggle />}
-          </nav>
-        </div>
+        <SiteRow static={prerendered} />
       )}
     </header>
   )
 }
+
+/**
+ * The landing view's header row, the one header of every page outside the
+ * workspace: the wordmark, the privacy note, Docs, Source and the theme
+ * switch. The docs, task and 404 pages render it to static HTML (docs-site.ts,
+ * `siteHeader`), where the wordmark links home;
+ * verify checks they all match the home page.
+ */
+export const SiteRow = ({
+  static: isStatic = false,
+  home = true,
+  docs = false,
+}: {
+  /** Static HTML, no React behind it: the theme switch is theme.js's. */
+  static?: boolean
+  /** On the home page itself, the wordmark is the page's name, not a link. */
+  home?: boolean
+  /** On the guide's first page (DOCS_URL), Docs is the current page. */
+  docs?: boolean
+}) => (
+  <div className={cx(HEADER_ROW, 'mx-auto flex max-w-6xl flex-wrap')}>
+    {home ? (
+      <span className={WORDMARK_LINK}>Collated</span>
+    ) : (
+      <a href={APP_URL} aria-label="Collated home" className={cx(WORDMARK_LINK, 'rounded-sm')}>
+        Collated
+      </a>
+    )}
+    <TrustNote className="ml-auto hidden md:flex" />
+    <nav aria-label="About Collated" className="ml-auto flex items-center gap-1 md:ml-4">
+      <a className={NAV_LINK} href={DOCS_URL} aria-current={docs ? 'page' : undefined}>
+        Docs
+      </a>
+      <a className={NAV_LINK} href={SOURCE_URL} rel="noopener noreferrer" target="_blank">
+        Source<span className="sr-only"> code (opens in a new tab)</span>
+      </a>
+      {isStatic ? <StaticThemeToggle /> : <ThemeToggle />}
+    </nav>
+  </div>
+)
 
 /**
  * Asked before the wordmark leaves a document that won't all be there on

@@ -14,14 +14,8 @@ import {
   SOURCE_URL,
   TERMS_URL,
 } from './src/components/links'
-import {
-  HEADER_ROW,
-  HEADER_RULE,
-  HEADER_STICKY,
-  THEME_COLOR,
-  WORDMARK_LINK,
-} from './src/components/brand'
-import { LandingShell } from './src/components/Chrome'
+import { HEADER_RULE, HEADER_STICKY, THEME_COLOR } from './src/components/brand'
+import { LandingShell, SiteRow } from './src/components/Chrome'
 import { QUESTIONS, TASKS, taskAppUrl, taskUrl, type Task } from './src/components/tasks'
 import { appData, jsonLd, jsonText, taskData } from './src/components/structuredData'
 import { COUNTER, ROUTES } from './src/lib/track'
@@ -193,6 +187,16 @@ export const fontPreloads = (fonts: readonly string[]) =>
     .map((href) => `<link rel="preload" href="${href}" as="font" type="font/woff2" crossorigin />`)
     .join('\n    ')
 
+/**
+ * The home page's header row (SiteRow) on a static page: the same wordmark,
+ * note, links and theme switch, with a rule under it because content scrolls
+ * beneath. On the guide's first page, Docs is the current page.
+ */
+const siteHeader = ({ docs = false }: { docs?: boolean } = {}) =>
+  `<header class="${HEADER_STICKY} ${HEADER_RULE}">${renderToStaticMarkup(
+    createElement(SiteRow, { static: true, home: false, docs }),
+  )}</header>`
+
 /** Renders one page's HTML; `css` is the app stylesheet's URL, `fonts` the faces to preload. */
 export const renderPage = (
   spec: PageSpec,
@@ -263,13 +267,7 @@ export const renderPage = (
   </head>
   <body>
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
-    <header class="${HEADER_STICKY} ${HEADER_RULE}">
-      <div class="mx-auto flex max-w-6xl ${HEADER_ROW}">
-        <a href="${APP_URL}" class="${WORDMARK_LINK}">Collated</a>
-        <span class="label text-ink-faint">Docs</span>
-        <a href="${APP_URL}" class="ml-auto h-9 px-4 text-sm ${BUTTON}">Open Collated</a>
-      </div>
-    </header>
+    ${siteHeader({ docs: spec.url === DOCS_URL })}
     <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
       <details class="doc-menu mb-8 lg:hidden">
         <summary class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-rule px-4 text-sm text-ink hover:bg-ink/[0.06]"><span class="label text-ink-faint">Docs</span>${escape(spec.label)}</summary>
@@ -333,12 +331,7 @@ export const renderTaskPage = (
   </head>
   <body>
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
-    <header class="${HEADER_STICKY} ${HEADER_RULE}">
-      <div class="mx-auto flex max-w-6xl ${HEADER_ROW}">
-        <a href="${APP_URL}" class="${WORDMARK_LINK}">Collated</a>
-        <a href="${DOCS_URL}" class="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink">Docs</a>
-      </div>
-    </header>
+    ${siteHeader()}
     <main id="main" class="mx-auto flex max-w-6xl flex-col gap-14 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
       <section class="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
         <div class="flex flex-col items-start gap-6">
@@ -420,12 +413,7 @@ export const renderNotFound = (css: string, fonts: readonly string[] = []): stri
   </head>
   <body>
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
-    <header class="${HEADER_STICKY} ${HEADER_RULE}">
-      <div class="mx-auto flex max-w-6xl ${HEADER_ROW}">
-        <a href="${APP_URL}" class="${WORDMARK_LINK}">Collated</a>
-        <a href="${DOCS_URL}" class="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink">Docs</a>
-      </div>
-    </header>
+    ${siteHeader()}
     <main id="main" class="mx-auto flex max-w-3xl flex-col gap-10 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
       <section class="flex flex-col items-start gap-6">
         <p class="label text-accent">404</p>
