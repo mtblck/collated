@@ -5,6 +5,7 @@ import { cx } from './cx'
 import { CameraIcon, CloseIcon, HeartIcon, MoonIcon, PlusIcon, ScanIcon, SunIcon } from './Icons'
 import {
   APP_URL,
+  CHECK_URL,
   DOCS_URL,
   FOOTER,
   PRIVACY_URL,
@@ -58,13 +59,13 @@ const TrustNote = ({ className }: { className?: string }) => (
   </p>
 )
 
-/** The privacy proof (#198): the four facts in `proof.ts`, and how to check them. */
 /** The privacy notice's section on counting (#199). */
 const COUNTED_URL = `${PRIVACY_URL}#what-we-count-and-why`
 
 const PROOF_LINK =
   'inline-flex min-h-11 items-center underline decoration-rule underline-offset-4 hover:text-ink hover:decoration-ink'
 
+/** The privacy proof (#198): the four facts in `proof.ts`, and how to check them. */
 export const ProofStrip = ({ className }: { className?: string }) => (
   <div className={cx('flex w-full max-w-md flex-col gap-1', className)}>
     <dl
@@ -79,7 +80,9 @@ export const ProofStrip = ({ className }: { className?: string }) => (
       ))}
     </dl>
     <p className="flex flex-wrap items-center gap-x-4 text-sm text-ink-muted">
-      <span>Check it yourself:</span>
+      <a className={PROOF_LINK} href={CHECK_URL}>
+        Check it yourself
+      </a>
       <a className={PROOF_LINK} href={PRIVACY_URL}>
         Privacy notice
       </a>

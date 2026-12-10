@@ -66,6 +66,7 @@ export const PAGES: readonly PageSpec[] = [
       ['exporting', 'Exporting'],
       ['keyboard', 'Keyboard'],
       ['privacy-and-security', 'Privacy and security'],
+      ['check-it-yourself', 'Check it yourself'],
       ['troubleshooting', 'Troubleshooting'],
     ] as const
   ).map(([slug, label]) => ({

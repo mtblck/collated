@@ -23,6 +23,8 @@ export const SHARE_IMAGE = {
 } as const
 export const DOCS_URL = `${BASE}docs/`
 export const PRIVACY_URL = `${BASE}privacy/`
+/** How to check that files never leave the device (#200). */
+export const CHECK_URL = `${DOCS_URL}check-it-yourself/`
 export const TERMS_URL = `${BASE}terms/`
 
 export interface FooterLink {
@@ -51,6 +53,7 @@ export const FOOTER: readonly { title: string; links: readonly FooterLink[] }[] 
     title: 'Open source',
     links: [
       { label: 'Source code', href: SOURCE_URL, external: true },
+      { label: 'Check it yourself', href: CHECK_URL },
       { label: 'Report a problem', href: ISSUES_URL, external: true },
     ],
   },

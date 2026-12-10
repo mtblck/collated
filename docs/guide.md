@@ -15,4 +15,5 @@ Collated turns a stack of scanned pages or phone photos into one PDF. You add th
 - [Exporting](guide/exporting.md): quality, file size, searchable text, page numbers, bookmarks, watermarks, PDF/A, passwords.
 - [Keyboard](guide/keyboard.md): every shortcut.
 - [Privacy and security](guide/privacy-and-security.md): what stays on your device, and what's in the PDF.
+- [Check it yourself](guide/check-it-yourself.md): see for yourself that your files never leave your device.
 - [Troubleshooting](guide/troubleshooting.md): when something doesn't look right.

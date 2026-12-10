@@ -14,7 +14,14 @@ import {
   sitemap,
 } from '../docs-site'
 import { HEADER_ROW, THEME_COLOR, WORDMARK, WORDMARK_LINK } from '../src/components/brand'
-import { FOOTER, ORIGIN, PRIVACY_URL, SHARE_IMAGE, SOURCE_URL } from '../src/components/links'
+import {
+  CHECK_URL,
+  FOOTER,
+  ORIGIN,
+  PRIVACY_URL,
+  SHARE_IMAGE,
+  SOURCE_URL,
+} from '../src/components/links'
 import { PROOF } from '../src/components/proof'
 import { TASKS, taskAppUrl, taskFrom, taskQuestions, taskUrl } from '../src/components/tasks'
 
@@ -370,6 +377,7 @@ describe('privacy proof (#198)', () => {
       expect(strip(html), task.slug).toBe(home)
       expect(strip(html)).toContain(`href="${PRIVACY_URL}"`)
       expect(strip(html)).toContain(`href="${SOURCE_URL}"`)
+      expect(strip(html)).toContain(`href="${CHECK_URL}"`)
       expect(strip(html)).toContain(`href="${PRIVACY_URL}#what-we-count-and-why"`)
     }
   })

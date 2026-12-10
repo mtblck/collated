@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- A new guide page, Check it yourself, shows how to see in your own browser that your files never leave your device: the requests the page makes, its security policy, the offline test and the code to read. The privacy facts on the home and tool pages, the privacy notice and the footer link to it (#200).
 - The privacy notice opens with what Collated counts and why: visits and which features are used, to learn whether people use it and what to work on, never your files or anything you type, and the privacy facts on the home and tool pages link to it. Headings in the guide and the notice can now be linked to directly (#199).
 - The home page and every tool page show four facts at a glance: 0 bytes of your files uploaded, free, no account, and offline once loaded, with links to the privacy notice and the source code to check them (#198).
 - Each tool page answers questions about its own job, such as which pictures JPG to PDF takes or whether a blacked-out word can be copied, and search engines can read them as an FAQ (#197).
