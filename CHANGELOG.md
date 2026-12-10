@@ -15,6 +15,7 @@ it (ADR 0031).
 ### Added
 
 - A new guide page, Check it yourself, shows how to see in your own browser that your files never leave your device: the requests the page makes, its security policy, the offline test and the code to read. The privacy facts on the home and tool pages, the privacy notice and the footer link to it (#200).
+- An All tools page lists every tool, grouped by job (convert, organise pages, scan, sign and fill, protect, print and archive), with a search that narrows them as you type; press / to jump to it. It's in the header of every page and the footer (#203).
 - The privacy notice opens with what Collated counts and why: visits and which features are used, to learn whether people use it and what to work on, never your files or anything you type, and the privacy facts on the home and tool pages link to it. Headings in the guide and the notice can now be linked to directly (#199).
 - Ten more tool pages: Rotate a PDF, Reorder and delete PDF pages, Extract pages, Add page numbers, Unlock a PDF, Flatten a PDF, Remove hidden data, PDF to PNG, Scan double-sided pages and Crop a photo of a document. PDF to PNG opens with PNG chosen in Export (#202).
 - The home page and every tool page show four facts at a glance: 0 bytes of your files uploaded, free, no account, and offline once loaded, with links to the privacy notice and the source code to check them (#198).

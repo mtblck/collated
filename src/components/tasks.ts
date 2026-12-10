@@ -36,8 +36,24 @@ export interface Question {
   answer: string
 }
 
+/** The kinds of job on the All tools page (#203), in its order. */
+export const TOOL_GROUPS = [
+  { id: 'convert', label: 'Convert' },
+  { id: 'organise', label: 'Organise pages' },
+  { id: 'scan', label: 'Scan' },
+  { id: 'sign', label: 'Sign and fill' },
+  { id: 'protect', label: 'Protect and share safely' },
+  { id: 'print', label: 'Print and archive' },
+] as const
+
+export type ToolGroup = (typeof TOOL_GROUPS)[number]['id']
+
 export interface Task {
   slug: string
+  /** Where the All tools page (#203) lists it. */
+  group: ToolGroup
+  /** One short line under its name on the All tools page. */
+  summary: string
   /** The page's h1. */
   heading: string
   /** `<title>`, before " · Collated". */
@@ -70,6 +86,8 @@ export interface Task {
 export const TASKS: readonly Task[] = [
   {
     slug: 'jpg-to-pdf',
+    group: 'convert',
+    summary: 'Turn photos and images into one PDF.',
     heading: 'JPG to PDF',
     title: 'JPG to PDF: turn photos and images into one PDF',
     description:
@@ -105,6 +123,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'merge-pdf',
+    group: 'organise',
+    summary: 'Combine PDFs and images into one PDF.',
     heading: 'Merge PDF files',
     title: 'Merge PDF files into one, in your browser',
     description:
@@ -144,6 +164,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'scan-to-pdf',
+    group: 'scan',
+    summary: 'Scan pages with your phone’s camera.',
     heading: 'Scan to PDF',
     title: 'Scan documents to PDF with your phone',
     description:
@@ -180,6 +202,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'sign-pdf',
+    group: 'sign',
+    summary: 'Sign, fill in and tick boxes on a page.',
     heading: 'Sign a PDF',
     title: 'Sign a PDF and fill in forms, free and private',
     description:
@@ -216,6 +240,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'compress-pdf',
+    group: 'convert',
+    summary: 'Make a heavy PDF small enough to send.',
     heading: 'Compress a PDF',
     title: 'Compress a PDF: make scanned PDFs smaller',
     description:
@@ -251,6 +277,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'heic-to-pdf',
+    group: 'convert',
+    summary: 'Turn iPhone HEIC photos into a PDF.',
     heading: 'HEIC to PDF',
     title: 'HEIC to PDF: convert iPhone photos to PDF',
     description:
@@ -284,6 +312,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'pdf-to-jpg',
+    group: 'convert',
+    summary: 'Save each PDF page as a JPG.',
     heading: 'PDF to JPG',
     title: 'PDF to JPG: save PDF pages as images',
     description:
@@ -319,6 +349,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'split-pdf',
+    group: 'organise',
+    summary: 'Split a PDF by page ranges or every few pages.',
     heading: 'Split a PDF',
     title: 'Split a PDF into several files, or pull out pages',
     description:
@@ -353,6 +385,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'redact-pdf',
+    group: 'protect',
+    summary: 'Black out private details for good.',
     heading: 'Black out (redact) a PDF',
     title: 'Redact a PDF: black out text so it’s really gone',
     description:
@@ -388,6 +422,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'ocr-pdf',
+    group: 'scan',
+    summary: 'Find and copy the words in scanned pages.',
     heading: 'Make scans searchable (OCR)',
     title: 'OCR: turn scans and photos into a searchable PDF',
     description:
@@ -424,6 +460,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'password-protect-pdf',
+    group: 'protect',
+    summary: 'Add a password to open the PDF.',
     heading: 'Password-protect a PDF',
     title: 'Password-protect a PDF: lock it with a password',
     description:
@@ -459,6 +497,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'watermark-pdf',
+    group: 'protect',
+    summary: 'Stamp who a copy is for across each page.',
     heading: 'Watermark a PDF',
     title: 'Watermark a PDF or a copy of your ID',
     description:
@@ -493,6 +533,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'pdf-booklet',
+    group: 'print',
+    summary: 'Print pages folded into a booklet.',
     heading: 'Print a PDF as a booklet',
     title: 'Print a PDF as a booklet you fold and staple',
     description:
@@ -528,6 +570,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'pdf-to-pdfa',
+    group: 'print',
+    summary: 'Save a PDF/A copy to keep for years.',
     heading: 'Convert to PDF/A',
     title: 'Convert to PDF/A for archiving and court filing',
     description:
@@ -562,6 +606,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'rotate-pdf',
+    group: 'organise',
+    summary: 'Turn sideways pages the right way up.',
     heading: 'Rotate a PDF',
     title: 'Rotate PDF pages and save them the right way up',
     description:
@@ -597,6 +643,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'organize-pdf',
+    group: 'organise',
+    summary: 'Move, delete and add pages.',
     heading: 'Reorder and delete PDF pages',
     title: 'Reorder, delete and organise PDF pages',
     description:
@@ -632,6 +680,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'extract-pdf-pages',
+    group: 'organise',
+    summary: 'Save only the pages you pick as a new PDF.',
     heading: 'Extract pages from a PDF',
     title: 'Extract pages from a PDF into a new PDF',
     description:
@@ -667,6 +717,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'add-page-numbers',
+    group: 'organise',
+    summary: 'Number the pages of a PDF.',
     heading: 'Add page numbers to a PDF',
     title: 'Add page numbers to a PDF',
     description:
@@ -701,6 +753,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'unlock-pdf',
+    group: 'protect',
+    summary: 'Remove a password you know.',
     heading: 'Unlock a PDF',
     title: 'Unlock a PDF: remove its password',
     description:
@@ -734,6 +788,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'flatten-pdf',
+    group: 'sign',
+    summary: 'Make filled-in forms and stamps part of the page.',
     heading: 'Flatten a PDF',
     title: 'Flatten a PDF: make form answers and comments part of the page',
     description:
@@ -768,6 +824,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'remove-pdf-metadata',
+    group: 'protect',
+    summary: 'Save a copy without hidden details.',
     heading: 'Remove hidden data from a PDF',
     title: 'Remove PDF metadata, hidden data and photo location',
     description:
@@ -803,6 +861,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'pdf-to-png',
+    group: 'convert',
+    summary: 'Save each PDF page as a PNG.',
     heading: 'PDF to PNG',
     title: 'PDF to PNG: save PDF pages as sharp images',
     description:
@@ -837,6 +897,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'scan-double-sided',
+    group: 'scan',
+    summary: 'Put fronts and backs in the right order.',
     heading: 'Scan double-sided pages',
     title: 'Put double-sided scans in order: fronts and backs',
     description:
@@ -872,6 +934,8 @@ export const TASKS: readonly Task[] = [
   },
   {
     slug: 'crop-document-photo',
+    group: 'scan',
+    summary: 'Crop and straighten a photo of a page.',
     heading: 'Crop a photo of a document',
     title: 'Crop and straighten a photo of a document into a PDF',
     description:

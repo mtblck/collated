@@ -6442,6 +6442,86 @@ for (const [label, viewport] of [
   }
 }
 
+// 62. The All tools page (#203), by touch on a 320px and a 390px phone and
+//     on a 1280px screen: every tool, grouped, with its links big enough to
+//     tap; the header's Tools link marks it; the search narrows the list as
+//     you type, says how many match, clears on Escape and is focused by /;
+//     without scripts the whole list is there and the field stays hidden.
+{
+  for (const viewport of [
+    { width: 320, height: 700 },
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    const phone = viewport.width < 640
+    const size = `${String(viewport.width)}px`
+    const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+    const response = await p.goto(`${URL_ROOT}tools/`, { waitUntil: 'networkidle' })
+    check(response?.status() === 200, `/tools/ is served, ${size}`)
+    const cards = p.locator('main [data-tool] a')
+    const sizes = await cards.evaluateAll((as) =>
+      as.map((a) => Math.round(a.getBoundingClientRect().height)),
+    )
+    check(
+      sizes.length === 24 && sizes.every((h) => h >= 44),
+      `/tools/ lists every tool, each at least 44px tall, ${size}`,
+      JSON.stringify(sizes),
+    )
+    check(
+      (await p.locator('main h2').count()) === 6 &&
+        (await p.locator('header a[aria-current="page"]').textContent())?.trim() === 'Tools',
+      `/tools/ groups them under six headings, and the header marks Tools, ${size}`,
+    )
+    const header = await p
+      .locator('header')
+      .evaluate((h) => Math.round(h.getBoundingClientRect().height))
+    check(header <= 64, `the header is one row with Tools in it, ${size}`, String(header))
+    const field = p.getByRole('searchbox', { name: 'Search tools' })
+    if (phone) await field.tap()
+    else await p.keyboard.press('/')
+    check(
+      await field.evaluate((el) => el === document.activeElement),
+      `${phone ? 'tapping the field' : 'pressing /'} focuses the search, ${size}`,
+    )
+    await p.keyboard.type('password')
+    const shown = await cards.evaluateAll((as) =>
+      as.filter((a) => a.checkVisibility()).map((a) => a.getAttribute('href')),
+    )
+    const status = (await p.locator('[data-tool-count]').textContent())?.trim()
+    check(
+      JSON.stringify(shown) === JSON.stringify(['/password-protect-pdf/', '/unlock-pdf/']) &&
+        status === '2 of 24 tools match' &&
+        (await p.locator('main h2:visible').count()) === 1,
+      `typing narrows the tools and their groups, and says how many match, ${size}`,
+      `${JSON.stringify(shown)} ${String(status)}`,
+    )
+    if (phone) await p.screenshot({ path: join(shots, `all-tools-search-${size}.png`) })
+    await axe(p, `All tools, searching, ${size}`)
+    await p.keyboard.type(' zebra')
+    check(
+      (await p.locator('[data-tool-none]').isVisible()) &&
+        (await p.locator('[data-tool-count]').textContent())?.trim() === 'No tools match',
+      `with nothing to show, the page says so, ${size}`,
+    )
+    await p.keyboard.press('Escape')
+    check(
+      (await field.inputValue()) === '' &&
+        (await cards.evaluateAll((as) => as.filter((a) => a.checkVisibility()).length)) === 24,
+      `Escape clears the search and shows every tool again, ${size}`,
+    )
+    await axe(p, `All tools, ${size}`)
+    await context.close()
+  }
+  const { context, page: p } = await open({ javaScriptEnabled: false })
+  await p.goto(`${URL_ROOT}tools/`)
+  check(
+    (await p.locator('main [data-tool] a:visible').count()) === 24 &&
+      !(await p.locator('#tool-search').isVisible()),
+    'without scripts, /tools/ lists every tool and hides the search it can’t run',
+  )
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()

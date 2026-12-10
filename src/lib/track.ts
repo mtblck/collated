@@ -43,6 +43,7 @@ export type Action =
  */
 export const ROUTES: readonly string[] = [
   '/',
+  '/tools/*',
   ...TASKS.map((task) => `${taskUrl(task)}*`),
   '/docs/*',
   '/privacy/*',

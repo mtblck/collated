@@ -15,7 +15,7 @@
       "permanent": true
     },
     {
-      "source": "/:page(docs|docs/[^/.]+|privacy|terms|jpg-to-pdf|merge-pdf|scan-to-pdf|sign-pdf|compress-pdf|heic-to-pdf|pdf-to-jpg|split-pdf|redact-pdf|ocr-pdf|password-protect-pdf|watermark-pdf|pdf-booklet|pdf-to-pdfa|rotate-pdf|organize-pdf|extract-pdf-pages|add-page-numbers|unlock-pdf|flatten-pdf|remove-pdf-metadata|pdf-to-png|scan-double-sided|crop-document-photo)",
+      "source": "/:page(docs|docs/[^/.]+|privacy|terms|tools|jpg-to-pdf|merge-pdf|scan-to-pdf|sign-pdf|compress-pdf|heic-to-pdf|pdf-to-jpg|split-pdf|redact-pdf|ocr-pdf|password-protect-pdf|watermark-pdf|pdf-booklet|pdf-to-pdfa|rotate-pdf|organize-pdf|extract-pdf-pages|add-page-numbers|unlock-pdf|flatten-pdf|remove-pdf-metadata|pdf-to-png|scan-double-sided|crop-document-photo)",
       "destination": "/:page/",
       "permanent": true
     }
