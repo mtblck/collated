@@ -13,7 +13,7 @@ What the site does download, the first time you need it: the code that reads PDF
 
 While you work, **What this page has sent** in the **More** menu (the **Your files sent** badge on a wide screen) shows the requests the page has made since you added your first page: 0 bytes of your files, the anonymous counts, and Collated's own files.
 
-The [privacy notice](../privacy.md) has the full detail, including what is kept on your device, and [Check it yourself](check-it-yourself.md) shows how to see all this in your own browser.
+The [privacy notice](../privacy.md) has the full detail, including what is kept on your device, and [Check it yourself](check-it-yourself.md) shows how to see all this in your own browser. [Is it safe to upload PDFs?](is-it-safe-to-upload.md) explains what can go wrong when a PDF site uploads your files.
 
 ## What goes into the PDF
 

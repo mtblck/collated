@@ -7335,6 +7335,74 @@ for (const viewport of [
   await context.close()
 }
 
+// 73. Guides (#208), by touch on a 375px and a 390px phone: the guide's
+//     contents lead to Is it safe to upload PDFs? and the three pages for
+//     renters, students and small offices; on each, every link is at least
+//     24 px each way (as step 57), nothing scrolls sideways and axe finds
+//     nothing, and every link to a tool or guide page opens.
+for (const width of [375, 390]) {
+  const { context, page: p } = await open({
+    viewport: { width, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const pages = [
+    ['Is it safe to upload PDFs?', /\/docs\/is-it-safe-to-upload\/$/],
+    ['PDF tools for renters', /\/docs\/for-renters\/$/],
+    ['PDF tools for students', /\/docs\/for-students\/$/],
+    ['PDF tools for small offices', /\/docs\/for-small-offices\/$/],
+  ]
+  const internal = new Set()
+  for (const [name, url] of pages) {
+    await p.goto(`${URL_ROOT}docs/`, { waitUntil: 'networkidle' })
+    const link = p.locator('main').getByRole('link', { name, exact: true })
+    await link.scrollIntoViewIfNeeded()
+    await Promise.all([p.waitForURL(url), link.tap()])
+    await p.waitForLoadState('networkidle')
+    check(
+      (await p.getByRole('heading', { level: 1 }).innerText()) === name,
+      `the guide's contents open ${name} by touch, ${width}px`,
+    )
+    const small = await p.evaluate(() =>
+      [...document.querySelectorAll('main a, main button, main summary')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect()
+          return r.width > 1 && r.height > 1 && (r.width < 24 || r.height < 24)
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect()
+          return `${(el.textContent ?? '').trim().slice(0, 30)} ${String(Math.round(r.width))}×${String(Math.round(r.height))}`
+        }),
+    )
+    check(
+      small.length === 0,
+      `every link on ${name} is at least 24 px, ${width}px`,
+      small.join(', '),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= width, `${name} doesn't scroll sideways, ${width}px`, String(wide))
+    await axe(p, `${name}, ${width}px`)
+    for (const href of await p
+      .locator('main a[href]')
+      .evaluateAll((els) => els.map((a) => a.href))) {
+      if (href.startsWith(URL_ROOT)) internal.add(href.split('#')[0])
+    }
+  }
+  if (width === 375) {
+    const broken = []
+    for (const href of internal) {
+      const response = await p.request.get(href)
+      if (response.status() !== 200) broken.push(`${href} ${String(response.status())}`)
+    }
+    check(
+      broken.length === 0,
+      `every tool and guide page the guides link to opens (${String(internal.size)})`,
+      broken.join(', '),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()
