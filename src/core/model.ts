@@ -146,6 +146,12 @@ export interface Settings {
    * never a password. Missing in work saved before.
    */
   pdfa: boolean
+  /**
+   * Keep a PDF's own form fields fillable in the export (#216, ADR 0050)
+   * rather than drawing the answers onto the page. Per document, never
+   * remembered; missing in work saved before.
+   */
+  keepForm?: boolean
 }
 
 /**

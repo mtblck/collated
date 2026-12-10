@@ -54,6 +54,7 @@ import {
 import { redactionShapes, wordsClear } from './redact'
 import { FULL_IMAGE, apply, homography, type Quad } from './perspective'
 import { NeedsDrawing, embedSanitized, reachesHiddenLayer, sanitizedPage } from './pdfSanitize'
+import { applyMatrix, drawnMatrix, keepFields, keptWidget, quarterTurn } from './formKeep'
 import { shrinkPageImages, type ShrinkImage } from './pdfImages'
 import { stripJpegMetadata } from './jpegClean'
 import { headerSize } from './imageInfo'
@@ -736,7 +737,12 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
     let content: Embedded
     if (asset.format === 'pdf') {
       const src = await source(asset.bytesId)
-      const srcPage = sanitizedPage(src, src.getPage(asset.pdfPage ?? 0))
+      // Fields kept fillable are rebuilt on the new page, not drawn into it (#216).
+      const srcPage = sanitizedPage(
+        src,
+        src.getPage(asset.pdfPage ?? 0),
+        keeps.has(asset.id) ? (annot) => keptWidget(src, annot) !== null : undefined,
+      )
       // Fail closed: a page that could hide something is never copied.
       if (reachesHiddenLayer(src, srcPage)) throw new NeedsDrawing([asset.id])
       // Its pictures follow the quality like photos do; its text and drawing stay (#115).
@@ -829,6 +835,34 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
     if (reachesHiddenLayer(src, srcPage)) mustDraw.push(asset.id)
   }
   if (mustDraw.length) throw new NeedsDrawing(mustDraw)
+
+  // A PDF's own form, kept fillable (#216, ADR 0050): only on pages copied
+  // as vectors, each placement a right-angle turn (a straightened page's
+  // fields would sit askew), and not in a booklet or poster, whose sheets
+  // draw the pages again. Anywhere else the answers are drawn on the page.
+  const keeps = new Set<string>()
+  if (settings.keepForm && !pdfa && !input.print) {
+    const askew = new Set<string>()
+    for (const [index, page] of pages.entries()) {
+      const pictures = picturesOf(page)
+      if (pictures.some((slot) => !assets[slot.assetId])) continue
+      const sheet = layoutSheet(
+        settings,
+        assets,
+        page,
+        page.blank ? sizeModel(pages, index) : undefined,
+      )
+      pictures.forEach((slot, i) => {
+        const asset = assets[slot.assetId]
+        const layout = sheet.pictures[i]
+        if (asset?.format !== 'pdf' || drawings.has(asset.id) || !layout) return
+        const turn = (layout.image.rotation + asset.storedTurns * 90) % 90
+        if (Math.abs(turn) > 0.01 && Math.abs(Math.abs(turn) - 90) > 0.01) askew.add(asset.id)
+        else keeps.add(asset.id)
+      })
+    }
+    for (const id of askew) keeps.delete(id)
+  }
 
   for (const [index, page] of pages.entries()) {
     const pictures = picturesOf(page)
@@ -963,6 +997,30 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
         if (content.kind === 'page') pdfPage.drawPage(content.page, draw)
         else pdfPage.drawImage(content.image, draw)
         pdfPage.pushOperators(popGraphicsState())
+        if (content.kind === 'page' && keeps.has(stored.id)) {
+          const src = await source(stored.bytesId)
+          const srcPage = src.getPage(stored.pdfPage ?? 0)
+          const shownBox = visibleBox(srcPage)
+          const placed = drawnMatrix(shownBox, at)
+          if (quarterTurn(placed) !== null) {
+            // Where fields can show: the picture's clip and the source page's
+            // own visible box, both on this page.
+            const [ax, ay] = applyMatrix(placed, shownBox.left, shownBox.bottom)
+            const [bx, by] = applyMatrix(placed, shownBox.right, shownBox.top)
+            const left = Math.max(box.x, Math.min(ax, bx))
+            const right = Math.min(box.x + box.width, Math.max(ax, bx))
+            const bottom = Math.max(layout.page.height - box.y - box.height, Math.min(ay, by))
+            const top = Math.min(layout.page.height - box.y, Math.max(ay, by))
+            if (right > left && top > bottom) {
+              keepFields(doc, src, srcPage, pdfPage, placed, {
+                x: left,
+                y: bottom,
+                width: right - left,
+                height: top - bottom,
+              })
+            }
+          }
+        }
       }
       for (const m of marks) {
         if (m.kind === 'stamp') {

@@ -117,6 +117,7 @@ export const ExportOptions = ({
   password,
   onPassword,
   passwordError = null,
+  hasForm = false,
   split,
   onSplit,
   selectedCount,
@@ -142,6 +143,7 @@ export const ExportOptions = ({
     | 'bookmarkFiles'
     | 'unit'
     | 'pdfa'
+    | 'keepForm'
   >
   pageCount: number
   exporting: ExportState
@@ -157,6 +159,8 @@ export const ExportOptions = ({
   onPassword: (password: string) => void
   /** Why the password can't be used, shown under the field. */
   passwordError?: string | null
+  /** Some page comes from a PDF with its own form (#216): offer to keep it fillable. */
+  hasForm?: boolean
   /** Which pages, into how many files (#66). */
   split: SplitOptions
   onSplit: (patch: Partial<SplitOptions>) => void
@@ -188,6 +192,13 @@ export const ExportOptions = ({
   useCloseOnFocusOut(panel, panelId)
   /** PDF/A can't be locked (#116): a typed password is kept but not used. */
   const archive = settings.pdfa
+  const keepForm = settings.keepForm === true
+  /** What keeping the form does, and where it can't (#216, ADR 0050). */
+  const keepFormNote = archive
+    ? 'Not in PDF/A: an archive file has its answers printed onto the pages.'
+    : split.print.kind !== 'pages'
+      ? 'Not in a booklet or poster: their sheets have the answers printed on.'
+      : 'Anyone can still type into its fields, in any PDF reader. Pages you straighten or black out have their answers printed on.'
   const locked = password !== '' && !archive
   const planId = `${panelId}-plan`
   const planError = 'error' in plan ? plan.error : null
@@ -977,6 +988,29 @@ export const ExportOptions = ({
                     </div>
                   </div>
                 )}
+              </div>
+            )}
+
+            {!paged && hasForm && (
+              <div className="mt-5 border-t border-rule pt-4">
+                <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5"
+                    checked={keepForm}
+                    aria-describedby={`${id}-keep-form-hint`}
+                    data-keep-form
+                    onChange={(event) => {
+                      onSettings({ keepForm: event.target.checked })
+                    }}
+                  />
+                  Keep the form fillable
+                </label>
+                <p id={`${id}-keep-form-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                  {keepForm
+                    ? keepFormNote
+                    : 'Off: your answers are printed onto the pages, and the form can’t be changed.'}
+                </p>
               </div>
             )}
 

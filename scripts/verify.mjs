@@ -7521,6 +7521,55 @@ for (const viewport of [
       'the exported PDF has the answers on its pages',
       text.slice(0, 200),
     )
+    check(
+      (await PDFDocument.load(readFileSync(path))).getForm().getFields().length === 0,
+      'the exported PDF has no form unless asked to keep it',
+    )
+  }
+
+  // Step 76: Keep the form fillable (#216, ADR 0050).
+  await exportMenu(p).click()
+  const options = p.getByRole('dialog', { name: 'Export options' })
+  const keep = options.getByRole('checkbox', { name: 'Keep the form fillable' })
+  await keep.scrollIntoViewIfNeeded()
+  if (phone) {
+    const row = await keep.evaluate(
+      (el) => el.closest('label')?.getBoundingClientRect().height ?? 0,
+    )
+    check(row >= 44, `Keep the form fillable is a 44px touch target, ${size}`, String(row))
+  }
+  await tap(keep)
+  check(
+    /type into its fields/.test((await options.innerText()) ?? ''),
+    `Keep the form fillable says what it does, ${size}`,
+  )
+  await axe(p, `export options with a form, ${size}`)
+  if (!phone) {
+    const [d] = await Promise.all([
+      p.waitForEvent('download', { timeout: 120_000 }),
+      options.getByRole('button', { name: 'Export PDF' }).click(),
+    ])
+    const path = join(mkdtempSync(join(tmpdir(), 'collated-verify-keep-')), 'form.pdf')
+    await d.saveAs(path)
+    const form = (await PDFDocument.load(readFileSync(path))).getForm()
+    const value = (name) => {
+      try {
+        return form.getTextField(name).getText()
+      } catch {
+        return undefined
+      }
+    }
+    check(
+      value('applicant.full_name') === 'Ana Garcia' &&
+        value('notes') === 'Two cats' &&
+        form.getCheckBox('pets').isChecked() &&
+        form.getRadioGroup('bedrooms').getSelected() === '2',
+      'the exported PDF keeps the form fillable, with the answers in its fields',
+      form
+        .getFields()
+        .map((f) => f.getName())
+        .join(', '),
+    )
   }
   await context.close()
 }

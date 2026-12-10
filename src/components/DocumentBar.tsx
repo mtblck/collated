@@ -69,6 +69,7 @@ export const DocumentBar = ({
   password,
   onPassword,
   passwordError = null,
+  hasForm = false,
   split,
   onSplit,
   selectedCount,
@@ -116,6 +117,8 @@ export const DocumentBar = ({
   onPassword: (password: string) => void
   /** Why the password can't be used, if it can't. */
   passwordError?: string | null
+  /** Some page comes from a PDF with its own form (#216). */
+  hasForm?: boolean
   split: SplitOptions
   onSplit: (patch: Partial<SplitOptions>) => void
   selectedCount: number
@@ -164,6 +167,7 @@ export const DocumentBar = ({
       password={password}
       onPassword={onPassword}
       passwordError={passwordError}
+      hasForm={hasForm}
       split={split}
       onSplit={onSplit}
       selectedCount={selectedCount}

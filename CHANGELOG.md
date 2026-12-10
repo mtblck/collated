@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Export can keep a PDF's own form fillable: tick Keep the form fillable in Export and its fields stay in the PDF with your answers in them, placed wherever the page went, so anyone can still type into them in any PDF reader. Off, as before, the answers are drawn onto the page (#216).
 - Fill in a PDF's own form: when a page has one, Fill in the form in the page panel lists its fields, with big inputs that work by touch, to type into, tick and choose from. Your answers go into the form's own fields and show on the page at once, and Undo takes them back. A new Fill in a PDF form page starts there (#216).
 - New guides: Is it safe to upload PDFs?, on what happens to files you upload, what has gone wrong before (with sources) and how to choose a tool; and pages for renters, students and small offices that point to the tools each needs (#208).
 - Export can save the words alone as a text file: choose TXT under Save as. Pages that are only pictures are read on your device, blacked-out text stays out, and on a phone you can share the file straight to another app (#214).

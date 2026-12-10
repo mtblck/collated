@@ -47,8 +47,8 @@ const finite = (value: unknown, fallback: number) =>
 /**
  * Remembers page setup between visits — a convenience, so anything missing,
  * malformed or unreadable (private mode) falls back to the defaults. The
- * title, author, subject, keywords, header and footer and Bates numbers are
- * per-document and never stored, nor is the watermark's text (it names who a
+ * title, author, subject, keywords, header and footer, Bates numbers and
+ * whether a form stays fillable are per-document and never stored, nor is the watermark's text (it names who a
  * copy was for) or its pages: only how it looks, starting off.
  */
 export const loadSettings = (
@@ -132,7 +132,8 @@ export const loadSettings = (
 
 export const saveSettings = (storage: Pick<Storage, 'setItem'> | undefined, settings: Settings) => {
   try {
-    const { title, author, subject, keywords, headerFooter, bates, watermark, ...rest } = settings
+    const { title, author, subject, keywords, headerFooter, bates, watermark, keepForm, ...rest } =
+      settings
     const { show, text, pageIds, ...look } = watermark
     storage?.setItem(KEY, JSON.stringify({ ...rest, watermark: look }))
   } catch {

@@ -44,6 +44,7 @@ export default tseslint.config(
       'src/core/glyphless.ts',
       'src/core/imposePdf.ts',
       'src/core/pdfa.ts',
+      'src/core/formKeep.ts',
       'src/core/splitBuild.ts',
       'src/**/*.test.ts',
       'src/export/pdf.worker.ts',
@@ -56,7 +57,7 @@ export default tseslint.config(
           patterns: [
             {
               regex:
-                '/core/(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf)$|^\\./(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf)$',
+                '/core/(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf|formKeep)$|^\\./(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf|formKeep)$',
               allowTypeImports: true,
               message: 'core/pdf pulls pdf-lib into the main bundle; use it from the worker.',
             },
