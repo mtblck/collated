@@ -38,7 +38,8 @@ export type Action =
 
 /**
  * Page kinds, the same as projects.json's `pageTypes` for "collated": the
- * app, the task pages, the guide, and the privacy notice and terms. Only the
+ * app, the task pages, the guide, the privacy notice and terms, and the
+ * Spanish pages as one kind (#215). Only the
  * matching pattern is sent.
  */
 export const ROUTES: readonly string[] = [
@@ -48,6 +49,7 @@ export const ROUTES: readonly string[] = [
   '/docs/*',
   '/privacy/*',
   '/terms/*',
+  '/es/*',
 ]
 
 /** How every page starts peepless: the app here, the docs and task pages through peepless.js's data attributes (docs-site.ts). */

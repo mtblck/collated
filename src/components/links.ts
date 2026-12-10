@@ -36,11 +36,19 @@ export const COUNTED_URL = `${PRIVACY_URL}#what-we-count-and-why`
 export const ACCESSIBILITY_URL = `${DOCS_URL}accessibility/`
 export const ABOUT_URL = `${DOCS_URL}about/`
 
+/** The Spanish pages (#215): their home, and the privacy notice in Spanish. */
+export const ES_URL = `${BASE}es/`
+export const ES_PRIVACY_URL = `${ES_URL}privacy/`
+/** The Spanish notice's section on counting; its id is the heading's, as `headingId` makes it. */
+export const ES_COUNTED_URL = `${ES_PRIVACY_URL}#qué-contamos-y-por-qué`
+
 export interface FooterLink {
   label: string
   href: string
   /** Leaves the site: opens in a new tab, without a referrer. */
   external?: boolean
+  /** On a Spanish page, a page that is only in English (#215). */
+  hrefLang?: 'en'
 }
 
 /** The footer's columns, on the landing view, every docs page and every task page. */

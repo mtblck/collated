@@ -9,6 +9,8 @@ import {
   CHECK_URL,
   COMPARE_URL,
   DOCS_URL,
+  ES_PRIVACY_URL,
+  ES_URL,
   FOOTER,
   ORIGIN,
   PRIVACY_URL,
@@ -16,9 +18,12 @@ import {
   SOURCE_URL,
   TERMS_URL,
   TOOLS_URL,
+  type FooterLink,
 } from './src/components/links'
+import { FOOTER_ES } from './src/components/footer.es'
+import type { Locale } from './src/components/i18n'
 import { HEADER_RULE, HEADER_STICKY, THEME_COLOR } from './src/components/brand'
-import { LandingShell, ProofStrip, SiteRow } from './src/components/Chrome'
+import { LandingShell, LanguageSwitch, ProofStrip, SiteRow } from './src/components/Chrome'
 import {
   TASKS,
   TOOL_GROUPS,
@@ -27,6 +32,7 @@ import {
   taskUrl,
   type Task,
 } from './src/components/tasks'
+import { QUESTIONS_ES, TASKS_ES, TOOL_GROUPS_ES } from './src/components/tasks.es'
 import { appData, jsonLd, jsonText, taskData } from './src/components/structuredData'
 import { COUNTER, ROUTES } from './src/lib/track'
 
@@ -141,18 +147,47 @@ export const shareTags = ({
     )
     .join('\n    ')
 
-const footerHtml = () =>
-  FOOTER.map(
-    (column) =>
-      `<div><p class="label mb-3 text-ink-faint">${escape(column.title)}</p><ul class="flex flex-col gap-1">${column.links
-        .map(
-          (link) =>
-            `<li><a class="inline-block py-1 text-sm text-ink-muted hover:text-ink" href="${link.href}"${link.external ? ' rel="noopener noreferrer"' : ''}>${escape(link.label)}</a></li>`,
-        )
-        .join('')}</ul></div>`,
-  ).join('')
+const footerHtml = (columns: readonly { title: string; links: readonly FooterLink[] }[]) =>
+  columns
+    .map(
+      (column) =>
+        `<div><p class="label mb-3 text-ink-faint">${escape(column.title)}</p><ul class="flex flex-col gap-1">${column.links
+          .map(
+            (link) =>
+              `<li><a class="inline-block py-1 text-sm text-ink-muted hover:text-ink" href="${link.href}"${link.external ? ' rel="noopener noreferrer"' : ''}${link.hrefLang ? ` hreflang="${link.hrefLang}"` : ''}>${escape(link.label)}</a></li>`,
+          )
+          .join('')}</ul></div>`,
+    )
+    .join('')
 
 const FOOTER_GRID = 'mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-4'
+
+/** A page in each language (#215): a page with no Spanish twin offers the Spanish home. */
+type Alternates = Readonly<Record<Locale, string>>
+const NO_TWIN: Alternates = { en: APP_URL, es: ES_URL }
+const PRIVACY_ALTERNATES: Alternates = { en: PRIVACY_URL, es: ES_PRIVACY_URL }
+
+/** Every static page's footer: the columns, then the language switch. */
+const pageFooter = (locale: Locale, alternates: Alternates) =>
+  `<footer class="border-t border-rule">
+      <div class="${FOOTER_GRID}">${footerHtml(locale === 'es' ? FOOTER_ES : FOOTER)}</div>
+      ${renderToStaticMarkup(createElement(LanguageSwitch, { locale, alternates }))}
+    </footer>`
+
+/**
+ * `<link rel="alternate" hreflang>` for a page that is in both languages,
+ * the same on both, with English as the default (#215).
+ */
+const alternateLinks = (alternates: Alternates) =>
+  [
+    `<link rel="alternate" hreflang="en" href="${ORIGIN}${alternates.en}" />`,
+    `<link rel="alternate" hreflang="es" href="${ORIGIN}${alternates.es}" />`,
+    `<link rel="alternate" hreflang="x-default" href="${ORIGIN}${alternates.en}" />`,
+  ].join('\n    ')
+
+/** The skip link, in the page's language. */
+const skipLink = (locale: Locale = 'en') =>
+  `<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">${locale === 'es' ? 'Saltar al contenido' : 'Skip to content'}</a>`
 
 const BUTTON =
   'inline-flex items-center rounded-full bg-accent font-medium text-on-accent hover:bg-[color-mix(in_oklab,var(--c-accent),var(--c-ink)_14%)]'
@@ -223,9 +258,13 @@ export const fontPreloads = (fonts: readonly string[]) =>
  * beneath. On the guide's first page, Docs is the current page; on the All
  * tools page, Tools is.
  */
-const siteHeader = ({ docs = false, tools = false }: { docs?: boolean; tools?: boolean } = {}) =>
+const siteHeader = ({
+  docs = false,
+  tools = false,
+  locale = 'en',
+}: { docs?: boolean; tools?: boolean; locale?: Locale } = {}) =>
   `<header class="${HEADER_STICKY} ${HEADER_RULE}">${renderToStaticMarkup(
-    createElement(SiteRow, { static: true, home: false, docs, tools }),
+    createElement(SiteRow, { static: true, home: false, docs, tools, locale }),
   )}</header>`
 
 /**
@@ -241,8 +280,8 @@ const pageText = (spec: PageSpec) => {
       .split(/\n\s*\n/)
       .map((block) => block.trim())
       .find(
-        // A sentence: not a heading, a date line, a table or a list.
-        (block) => block && !/^(#|\||[-*] |\d+\. |[*_](Last updated|Checked) )/.test(block),
+        // A sentence: not a heading, a table, a list or a line wholly in italics (a date, a note).
+        (block) => block && !/^(#|\||[-*] |\d+\. )|^_[^_]+_$/.test(block),
       )
       ?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`]/g, '')
@@ -250,21 +289,19 @@ const pageText = (spec: PageSpec) => {
   return { markdown, title, description }
 }
 
-/** Renders one page's HTML; `css` is the app stylesheet's URL, `fonts` the faces to preload. */
-export const renderPage = (
-  spec: PageSpec,
-  css: string,
-  fonts: readonly string[] = [],
-): RenderedPage => {
-  const { markdown, title, description } = pageText(spec)
-
+/**
+ * A docs page's Markdown as HTML: links resolved to site URLs (resolveLink),
+ * and an id on every heading. `source` is its path under docs/.
+ */
+const markdownHtml = (source: string, markdown: string) => {
+  const spanish = source.startsWith('es/')
   const usedIds = new Set(['main'])
   const marked = new Marked({
     gfm: true,
     walkTokens: (token) => {
       if (token.type === 'link') {
         const link = token as Tokens.Link
-        link.href = resolveLink(spec.source, link.href)
+        link.href = resolveLink(source, link.href)
       }
     },
     renderer: {
@@ -282,11 +319,24 @@ export const renderPage = (
       link({ href, tokens }) {
         const inner = this.parser.parseInline(tokens)
         const rel = /^https?:/i.test(href) ? ' rel="noopener noreferrer"' : ''
-        return `<a href="${escape(href)}"${rel}>${inner}</a>`
+        // From a Spanish page, a page of the site that is only in English (#215).
+        const lang =
+          spanish && href.startsWith(APP_URL) && !href.startsWith(ES_URL) ? ' hreflang="en"' : ''
+        return `<a href="${escape(href)}"${rel}${lang}>${inner}</a>`
       },
     },
   })
-  const body = marked.parse(markdown, { async: false })
+  return marked.parse(markdown, { async: false })
+}
+
+/** Renders one page's HTML; `css` is the app stylesheet's URL, `fonts` the faces to preload. */
+export const renderPage = (
+  spec: PageSpec,
+  css: string,
+  fonts: readonly string[] = [],
+): RenderedPage => {
+  const { markdown, title, description } = pageText(spec)
+  const body = markdownHtml(spec.source, markdown)
   const summary = clip(description)
 
   const nav = (['Guide', 'Legal'] as const)
@@ -311,7 +361,7 @@ export const renderPage = (
     <title>${escape(title)} · Collated</title>
     <meta name="description" content="${escape(summary)}" />
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
-    <link rel="canonical" href="${ORIGIN}${spec.url}" />
+    <link rel="canonical" href="${ORIGIN}${spec.url}" />${spec.url === PRIVACY_URL ? `\n    ${alternateLinks(PRIVACY_ALTERNATES)}` : ''}
     ${shareTags({ title: `${title} · Collated`, description: summary, url: spec.url })}
     <script src="${APP_URL}theme.js"></script>
     ${COUNTER_SCRIPT}
@@ -319,7 +369,7 @@ export const renderPage = (
     <link rel="stylesheet" href="${css}" />
   </head>
   <body>
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
+    ${skipLink()}
     ${siteHeader({ docs: spec.url === DOCS_URL })}
     <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
       <details class="doc-menu mb-8 lg:hidden">
@@ -329,42 +379,96 @@ export const renderPage = (
       <nav aria-label="Docs" class="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">${nav}</nav>
       <main id="main" class="doc min-w-0">${body}</main>
     </div>
-    <footer class="border-t border-rule">
-      <div class="${FOOTER_GRID}">${footerHtml()}</div>
-    </footer>
+    ${pageFooter('en', spec.url === PRIVACY_URL ? PRIVACY_ALTERNATES : NO_TWIN)}
   </body>
 </html>
 `
   return { url: spec.url, title, html }
 }
 
+/** The words a task page sets around its task's own (#215). */
+const TASK_WORDS = {
+  en: {
+    scanDrop: 'Scan pages with your phone’s camera',
+    scanAction: 'Open the scanner',
+    unreadable: 'Those couldn’t be read. Choose files instead of a folder.',
+    appNote: '',
+    how: 'How it works',
+    know: 'Good to know',
+    guide: 'More in the guide:',
+    questions: 'Questions',
+    privateHeading: 'Your files stay on this device',
+    privateText:
+      'Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only daily totals of visits and a few things done here, such as saving a PDF, with nothing about you. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check.',
+    privacy: 'Privacy notice',
+    more: 'More with Collated',
+  },
+  es: {
+    scanDrop: 'Escanea páginas con la cámara de tu teléfono',
+    scanAction: 'Abrir el escáner',
+    unreadable: 'No se pudieron leer. Elige archivos en lugar de una carpeta.',
+    appNote: 'Collated se abre en inglés por ahora.',
+    how: 'Cómo funciona',
+    know: 'Conviene saber',
+    guide: 'Más en la guía (en inglés):',
+    questions: 'Preguntas',
+    privateHeading: 'Tus archivos no salen de este dispositivo',
+    privateText:
+      'Collated crea el PDF en tu navegador. Nada de lo que añades se sube: no hay ningún servidor que vea tus archivos, ni cuenta, ni cookies; solo totales diarios de visitas y de algunas cosas que se hacen aquí, como guardar un PDF, sin nada sobre ti. Una vez cargado funciona sin conexión, y es de código abierto con licencia MIT, así que cualquiera puede comprobarlo.',
+    privacy: 'Aviso de privacidad',
+    more: 'Más con Collated',
+  },
+} as const satisfies Record<Locale, unknown>
+
+/** A Spanish task page's address: `/es/sign-pdf/`. */
+export const taskUrlEs = (task: Pick<Task, 'slug'>) => `${ES_URL}${task.slug}/`
+
+/** A task with its words in a language: the English task, or its Spanish text over it. */
+const taskIn = (task: Task, locale: Locale): Task => {
+  if (locale === 'en') return task
+  const text = TASKS_ES[task.slug]
+  if (!text) throw new Error(`docs-site: no Spanish text for ${task.slug}`)
+  return { ...task, ...text }
+}
+
 /**
  * One task page (#120): what it does, the button into the app with the task
  * ready, how to, the privacy promise, and the other tasks. Plain HTML, so it
- * reads without JavaScript and is indexed as it stands.
+ * reads without JavaScript and is indexed as it stands. In Spanish (#215) it
+ * lives under /es/ and says the app opens in English.
  */
 export const renderTaskPage = (
-  task: Task,
+  original: Task,
   css: string,
   fonts: readonly string[] = [],
+  locale: Locale = 'en',
 ): RenderedPage => {
-  const url = taskUrl(task)
+  const task = taskIn(original, locale)
+  const words = TASK_WORDS[locale]
+  const es = locale === 'es'
+  const urlOf = es ? taskUrlEs : taskUrl
+  const url = urlOf(task)
+  const alternates: Alternates = { en: taskUrl(task), es: taskUrlEs(task) }
+  const questions = es ? [...task.questions, ...QUESTIONS_ES] : taskQuestions(task)
   const app = taskAppUrl(task)
+  const scan = task.ready === 'scan'
+  // Links from a Spanish page to one only in English say so.
+  const toEnglish = es ? ' hreflang="en"' : ''
   const list = (items: readonly string[]) =>
     items.map((item) => `<li>${escape(item)}</li>`).join('')
   const others = task.related
     .map((slug) => {
       const other = TASKS.find((t) => t.slug === slug)
-      if (!other || other === task) throw new Error(`${task.slug}: no related task ${slug}`)
-      return other
+      if (!other || other === original) throw new Error(`${task.slug}: no related task ${slug}`)
+      return taskIn(other, locale)
     })
     .map(
       (t) =>
-        `<li><a class="inline-flex min-h-11 items-center rounded-full border border-rule px-4 text-sm text-ink hover:bg-ink/[0.06]" href="${taskUrl(t)}">${escape(t.heading)}</a></li>`,
+        `<li><a class="inline-flex min-h-11 items-center rounded-full border border-rule px-4 text-sm text-ink hover:bg-ink/[0.06]" href="${urlOf(t)}">${escape(t.heading)}</a></li>`,
     )
     .join('')
   const html = `<!doctype html>
-<html lang="en">
+<html lang="${locale}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -374,33 +478,34 @@ export const renderTaskPage = (
     <meta name="description" content="${escape(task.description)}" />
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href="${ORIGIN}${url}" />
-    ${jsonLd(taskData(task))}
+    ${alternateLinks(alternates)}
+    ${jsonLd(taskData(task, { path: url, lang: es ? 'es' : 'en-GB', ...(es && { tool: 'Collated, en un navegador web' }), questions, home: es ? ES_URL : APP_URL }))}
     ${shareTags({ title: `${task.title} · Collated`, description: task.description, url })}
     <script src="${APP_URL}theme.js"></script>
     <script src="${APP_URL}analytics.js" defer></script>
-    ${COUNTER_SCRIPT}${task.ready === 'scan' ? '' : `\n    <script src="${APP_URL}task-drop.js" defer></script>`}
+    ${COUNTER_SCRIPT}${scan ? '' : `\n    <script src="${APP_URL}task-drop.js" defer></script>`}
     ${fontPreloads(fonts)}
     <link rel="stylesheet" href="${css}" />
   </head>
   <body>
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
-    ${siteHeader()}
+    ${skipLink(locale)}
+    ${siteHeader({ locale })}
     <main id="main" class="mx-auto flex max-w-6xl flex-col gap-14 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
       <section class="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
         <div class="flex flex-col items-start gap-6">
           <h1 class="text-display font-semibold text-ink">${escape(task.heading)}</h1>
           <p class="max-w-xl text-lg leading-relaxed text-ink-muted">${escape(task.lead)}</p>
-          ${renderToStaticMarkup(createElement(ProofStrip))}
+          ${renderToStaticMarkup(createElement(ProofStrip, { locale }))}
         </div>
-        <div${task.ready === 'scan' ? '' : ' data-drop-zone'} class="task-drop relative flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border ${task.ready === 'scan' ? 'border-rule' : 'border-dashed border-control/70'} bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
+        <div${scan ? '' : ' data-drop-zone'} class="task-drop relative flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border ${scan ? 'border-rule' : 'border-dashed border-control/70'} bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
           ${SHEETS}
-          <p class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">${escape(task.ready === 'scan' ? 'Scan pages with your phone’s camera' : task.drop)}</p>
-          <a href="${app}"${task.ready === 'scan' ? '' : ' data-task-drop'} class="min-h-12 px-6 text-base ${BUTTON}">${escape(task.ready === 'scan' ? 'Open the scanner' : task.action)}</a>
-          ${task.ready === 'scan' ? '' : '<p class="label text-ink-faint">PDF · JPEG · PNG · HEIC · TIFF · WebP · AVIF · GIF</p>\n          <p data-drop-status role="status" class="text-sm text-ink-muted empty:hidden"></p>'}
+          <p class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">${escape(scan ? words.scanDrop : task.drop)}</p>
+          <a href="${app}"${scan ? '' : ' data-task-drop'}${toEnglish} class="min-h-12 px-6 text-base ${BUTTON}">${escape(scan ? words.scanAction : task.action)}</a>
+          ${scan ? '' : `<p class="label text-ink-faint">PDF · JPEG · PNG · HEIC · TIFF · WebP · AVIF · GIF</p>\n          <p data-drop-status${es ? ` data-unreadable="${escape(words.unreadable)}"` : ''} role="status" class="text-sm text-ink-muted empty:hidden"></p>`}${words.appNote ? `\n          <p class="text-sm text-ink-muted">${escape(words.appNote)}</p>` : ''}
         </div>
       </section>
       <section aria-labelledby="how" class="flex flex-col gap-6">
-        <h2 id="how" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">How it works</h2>
+        <h2 id="how" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">${words.how}</h2>
         <ol class="grid gap-4 sm:grid-cols-2 ${task.steps.length > 3 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}">${task.steps
           .map(
             (step, i) =>
@@ -410,13 +515,13 @@ export const renderTaskPage = (
       </section>
       <div class="grid gap-10 lg:grid-cols-2 lg:gap-14">
         <section aria-labelledby="know" class="doc">
-          <h2 id="know">Good to know</h2>
+          <h2 id="know">${words.know}</h2>
           <ul>${list(task.notes)}</ul>
-          <p>More in the guide: <a href="${DOCS_URL}${task.guide.slug}/">${escape(task.guide.label)}</a>.</p>
+          <p>${words.guide} <a href="${DOCS_URL}${task.guide.slug}/"${toEnglish}>${escape(task.guide.label)}</a>.</p>
         </section>
         <section aria-labelledby="questions" class="doc">
-          <h2 id="questions">Questions</h2>
-          ${taskQuestions(task)
+          <h2 id="questions">${words.questions}</h2>
+          ${questions
             .map(
               (q) =>
                 `<details class="task-question"><summary>${escape(q.question)}</summary><p>${escape(q.answer)}</p></details>`,
@@ -425,17 +530,15 @@ export const renderTaskPage = (
         </section>
       </div>
       <section aria-labelledby="private" class="rounded-[1.125rem] bg-paper p-6 shadow-panel">
-        <h2 id="private" class="text-lg font-semibold tracking-tight text-ink">Your files stay on this device</h2>
-        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only daily totals of visits and a few things done here, such as saving a PDF, with nothing about you. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check. <a class="py-[0.1875rem] underline" href="${PRIVACY_URL}">Privacy notice</a></p>
+        <h2 id="private" class="text-lg font-semibold tracking-tight text-ink">${words.privateHeading}</h2>
+        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">${words.privateText} <a class="py-[0.1875rem] underline" href="${es ? ES_PRIVACY_URL : PRIVACY_URL}">${words.privacy}</a></p>
       </section>
       <nav aria-labelledby="more">
-        <h2 id="more" class="label mb-3 text-ink-faint">More with Collated</h2>
+        <h2 id="more" class="label mb-3 text-ink-faint">${words.more}</h2>
         <ul class="flex flex-wrap gap-2">${others}</ul>
       </nav>
     </main>
-    <footer class="border-t border-rule">
-      <div class="${FOOTER_GRID}">${footerHtml()}</div>
-    </footer>
+    ${pageFooter(locale, alternates)}
   </body>
 </html>
 `
@@ -486,7 +589,7 @@ export const renderToolsPage = (css: string, fonts: readonly string[] = []): Ren
     <link rel="stylesheet" href="${css}" />
   </head>
   <body>
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
+    ${skipLink()}
     ${siteHeader({ tools: true })}
     <main id="main" class="mx-auto flex max-w-6xl flex-col gap-12 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
       <div class="flex flex-col items-start gap-5">
@@ -502,14 +605,134 @@ export const renderToolsPage = (css: string, fonts: readonly string[] = []): Ren
       <p data-tool-none hidden class="text-ink-muted">Try other words, or <a class="underline" href="${DOCS_URL}">look in the guide</a>: some jobs are a setting rather than a tool of their own.</p>
       <p class="max-w-2xl text-sm leading-relaxed text-ink-muted">Can’t find what you need? See <a class="py-[0.1875rem] underline" href="${COMPARE_URL}#what-collated-doesnt-do-yet">what Collated doesn’t do yet</a>, and how it compares with the upload sites.</p>
     </main>
-    <footer class="border-t border-rule">
-      <div class="${FOOTER_GRID}">${footerHtml()}</div>
-    </footer>
+    ${pageFooter('en', NO_TWIN)}
   </body>
 </html>
 `
   return { url: TOOLS_URL, title: TOOLS_TITLE, html }
 }
+
+/** The Spanish pages' head (#215): the same as the English pages', in Spanish. */
+const spanishHead = ({
+  title,
+  description,
+  url,
+  alternates,
+  css,
+  fonts,
+  analytics,
+}: {
+  /** Vercel's page views, as on the English task pages; the notice has none, as in English. */
+  analytics: boolean
+  title: string
+  description: string
+  url: string
+  alternates: Alternates
+  css: string
+  fonts: readonly string[]
+}) => `<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="${THEME_COLOR.light}" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="${THEME_COLOR.dark}" media="(prefers-color-scheme: dark)" />
+    <title>${escape(title)}</title>
+    <meta name="description" content="${escape(description)}" />
+    <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="${ORIGIN}${url}" />
+    ${alternateLinks(alternates)}
+    ${shareTags({ title, description, url })}
+    <script src="${APP_URL}theme.js"></script>${analytics ? `\n    <script src="${APP_URL}analytics.js" defer></script>` : ''}
+    ${COUNTER_SCRIPT}
+    ${fontPreloads(fonts)}
+    <link rel="stylesheet" href="${css}" />
+  </head>`
+
+const ES_HOME_TITLE = 'Collated: herramientas PDF gratis que no suben tus archivos'
+const ES_HOME_DESCRIPTION =
+  'Convierte fotos y escaneos en PDF, une, divide, firma, tacha y protege PDF en tu navegador. Gratis, sin cuenta y sin subir tus archivos.'
+const ES_HOME_ALTERNATES: Alternates = { en: APP_URL, es: ES_URL }
+
+/**
+ * The Spanish home (#215): what Collated is, the privacy proof, the way into
+ * the app (still in English, and it says so) and every tool's Spanish page,
+ * grouped as on All tools. Static, like the task pages.
+ */
+export const renderSpanishHome = (css: string, fonts: readonly string[] = []): RenderedPage => {
+  const groups = TOOL_GROUPS.map((group) => {
+    const items = TASKS.filter((t) => t.group === group.id)
+      .map((t) => taskIn(t, 'es'))
+      .map(
+        (t) =>
+          `<li><a class="tool-card flex h-full min-h-11 flex-col gap-1 rounded-[1.125rem] bg-paper p-5 shadow-panel hover:bg-[color-mix(in_oklab,var(--c-paper),var(--c-ink)_5%)]" href="${taskUrlEs(t)}"><span class="font-medium text-ink">${escape(t.heading)}</span><span class="text-sm leading-relaxed text-ink-muted">${escape(t.summary)}</span></a></li>`,
+      )
+      .join('')
+    return `<section aria-labelledby="${group.id}" class="flex flex-col gap-4">
+          <h3 id="${group.id}" class="text-xl font-semibold tracking-tight text-ink">${escape(TOOL_GROUPS_ES[group.id])}</h3>
+          <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">${items}</ul>
+        </section>`
+  }).join('\n        ')
+  const html = `<!doctype html>
+<html lang="es">
+  ${spanishHead({ title: ES_HOME_TITLE, description: ES_HOME_DESCRIPTION, url: ES_URL, alternates: ES_HOME_ALTERNATES, css, fonts, analytics: true })}
+  <body>
+    ${skipLink('es')}
+    ${siteHeader({ locale: 'es' })}
+    <main id="main" class="mx-auto flex max-w-6xl flex-col gap-14 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+      <section class="flex flex-col items-start gap-6">
+        <h1 class="text-display font-semibold text-ink">Tus PDF, sin subir nada</h1>
+        <p class="max-w-2xl text-lg leading-relaxed text-ink-muted">Collated convierte fotos, escaneos y PDF en un solo PDF, y los ordena, firma, tacha y protege, todo en tu navegador. Es gratis, no necesitas cuenta y tus archivos nunca salen de tu dispositivo.</p>
+        ${renderToStaticMarkup(createElement(ProofStrip, { locale: 'es' }))}
+        <div class="flex flex-col items-start gap-2">
+          <a href="${APP_URL}" hreflang="en" class="min-h-12 px-6 text-base ${BUTTON}">Abrir Collated</a>
+          <p class="text-sm text-ink-muted">La app está en inglés por ahora. Estas páginas explican cada herramienta en español.</p>
+        </div>
+      </section>
+      <section aria-labelledby="tools" class="flex flex-col gap-10">
+        <h2 id="tools" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">Todas las herramientas</h2>
+        ${groups}
+      </section>
+      <section aria-labelledby="private" class="rounded-[1.125rem] bg-paper p-6 shadow-panel">
+        <h2 id="private" class="text-lg font-semibold tracking-tight text-ink">${TASK_WORDS.es.privateHeading}</h2>
+        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">${TASK_WORDS.es.privateText} <a class="py-[0.1875rem] underline" href="${ES_PRIVACY_URL}">${TASK_WORDS.es.privacy}</a></p>
+      </section>
+    </main>
+    ${pageFooter('es', ES_HOME_ALTERNATES)}
+  </body>
+</html>
+`
+  return { url: ES_URL, title: ES_HOME_TITLE, html }
+}
+
+/** The privacy notice in Spanish (docs/es/privacy.md), which says the English one prevails. */
+const ES_PRIVACY: PageSpec = {
+  source: 'es/privacy.md',
+  url: ES_PRIVACY_URL,
+  label: 'Aviso de privacidad',
+  group: 'Legal',
+}
+
+export const renderSpanishPrivacy = (css: string, fonts: readonly string[] = []): RenderedPage => {
+  const { markdown, title, description } = pageText(ES_PRIVACY)
+  const html = `<!doctype html>
+<html lang="es">
+  ${spanishHead({ title: `${title} · Collated`, description: clip(description), url: ES_PRIVACY_URL, alternates: PRIVACY_ALTERNATES, css, fonts, analytics: false })}
+  <body>
+    ${skipLink('es')}
+    ${siteHeader({ locale: 'es' })}
+    <main id="main" class="doc mx-auto max-w-3xl px-4 py-10 sm:px-6">${markdownHtml(ES_PRIVACY.source, markdown)}</main>
+    ${pageFooter('es', PRIVACY_ALTERNATES)}
+  </body>
+</html>
+`
+  return { url: ES_PRIVACY_URL, title, html }
+}
+
+/** Every Spanish page (#215), for the build and the dev server. */
+export const spanishPages = (css: string, fonts: readonly string[] = []): RenderedPage[] => [
+  renderSpanishHome(css, fonts),
+  renderSpanishPrivacy(css, fonts),
+  ...TASKS.map((task) => renderTaskPage(task, css, fonts, 'es')),
+]
 
 /**
  * The page for an address that isn't one (#183), served by Vercel with
@@ -536,7 +759,7 @@ export const renderNotFound = (css: string, fonts: readonly string[] = []): stri
     <link rel="stylesheet" href="${css}" />
   </head>
   <body>
-    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
+    ${skipLink()}
     ${siteHeader()}
     <main id="main" class="mx-auto flex max-w-3xl flex-col gap-10 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
       <section class="flex flex-col items-start gap-6">
@@ -551,9 +774,7 @@ export const renderNotFound = (css: string, fonts: readonly string[] = []): stri
       </nav>
       <p class="text-ink-muted">How everything works is in the <a class="py-[0.1875rem] underline" href="${DOCS_URL}">guide</a>.</p>
     </main>
-    <footer class="border-t border-rule">
-      <div class="${FOOTER_GRID}">${footerHtml()}</div>
-    </footer>
+    ${pageFooter('en', NO_TWIN)}
   </body>
 </html>
 `
@@ -579,9 +800,17 @@ const sheet = (place: string, lines: number) =>
     .join('')}</div>`
 const SHEETS = `<div class="relative h-44 w-64 sm:h-52 sm:w-72" aria-hidden="true">${sheet('top-4 left-3 aspect-[17/22] h-[82%] -rotate-[9deg]', 11)}${sheet('top-6 right-2 aspect-[17/22] h-[82%] rotate-[8deg]', 8)}${sheet('top-0 left-1/2 aspect-[17/22] h-[92%] -translate-x-1/2', 11)}</div>`
 
-/** Every public page, for search engines: the app, All tools, the task pages and the docs. */
+/** Every public page, for search engines: the app, All tools, the task pages, the docs and the Spanish pages. */
 export const sitemap = () => {
-  const urls = [APP_URL, TOOLS_URL, ...TASKS.map(taskUrl), ...PAGES.map((p) => p.url)]
+  const urls = [
+    APP_URL,
+    TOOLS_URL,
+    ...TASKS.map(taskUrl),
+    ...PAGES.map((p) => p.url),
+    ES_URL,
+    ES_PRIVACY_URL,
+    ...TASKS.map(taskUrlEs),
+  ]
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((url) => `  <url><loc>${ORIGIN}${url}</loc></url>`).join('\n')}
@@ -634,6 +863,14 @@ export const llmsTxt = () => {
       }),
     ].join('\n'),
   )
+  // The Spanish pages (#215): the home, the notice and every tool, in Spanish.
+  const spanish = [
+    '## En español',
+    '',
+    line('Collated en español', ES_URL, 'Todas las herramientas, en español.'),
+    line('Aviso de privacidad', ES_PRIVACY_URL, 'El aviso de privacidad, en español.'),
+    ...TASKS.map((t) => taskIn(t, 'es')).map((t) => line(t.heading, taskUrlEs(t), t.summary)),
+  ].join('\n')
   return `# Collated
 
 > Collated is a free, open-source PDF tool that works in the web browser: it turns photos, scans and PDFs into one PDF, and converts, organises, scans, signs, blacks out, protects and prints them. Files are never uploaded.
@@ -643,7 +880,7 @@ export const llmsTxt = () => {
 - **Open source.** MIT licence, [source on GitHub](${SOURCE_URL}). Made by Matt Black.
 - **Use it:** [${ORIGIN}${APP_URL}](${ORIGIN}${APP_URL}), or [All tools](${ORIGIN}${TOOLS_URL}) to find a job.
 
-${[...tools, ...docs].join('\n\n')}
+${[...tools, ...docs, spanish].join('\n\n')}
 `
 }
 
@@ -754,6 +991,14 @@ export const docsSite = (base: string): Plugin => {
           res.end(renderToolsPage(cssUrl).html)
           return
         }
+        const spanish = path?.startsWith(ES_URL)
+          ? spanishPages(cssUrl).find((p) => p.url === path)
+          : undefined
+        if (spanish) {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.end(spanish.html)
+          return
+        }
         if (!page && !task) {
           next()
           return
@@ -778,6 +1023,16 @@ export const docsSite = (base: string): Plugin => {
               }))
             : []),
           homeData(html),
+          // The Spanish home is its twin (#215).
+          ...(['en', 'es', 'x-default'] as const).map((hreflang) => ({
+            tag: 'link',
+            attrs: {
+              rel: 'alternate',
+              hreflang,
+              href: `${ORIGIN}${hreflang === 'es' ? ES_HOME_ALTERNATES.es : ES_HOME_ALTERNATES.en}`,
+            },
+            injectTo: 'head' as const,
+          })),
         ],
       }),
     },
@@ -811,6 +1066,9 @@ export const docsSite = (base: string): Plugin => {
         fileName: fileFor(base, TOOLS_URL),
         source: renderToolsPage(cssUrl, fonts).html,
       })
+      for (const page of spanishPages(cssUrl, fonts)) {
+        this.emitFile({ type: 'asset', fileName: fileFor(base, page.url), source: page.html })
+      }
       this.emitFile({ type: 'asset', fileName: '404.html', source: renderNotFound(cssUrl, fonts) })
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() })
       this.emitFile({ type: 'asset', fileName: 'llms.txt', source: llmsTxt() })

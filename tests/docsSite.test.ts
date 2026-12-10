@@ -14,10 +14,14 @@ import {
   renderTaskPage,
   renderToolsPage,
   sitemap,
+  spanishPages,
+  taskUrlEs,
 } from '../docs-site'
 import { HEADER_ROW, THEME_COLOR, WORDMARK, WORDMARK_LINK } from '../src/components/brand'
 import {
   CHECK_URL,
+  ES_PRIVACY_URL,
+  ES_URL,
   FOOTER,
   ORIGIN,
   PRIVACY_URL,
@@ -175,6 +179,7 @@ describe('task pages (#120)', () => {
       TOOLS_URL,
       ...TASKS.map(taskUrl),
       ...TASKS.map(taskAppUrl),
+      ...TASKS.map(taskUrlEs),
     ])
     for (const { task, html } of tasks) {
       // Structured data (#182) is a data block, never run, so the CSP is fine with it.
@@ -570,5 +575,105 @@ describe('site pages on phones (#184)', () => {
     const cut = clip(long)
     expect(cut.length).toBeLessThanOrEqual(160)
     expect(cut).toMatch(/word…$/)
+  })
+})
+
+describe('Spanish pages (#215)', () => {
+  const pages = spanishPages('/assets/x.css')
+  const english = [
+    ...rendered,
+    ...TASKS.map((task) => renderTaskPage(task, '/assets/x.css')),
+    renderToolsPage('/assets/x.css'),
+  ]
+  const published = new Set([
+    '/',
+    ...PAGES.map((p) => p.url),
+    TOOLS_URL,
+    ...TASKS.map(taskUrl),
+    ...TASKS.map(taskAppUrl),
+    ...pages.map((p) => p.url),
+  ])
+
+  it('are the home, the privacy notice and every task page, each in Spanish with one h1', () => {
+    expect(pages.map((p) => p.url)).toEqual([ES_URL, ES_PRIVACY_URL, ...TASKS.map(taskUrlEs)])
+    for (const { url, html } of pages) {
+      expect(html, url).toContain('<html lang="es">')
+      expect(html, url).toContain(`<link rel="canonical" href="${ORIGIN}${url}" />`)
+      expect(html.match(/<h1[\s>]/g), url).toHaveLength(1)
+      expect(html, url).toContain('Saltar al contenido')
+      expect(html, url).not.toMatch(/\son[a-z]+=|<style|\sstyle=/i)
+      const description = /<meta name="description" content="([^"]+)"/.exec(html)?.[1] ?? ''
+      expect(description.length, url).toBeLessThanOrEqual(160)
+    }
+  })
+
+  it('pair with their English twins both ways, English by default', () => {
+    const twins: [string, string][] = [
+      [PRIVACY_URL, ES_PRIVACY_URL],
+      ...TASKS.map((task): [string, string] => [taskUrl(task), taskUrlEs(task)]),
+    ]
+    for (const [en, es] of twins) {
+      const tags = [
+        `<link rel="alternate" hreflang="en" href="${ORIGIN}${en}" />`,
+        `<link rel="alternate" hreflang="es" href="${ORIGIN}${es}" />`,
+        `<link rel="alternate" hreflang="x-default" href="${ORIGIN}${en}" />`,
+      ]
+      for (const html of [
+        english.find((p) => p.url === en)?.html,
+        pages.find((p) => p.url === es)?.html,
+      ]) {
+        for (const tag of tags) expect(html, `${en} / ${es}`).toContain(tag)
+      }
+    }
+  })
+
+  it('link only to published pages, and say when a page is only in English', () => {
+    for (const { url, html } of pages) {
+      for (const [tag = '', href = ''] of html.matchAll(/<a\b[^>]*href="([^"]+)"[^>]*>/g)) {
+        if (/^(https?:|#)/.test(href)) continue
+        const [path = ''] = href.split('#')
+        expect(published.has(path), `${url} links to ${href}`).toBe(true)
+        // React writes the attribute hrefLang; HTML doesn't mind the case.
+        expect(/hreflang="en"/i.test(tag), `${url}: ${tag}`).toBe(!path.startsWith(ES_URL))
+      }
+    }
+  })
+
+  it('every task page links its Spanish twin through the language switch, and back', () => {
+    for (const task of TASKS) {
+      const en = english.find((p) => p.url === taskUrl(task))?.html ?? ''
+      const es = pages.find((p) => p.url === taskUrlEs(task))?.html ?? ''
+      expect(en).toContain(`<a lang="es" hrefLang="es" href="${taskUrlEs(task)}"`)
+      expect(es).toContain(`<a lang="en" hrefLang="en" href="${taskUrl(task)}"`)
+      expect(es).toContain('<span lang="es" aria-current="true"')
+    }
+  })
+
+  it('every link to a heading lands, and the Spanish proof links to its own notice', () => {
+    for (const { url, html } of pages) {
+      for (const [, path = '', id = ''] of html.matchAll(/href="([^"#]*)#([^"]+)"/g)) {
+        if (/^https?:/.test(path)) continue
+        const target =
+          path === ''
+            ? html
+            : (pages.find((p) => p.url === path) ?? english.find((p) => p.url === path))?.html
+        expect(target, `${url}: ${path}#${id}`).toContain(`id="${id}"`)
+      }
+    }
+    const home = pages[0]?.html ?? ''
+    expect(home).toContain(`href="${ES_PRIVACY_URL}#qué-contamos-y-por-qué"`)
+    expect(home).toContain('id="tools"')
+  })
+
+  it('describe themselves from their text, and the notice loads no page views, as in English', () => {
+    const notice = pages.find((p) => p.url === ES_PRIVACY_URL)?.html ?? ''
+    expect(notice).toMatch(/<meta name="description" content="Collated es una herramienta/)
+    expect(notice).not.toContain('analytics.js')
+    expect(pages.find((p) => p.url === ES_URL)?.html).toContain('analytics.js')
+  })
+
+  it('are in the sitemap', () => {
+    const map = sitemap()
+    for (const { url } of pages) expect(map).toContain(`<loc>${ORIGIN}${url}</loc>`)
   })
 })
