@@ -1723,7 +1723,8 @@ await context.close()
     check(response?.status() === 200, `${path} is served`)
     check(
       (await p.locator('h1').count()) === 1 &&
-        (await p.locator('nav[aria-label="Docs"] [aria-current="page"]').count()) === 1,
+        // On a phone the contents fold above the page; wider, they're beside it (#184).
+        (await p.locator('nav[aria-label="Docs"] [aria-current="page"]:visible').count()) === 1,
       `${path} has one h1 and marks itself in the nav`,
     )
     // Styled by the app's stylesheet: the h1 is in the display face.
@@ -5140,7 +5141,10 @@ for (const [label, viewport] of [
       const bar = document.querySelector('header')
       const name = bar?.querySelector('a:not(.sr-only), span:not(.sr-only)')
       if (!bar || !name) return 'missing'
-      const box = name.getBoundingClientRect()
+      // The name's own text: the docs' link is a 44 px target around it (#184).
+      const text = document.createRange()
+      text.selectNodeContents(name)
+      const box = text.getBoundingClientRect()
       const style = getComputedStyle(name)
       const geist = document.fonts.check(`${style.fontWeight} ${style.fontSize} 'Geist Variable'`)
       return `${String(bar.getBoundingClientRect().height)}px, name at ${String(box.top)} ${String(Math.round(box.width))}×${String(box.height)} ${style.fontSize} ${style.fontWeight} geist=${String(geist)}`
