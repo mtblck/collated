@@ -21,6 +21,8 @@ We count visits and which of Collated's features are used, so we know whether pe
 
 The files you add, the pages you arrange, the answers you type into a PDF's form and the PDFs you export are processed only in your web browser. They are never uploaded, and nobody, including the author, can see them. While the page is open they're kept in its memory, including pages you removed, so Undo can bring them back. So that a reload or a closed tab doesn't lose your work, a copy is also kept on your device (see below) until you start over, discard it or turn that off. **Start over** (in the toolbar's **More** menu) clears all of it, the copy on your device included, straight away. A PDF you saved stays where you saved it.
 
+Checking a PDF's digital signatures happens in your browser too. Nothing about the signature or its ID is sent anywhere, not even to ask the ID's issuer whether it is still trusted.
+
 ## The camera
 
 **Take photo** hands over to your phone's own camera app, so Collated never has camera access for it. **Scan pages** asks your browser for the camera, and only when you choose it. While the scanner is open, Collated looks at the picture several times a second to find the page's edges, in your browser; the pages you take become part of your document like any other file. Nothing from the camera is uploaded, recorded or kept apart from those pages. The camera stops when you close the scanner or switch away from the page. Whether **Auto** is on is remembered as `collated:scan-auto`. You can withdraw camera access in your browser's site settings at any time.

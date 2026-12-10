@@ -5,6 +5,7 @@ import {
   infoItems,
   type HiddenItem,
 } from '../core/hiddenData'
+import { findSignatures } from '../core/pdfSignatures'
 import { loadPdfJs } from './importPdf'
 
 /** How many entries pdf.js's answer has: a Map in its types, a plain object at times. */
@@ -21,7 +22,7 @@ const NOT_COMMENTS = new Set(['Link', 'Widget', 'Popup'])
 /**
  * What a PDF carries besides what its pages show (#210, ADR 0043), read with
  * pdf.js on the device: its document information, XMP, comments, form
- * fields, attachments, scripts and earlier versions. Nothing is sent.
+ * fields, attachments, scripts, signatures and earlier versions. Nothing is sent.
  */
 export const inspectPdf = async (bytes: Uint8Array): Promise<HiddenItem[]> => {
   const pdfjs = await loadPdfJs()
@@ -77,6 +78,7 @@ export const inspectPdf = async (bytes: Uint8Array): Promise<HiddenItem[]> => {
         attachments: attached,
         scripts: pageScripts || documentScripts,
         earlierVersions: earlierVersions(bytes),
+        signatures: findSignatures(bytes).length,
       }),
     ]
   } finally {

@@ -70,3 +70,14 @@ Signatures, text, stamps, pictures and ticks can go anywhere on the page, the ma
 ## In the PDF
 
 Everything is drawn into the PDF where the preview shows it, over everything on the page, under a watermark and the page number. Text and stamps' words are real text in the PDF, so they can be selected, copied and searched; ticks, crosses and stamps' frames are drawn as lines, sharp at any zoom. On a PDF page you added, the page keeps its own text and drawing, and these go on top. With a watermark burned in, they are burned into the page picture too, and the text can't be selected there.
+
+## Checking a digital signature
+
+A drawn signature is a picture. A **digital signature** is different: made with a digital ID (a certificate), it seals the file, so changing anything it covers breaks it. To see a PDF's digital signatures, open the PDF and choose **More**, then **Check signatures**. For each signature it shows:
+
+- **Who signed:** the name in the signer's ID.
+- **Whether the file changed since:** unchanged; unchanged with more added after (as when a second person signs or a form is filled in); or changed, when the signature no longer matches and shouldn't be relied on.
+- **When:** from a timestamp service, if the signature has one; otherwise from the signer's own clock, which can be set to anything.
+- **The ID:** a self-made ID shows only that whoever holds it signed, since anyone can make one in any name. Collated doesn't look up whether an ID's issuer is trusted, because that would mean sending something; a full PDF reader such as Acrobat can.
+
+The check runs on your device. The PDF you export doesn't carry the signatures, because any change to a file breaks them: keep the original to show them.

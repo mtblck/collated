@@ -35,6 +35,8 @@ export type TaskReady =
   | 'check'
   /** The report on what the files carry besides what shows opens (#210). */
   | 'hidden'
+  /** The check of the PDFs' digital signatures opens (#220). */
+  | 'signatures'
   /** The first page with a form is selected and its Fill in the form button focused (#216). */
   | 'form'
 
@@ -249,7 +251,7 @@ export const TASKS: readonly Task[] = [
           'Yes. In the same editor, Stamp adds Approved, Draft, Paid, Copy, Confidential or your own words in a frame, with the date if you like, and Picture puts any picture from your device on the page.',
       },
     ],
-    related: ['fill-pdf-form', 'redact-pdf', 'watermark-pdf'],
+    related: ['fill-pdf-form', 'check-pdf-signature', 'redact-pdf'],
   },
   {
     slug: 'compress-pdf',
@@ -964,6 +966,44 @@ export const TASKS: readonly Task[] = [
     drop: 'Drop the PDF or scan here',
     ready: 'field',
     related: ['fill-pdf-form', 'sign-pdf', 'scan-to-pdf'],
+  },
+  {
+    slug: 'check-pdf-signature',
+    group: 'sign',
+    summary: 'See who signed a PDF and if it changed since.',
+    heading: 'Check a PDF’s digital signature',
+    title: 'Check a PDF signature: who signed and what changed',
+    description:
+      'See who signed a PDF with a digital ID, when, and whether the file changed since. Checked in your browser: the PDF is never uploaded.',
+    lead: 'A digital signature seals a PDF: change anything it covers and the signature stops matching. See who each signature’s ID names, when it was signed, and whether the file is as it was signed.',
+    action: 'Choose a signed PDF',
+    steps: [
+      'Choose the signed PDF, or drop it on the page.',
+      'The check opens by itself and lists each signature: who its ID names, when, and whether what it signed is unchanged.',
+      'Open it again any time from the More menu: Check signatures.',
+    ],
+    notes: [
+      'A signature made with a self-made ID shows only that whoever holds that ID signed: anyone can make one in any name.',
+      'Collated doesn’t look up whether the company that issued an ID is trusted; a full PDF reader such as Acrobat can.',
+      'A drawn or typed signature is a picture, not a digital signature, so there is nothing to check.',
+      'The PDF you export doesn’t carry the signatures: any change to a file breaks them, so keep the original.',
+    ],
+    questions: [
+      {
+        question: 'What does “more was added after” mean?',
+        answer:
+          'What the signature covers is unchanged, but the file grew after it was signed, as when a second person signs or a form is filled in. A full PDF reader can show what was added.',
+      },
+      {
+        question: 'Is my PDF uploaded to check it?',
+        answer:
+          'No. The check runs in your browser with its own cryptography, and nothing is sent anywhere, which is also why it can’t ask an ID’s issuer whether to trust it.',
+      },
+    ],
+    guide: { slug: 'signing', label: 'Filling in and signing a page' },
+    drop: 'Drop the signed PDF here',
+    ready: 'signatures',
+    related: ['sign-pdf', 'fill-pdf-form', 'remove-pdf-metadata'],
   },
   {
     slug: 'remove-pdf-metadata',

@@ -102,9 +102,17 @@ import { sentLog } from './lib/sentLog'
 import { SentDialog } from './components/SentReport'
 import { LeakCheck } from './components/LeakCheck'
 import { HiddenData } from './components/HiddenData'
+import { SignatureCheck } from './components/SignatureCheck'
 import { FormFill } from './components/FormFill'
 import type { Answers, FormField } from './core/formFields'
-import { hiddenFiles, useHiddenData, type InspectPdf } from './hooks/useHiddenData'
+import {
+  hiddenFiles,
+  signatureFiles,
+  useFileReport,
+  useHiddenData,
+  type HiddenFile,
+  type InspectPdf,
+} from './hooks/useHiddenData'
 import { leakTargets, useLeakCheck, type CheckLeaks } from './hooks/useLeakCheck'
 import { assetStore } from './import/assetStore'
 import { ImportError, importFile, type ImportOptions, type Imported } from './import/importFile'
@@ -413,8 +421,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
    * into view once it's drawn.
    */
   const toolNext = useRef<string | null>(null)
-  /** A task page's report, opened once its pages are in (#209, #210). */
-  const reportNext = useRef<'leaks' | 'hidden' | null>(null)
+  /** A task page's report, opened once its pages are in (#209, #210, #220). */
+  const reportNext = useRef<'leaks' | 'hidden' | 'signatures' | null>(null)
   /**
    * Last visit's document, offered until it's restored or discarded; `pending`
    * until we've looked. Nothing is saved meanwhile, so the empty document
@@ -2270,13 +2278,28 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     startHidden(hiddenFiles(pages, assets))
     setHiddenOpen(true)
   }, [assets, pages, startHidden])
+  // Who signed the PDFs, and whether they changed since (#220): from the
+  // More menu, or the check-signatures task page.
+  const [signaturesOpen, setSignaturesOpen] = useState(false)
+  const readSignatures = useCallback(async (file: HiddenFile) => {
+    if (file.format !== 'pdf' || file.converted) return []
+    const { checkPdfSignatures } = await import('./import/pdfSignatures')
+    return checkPdfSignatures(assetStore.get(file.bytesId))
+  }, [])
+  const signatures = useFileReport(readSignatures)
+  const startSignatures = signatures.start
+  const showSignatures = useCallback(() => {
+    startSignatures(signatureFiles(pages, assets))
+    setSignaturesOpen(true)
+  }, [assets, pages, startSignatures])
   useEffect(() => {
     const report = reportNext.current
     if (!report || pages.length === 0) return
     reportNext.current = null
     if (report === 'leaks') showLeaks()
+    else if (report === 'signatures') showSignatures()
     else showHidden()
-  }, [pages, showHidden, showLeaks])
+  }, [pages, showHidden, showLeaks, showSignatures])
 
   const workspace = pages.length > 0 || importing !== null
 
@@ -2315,6 +2338,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       onShowSent={showSent}
       onCheckLeaks={showLeaks}
       onShowHidden={showHidden}
+      onCheckSignatures={showSignatures}
       busy={importing !== null || straightening || autoCropping || rotating}
       onAdd={chooseFiles}
       {...(touch && { onTakePhoto: takePhoto })}
@@ -2372,6 +2396,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         }}
         state={hidden.state}
         files={hiddenFiles(pages, assets)}
+      />
+      <SignatureCheck
+        open={signaturesOpen}
+        onClose={() => {
+          setSignaturesOpen(false)
+        }}
+        state={signatures.state}
+        files={signatureFiles(pages, assets)}
       />
       <LeakCheck
         open={leakOpen}

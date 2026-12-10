@@ -52,38 +52,40 @@ export const hiddenFiles = (
   return [...seen.values()]
 }
 
-export interface HiddenState {
+/** The PDFs kept as they came: the only files that can carry a digital signature (#220). */
+export const signatureFiles = (
+  pages: readonly Page[],
+  assets: Readonly<Record<string, Asset | undefined>>,
+): HiddenFile[] => hiddenFiles(pages, assets).filter((f) => f.format === 'pdf' && !f.converted)
+
+export interface FileReportState<T> {
   checking: boolean
   failed: boolean
   /** What each file carries, by `bytesId`; a file's never changes, so it's read once. */
-  found: ReadonlyMap<string, HiddenItem[]>
+  found: ReadonlyMap<string, T[]>
 }
+export type HiddenState = FileReportState<HiddenItem>
 
 /**
- * The hidden-data report (#210), read when it's opened: files read before
+ * A report read per file when it's opened (#210, #220): files read before
  * aren't read again, and a newer start drops what an older one would report.
  */
-export const useHiddenData = (inspect: InspectPdf, bytesOf: BytesOf) => {
-  const [state, setState] = useState<HiddenState>({
+export const useFileReport = <T>(readFile: (file: HiddenFile) => Promise<T[]>) => {
+  const [state, setState] = useState<FileReportState<T>>({
     checking: false,
     failed: false,
     found: new Map(),
   })
-  const found = useRef(new Map<string, HiddenItem[]>())
+  const found = useRef(new Map<string, T[]>())
   /** Reads still going, so a reopened report waits for them instead of reading twice. */
-  const reading = useRef(new Map<string, Promise<HiddenItem[]>>())
+  const reading = useRef(new Map<string, Promise<T[]>>())
   const runs = useRef(0)
 
   const read = useCallback(
     (file: HiddenFile) => {
       const going = reading.current.get(file.bytesId)
       if (going) return going
-      const next = (async () =>
-        file.converted
-          ? []
-          : file.format === 'pdf'
-            ? await inspect(file.bytesId)
-            : photoItems(readPhotoDetails(bytesOf(file.bytesId))))()
+      const next = readFile(file)
       reading.current.set(file.bytesId, next)
       return next
         .then((items) => {
@@ -94,7 +96,7 @@ export const useHiddenData = (inspect: InspectPdf, bytesOf: BytesOf) => {
           reading.current.delete(file.bytesId)
         })
     },
-    [bytesOf, inspect],
+    [readFile],
   )
 
   const start = useCallback(
@@ -123,3 +125,17 @@ export const useHiddenData = (inspect: InspectPdf, bytesOf: BytesOf) => {
 
   return { state, start }
 }
+
+/** The hidden-data report (#210): a PDF read by `inspect`, a photo's EXIF here. */
+export const useHiddenData = (inspect: InspectPdf, bytesOf: BytesOf) =>
+  useFileReport<HiddenItem>(
+    useCallback(
+      async (file: HiddenFile) =>
+        file.converted
+          ? []
+          : file.format === 'pdf'
+            ? await inspect(file.bytesId)
+            : photoItems(readPhotoDetails(bytesOf(file.bytesId))),
+      [bytesOf, inspect],
+    ),
+  )
