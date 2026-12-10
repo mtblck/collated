@@ -7,7 +7,7 @@
  * app; no ratings or reviews are made up.
  */
 import { APP_URL, ORIGIN, SHARE_IMAGE, SOURCE_URL } from './links'
-import { TASKS, taskUrl, type Task } from './tasks'
+import { TASKS, taskQuestions, taskUrl, type Task } from './tasks'
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 
@@ -33,7 +33,10 @@ export const appData = (description: string): Json => ({
   image: SHARE_IMAGE.url,
 })
 
-/** A task page: its how-to, and where it sits under the home page. */
+/**
+ * A task page: its how-to, its questions (#197, the same ones the page shows)
+ * and where it sits under the home page.
+ */
 export const taskData = (task: Task): Json => {
   const url = `${ORIGIN}${taskUrl(task)}`
   return {
@@ -53,6 +56,17 @@ export const taskData = (task: Task): Json => {
           position: i + 1,
           text,
           url: `${url}#step-${String(i + 1)}`,
+        })),
+      },
+      {
+        '@type': 'FAQPage',
+        '@id': `${url}#questions`,
+        url,
+        inLanguage: 'en-GB',
+        mainEntity: taskQuestions(task).map(({ question, answer }) => ({
+          '@type': 'Question',
+          name: question,
+          acceptedAnswer: { '@type': 'Answer', text: answer },
         })),
       },
       {
