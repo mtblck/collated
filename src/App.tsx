@@ -1113,6 +1113,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
               maxBytes: null,
               // Images can't be PDF/A, and their PDF pages stay sharp as vectors.
               pdfa: false,
+              // Pictures have no fields: the answers are drawn on.
+              keepForm: false,
               pageNumbers: { ...settings.pageNumbers, start: part.start },
             },
           },
@@ -1205,6 +1207,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
             quality: 'original',
             maxBytes: null,
             pdfa: false,
+            keepForm: false,
             ocr: true,
             watermark: { ...settings.watermark, show: false },
             pageNumbers: { ...settings.pageNumbers, show: false },
@@ -2277,6 +2280,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
 
   const workspace = pages.length > 0 || importing !== null
 
+  /** Some page shows a PDF page with form fields: the export can keep them fillable. */
+  const hasForm = pages.some((p) => picturesOf(p).some((slot) => assets[slot.assetId]?.form))
   /**
    * The workspace toolbar: one bar in the header wider than a phone; on a
    * phone, its top part there and the dock along the bottom (DocumentBar).
@@ -2320,6 +2325,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       password={password}
       onPassword={setPassword}
       passwordError={passwordError}
+      hasForm={hasForm}
       split={split}
       onSplit={(patch) => {
         setSplit((current) => ({ ...current, ...patch }))

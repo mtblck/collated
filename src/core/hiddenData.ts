@@ -279,7 +279,7 @@ export const extraItems = (extras: PdfExtras): HiddenItem[] => {
     items.push({
       label: 'Form fields',
       value: count(extras.formFields, 'field', 'fields'),
-      after: 'Drawn on the page as filled in; the form data is left out',
+      after: 'Drawn on the page as filled in, unless you keep the form fillable when you export',
     })
   }
   if (extras.attachments.length > 0) {

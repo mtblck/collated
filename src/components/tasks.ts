@@ -900,14 +900,14 @@ export const TASKS: readonly Task[] = [
     ],
     notes: [
       'Your answers go into the form’s own fields, set in the form’s own font, as a PDF reader would.',
-      'The exported PDF has your answers drawn onto the page, so they look the same everywhere and can’t be changed.',
+      'The exported PDF has your answers drawn onto the page, so they look the same everywhere. To send it on still fillable, tick Keep the form fillable in Export.',
       'A form whose font can’t show a letter you typed says so, rather than leave it out. Put that text on the page with Fill and sign instead.',
     ],
     questions: [
       {
         question: 'Can I still change my answers?',
         answer:
-          'Yes, until you export: choose Fill in the form again, or Undo. The exported PDF has them flattened onto the page.',
+          'Yes, until you export: choose Fill in the form again, or Undo. After that, only if you ticked Keep the form fillable in Export: then anyone can change them in any PDF reader.',
       },
       {
         question: 'My form has no fields. Can I still fill it in?',

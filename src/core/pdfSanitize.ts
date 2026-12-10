@@ -30,7 +30,12 @@ import { cleanContent, concat, hasInlineOC, namesIn } from './pdfContent'
  * What the content itself draws outside the visible box is still there (it's
  * one stream); the export clips it away, like any viewer would.
  */
-export const sanitizedPage = (doc: PDFDocument, page: PDFPage): PDFPage => {
+export const sanitizedPage = (
+  doc: PDFDocument,
+  page: PDFPage,
+  /** Annotations to leave off the page: form fields kept fillable (#216). */
+  skip?: (annot: PDFDict) => boolean,
+): PDFPage => {
   const context = doc.context
   const source = page.node
   const resources = source.Resources()
@@ -52,7 +57,7 @@ export const sanitizedPage = (doc: PDFDocument, page: PDFPage): PDFPage => {
   // signatures, highlights, note icons (as pdf.js draws them for the
   // preview). Each annotation's own appearance is drawn into the page; the
   // annotations themselves (comment text, form data, actions) stay behind.
-  const shown = annotationAppearances(doc, source)
+  const shown = annotationAppearances(doc, source, skip)
   let overlay = ''
   if (shown.length) {
     let xobjects = pruned.lookupMaybe(PDFName.of('XObject'), PDFDict)
@@ -108,13 +113,21 @@ const NO_VIEW = 1 << 5
  * streams"): the form's bounding box, through its own matrix, mapped onto
  * the annotation's rectangle. Anything malformed is left out, not an error.
  */
-const annotationAppearances = (doc: PDFDocument, page: PDFPageLeaf) => {
+const annotationAppearances = (
+  doc: PDFDocument,
+  page: PDFPageLeaf,
+  skip?: (annot: PDFDict) => boolean,
+) => {
   const { context } = doc
   const out: { ref: PDFRef; matrix: number[] }[] = []
   const annots = get(context, page, 'Annots', PDFArray)
   for (const entry of annots?.asArray() ?? []) {
     try {
-      const shown = appearanceOf(doc, page, context.lookup(entry))
+      const annot = context.lookup(entry)
+      if (skip && annot instanceof PDFDict && !(annot instanceof PDFStream) && skip(annot)) {
+        continue
+      }
+      const shown = appearanceOf(doc, page, annot)
       if (shown) out.push(shown)
     } catch {
       // A damaged annotation draws nothing, as in most viewers.
@@ -145,6 +158,22 @@ const appearanceOf = (doc: PDFDocument, page: PDFPageLeaf, annot: PDFObject | un
     normal = state ? states.get(state) : undefined
   }
   if (!(normal instanceof PDFRef)) return null
+  return placedAppearance(doc, page, annot, normal)
+}
+
+/**
+ * One appearance stream of an annotation, with the matrix that places it on
+ * the annotation's rectangle in page space; null if anything is malformed.
+ * Kept form fields (#216) place each of their states this way too.
+ */
+export const placedAppearance = (
+  doc: PDFDocument,
+  page: PDFPageLeaf,
+  annot: PDFDict,
+  normal: PDFRef,
+): { ref: PDFRef; matrix: number[] } | null => {
+  const { context } = doc
+  const subtype = get(context, annot, 'Subtype', PDFName)?.decodeText()
   const form = context.lookup(normal)
   if (!(form instanceof PDFStream) || !isForm(form)) return null
   const oc = annot.get(PDFName.of('OC'))
@@ -204,7 +233,7 @@ const appearanceOf = (doc: PDFDocument, page: PDFPageLeaf, annot: PDFObject | un
 
 /** One copier per source and output, so a font or layer used by several pages is copied once. */
 const copiers = new WeakMap<PDFDocument, WeakMap<PDFDocument, PDFObjectCopier>>()
-const copierFor = (src: PDFDocument, out: PDFDocument) => {
+export const copierFor = (src: PDFDocument, out: PDFDocument) => {
   let bySource = copiers.get(out)
   if (!bySource) {
     bySource = new WeakMap()
@@ -415,6 +444,15 @@ const DROPPED_KEYS = [
 
 /** One scrubber per source document: what it has cleaned stays cleaned. */
 const scrubbers = new WeakMap<PDFDocument, Scrubber>()
+/**
+ * Scrubs an object of a source PDF as a kept page's are (resources pruned to
+ * what each content uses, image metadata removed), in place. For what the
+ * export copies outside a page: kept form fields (#216).
+ */
+export const scrubObject = (doc: PDFDocument, object: PDFObject | undefined) => {
+  scrubberFor(doc).visit(object)
+}
+
 const scrubberFor = (doc: PDFDocument) => {
   let scrubber = scrubbers.get(doc)
   if (!scrubber) {
