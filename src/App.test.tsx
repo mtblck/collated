@@ -321,6 +321,7 @@ describe('App', () => {
 
     it.each([
       ['pdf-to-jpg', 'JPG', 'Export saves each page as a JPG'],
+      ['pdf-to-png', 'PNG', 'Export saves each page as a PNG'],
       ['split-pdf', 'Split by page ranges', 'Export splits by page ranges'],
       ['pdf-booklet', 'Booklet', 'Export prints the pages as a booklet'],
     ])('%s chooses %s in Export, and says so (#186)', async (slug, radio, note) => {

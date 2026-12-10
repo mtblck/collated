@@ -6151,6 +6151,7 @@ for (const [label, viewport] of [
   const cases = [
     ['redact-pdf', null, null],
     ['pdf-to-jpg', 'radio', 'JPG'],
+    ['pdf-to-png', 'radio', 'PNG'],
     ['split-pdf', 'radio', 'Split by page ranges'],
     ['pdf-booklet', 'radio', 'Booklet'],
     ['ocr-pdf', 'checkbox', 'Make text searchable (OCR)'],
