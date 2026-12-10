@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import {
   PAGES,
   clip,
+  headingId,
   homeData,
   prerenderHome,
   renderNotFound,
@@ -253,6 +254,26 @@ const unescape = (html: string) =>
     /&(amp|lt|gt|quot|#39);/g,
     (_, name: string) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" })[name] ?? '',
   )
+
+describe('heading ids (#199)', () => {
+  it('slug headings as GitHub does, so in-page links land', () => {
+    expect(headingId('What we count, and why')).toBe('what-we-count-and-why')
+    expect(headingId('<code>Keep</code> work &amp; more')).toBe('keep-work--more')
+    const privacy = rendered.find((r) => r.page.source === 'privacy.md')
+    expect(privacy?.html).toContain('<h2 id="what-we-count-and-why">')
+    expect(privacy?.html).toContain('<h2 id="what-the-hosting-sees">')
+    expect(privacy?.html).toContain('href="#what-the-hosting-sees"')
+  })
+
+  it('every in-page link on a docs page has a heading to land on', () => {
+    for (const { html } of rendered) {
+      for (const [, id = ''] of html.matchAll(/href="#([^"]+)"/g)) {
+        if (id === 'main') continue
+        expect(html, id).toContain(`id="${id}"`)
+      }
+    }
+  })
+})
 
 describe('structured data (#182)', () => {
   const blocks = (html: string) =>

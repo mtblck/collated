@@ -167,6 +167,16 @@ const resolveLink = (from: string, href: string) => {
   return hash ? `${url}#${hash}` : url
 }
 
+/** A heading's id from its HTML, as GitHub slugs it: "What we count, and why" → what-we-count-and-why. */
+export const headingId = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, '')
+    .replace(/&[a-z#0-9]+;/gi, '')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .trim()
+    .replace(/\s/g, '-')
+
 export interface RenderedPage {
   url: string
   title: string
@@ -226,6 +236,12 @@ export const renderPage = (
       }
     },
     renderer: {
+      // An id on each heading, as GitHub makes them, so in-page links such as
+      // the privacy notice's #what-the-hosting-sees land (#199).
+      heading({ tokens, depth }) {
+        const inner = this.parser.parseInline(tokens)
+        return `<h${String(depth)} id="${headingId(inner)}">${inner}</h${String(depth)}>\n`
+      },
       link({ href, tokens }) {
         const inner = this.parser.parseInline(tokens)
         const rel = /^https?:/i.test(href) ? ' rel="noopener noreferrer"' : ''
