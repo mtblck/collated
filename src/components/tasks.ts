@@ -98,7 +98,7 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'arranging-pages', label: 'Arranging pages' },
     drop: 'Drop the PDFs to merge here',
-    related: ['split-pdf', 'compress-pdf', 'jpg-to-pdf'],
+    related: ['split-pdf', 'compress-pdf', 'pdf-booklet'],
   },
   {
     slug: 'scan-to-pdf',
@@ -239,7 +239,7 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF to split here',
     ready: 'split',
-    related: ['merge-pdf', 'pdf-to-jpg', 'compress-pdf'],
+    related: ['merge-pdf', 'pdf-to-jpg', 'pdf-booklet'],
   },
   {
     slug: 'redact-pdf',
@@ -280,7 +280,7 @@ export const TASKS: readonly Task[] = [
       'Choose Export. Each page is read, a few seconds a page, and the text goes into the PDF invisibly, under the picture.',
     ],
     notes: [
-      'The first time, it downloads the language’s recognition data, about 2–5 MB, from Collated’s own site.',
+      'The first time, it downloads the language’s recognition data, up to about 4 MB, from Collated’s own site.',
       'Pages from a PDF that already has text keep their own. A PDF that holds only pictures of pages isn’t read yet.',
       'Recognised text can have mistakes, and anyone with the file can search and copy it.',
     ],
@@ -329,7 +329,7 @@ export const TASKS: readonly Task[] = [
     notes: [
       'Burn into image pages draws it into photos and scans, so there’s no clean copy underneath.',
       'It can go on every page, or only the pages you select.',
-      'Its font covers Latin letters, accents included. Others, such as Cyrillic, can only be burned into image pages.',
+      'Its font covers most Latin letters, such as é, ß and å. Others, such as Ł or Cyrillic, can only be burned into image pages.',
     ],
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF or photos to watermark here',

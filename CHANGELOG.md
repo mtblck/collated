@@ -14,7 +14,7 @@ it (ADR 0031).
 
 ### Added
 
-- Eight more tool pages: PDF to JPG, Split a PDF, Black out (redact) a PDF, Make scans searchable (OCR), Password-protect a PDF, Watermark a PDF, Print a PDF as a booklet and Convert to PDF/A. Each opens Collated ready for the job, such as with JPG chosen in Export or the Black out button at hand, and says what it set (#186).
+- Eight more tool pages: PDF to JPG, Split a PDF, Black out (redact) a PDF, Make scans searchable (OCR), Password-protect a PDF, Watermark a PDF, Print a PDF as a booklet and Convert to PDF/A. Most open Collated ready for the job, such as with JPG chosen in Export or the Black out button at hand, and say what they set, for that work only (#186).
 - The tool pages (JPG to PDF, Merge PDF and the rest) take your files where you land: choose them with the button or drop them anywhere on the page, and Collated opens with them in, ready for that job. Each page also shows its steps as cards and answers common questions (#185).
 - Search engines can read what Collated is, a free web app, and each tool page's steps as a how-to, so results can show them (#182).
 - Links to Collated show a picture, title and description when you share them in a chat or on social media (#181).

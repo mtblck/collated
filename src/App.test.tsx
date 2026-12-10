@@ -266,10 +266,12 @@ describe('App', () => {
       await upload('big.pdf')
       expect(await screen.findByRole('list', { name: '3 pages' })).toBeInTheDocument()
       expect(screen.getByRole('alert')).toHaveTextContent('Image quality is set to Small')
+      // For this work only: the next visit starts as before (#186).
       await waitFor(() => {
-        expect(JSON.parse(store.get('collated:settings') ?? '{}')).toMatchObject({
-          quality: 'small',
-        })
+        expect(store.get('collated:settings')).toBeDefined()
+      })
+      expect(JSON.parse(store.get('collated:settings') ?? '{}')).not.toMatchObject({
+        quality: 'small',
       })
     })
 
@@ -283,17 +285,31 @@ describe('App', () => {
     })
 
     it.each([
-      ['ocr-pdf', 'Make text searchable is on', { ocr: true }],
-      ['pdf-to-pdfa', 'PDF/A is on', { pdfa: true }],
-    ])('%s turns its setting on, and says so (#186)', async (slug, note, saved) => {
-      const { upload, store } = setup({ task: task(slug), forgetTask: vi.fn() })
-      await upload('a.jpg')
-      expect(await screen.findByRole('list', { name: '1 page' })).toBeInTheDocument()
-      expect(screen.getByRole('alert')).toHaveTextContent(note)
-      await waitFor(() => {
-        expect(JSON.parse(store.get('collated:settings') ?? '{}')).toMatchObject(saved)
-      })
-    })
+      ['ocr-pdf', 'Make text searchable is on', 'Make text searchable (OCR)', 'ocr'],
+      ['pdf-to-pdfa', 'PDF/A is on', 'PDF/A, for archiving', 'pdfa'],
+    ])(
+      '%s turns its setting on for this work, and says so (#186)',
+      async (slug, note, label, key) => {
+        const { user, upload, store } = setup({ task: task(slug), forgetTask: vi.fn() })
+        await upload('a.jpg')
+        expect(await screen.findByRole('list', { name: '1 page' })).toBeInTheDocument()
+        expect(screen.getByRole('alert')).toHaveTextContent(note)
+        await user.click(await findExportMenu())
+        const box = screen.getByRole('checkbox', { name: label, hidden: true })
+        expect(box).toBeChecked()
+        // Not remembered for the next visit, until the person chooses it.
+        const stored = () =>
+          (JSON.parse(store.get('collated:settings') ?? '{}') as Record<string, unknown>)[key]
+        await waitFor(() => {
+          expect(stored()).toBe(false)
+        })
+        await user.click(box)
+        await user.click(box)
+        await waitFor(() => {
+          expect(stored()).toBe(true)
+        })
+      },
+    )
 
     it.each([
       ['pdf-to-jpg', 'JPG', 'Export saves each page as a JPG'],
@@ -319,6 +335,11 @@ describe('App', () => {
             `${t.slug} → ${slug}`,
           ).toBe(true)
         }
+        // And every page is in another's More tools.
+        expect(
+          TASKS.some((other) => other.related.includes(t.slug)),
+          t.slug,
+        ).toBe(true)
       }
     })
 

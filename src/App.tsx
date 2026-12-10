@@ -402,6 +402,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const { pages, assets, settings } = doc
   /** Read when files come in for a task (#120, #186), without remaking addFiles. */
   const settingsNow = useRef(settings)
+  /** Settings a task page set, with the value each had before (#186). */
+  const taskSet = useRef(new Map<string, { was: unknown; set: unknown }>())
   useEffect(() => {
     settingsNow.current = settings
   }, [settings])
@@ -491,8 +493,15 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [sheet])
   const selected = pages[selectedIndex]
 
+  // A task page's settings (#186) are for this visit's work: what was stored
+  // before is what's remembered, until the person changes the setting.
   useEffect(() => {
-    saveSettings(deps.storage, settings)
+    const stored: Record<string, unknown> = { ...settings }
+    for (const [key, { was, set }] of taskSet.current) {
+      if (stored[key] === set) stored[key] = was
+      else taskSet.current.delete(key)
+    }
+    saveSettings(deps.storage, stored as unknown as Settings)
   }, [deps.storage, settings])
 
   // Once there's something to export, load the export code, so a deploy while
@@ -662,6 +671,12 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
             ([k, v]) => settingsNow.current[k as keyof Settings] !== v,
           )
         ) {
+          for (const [key, set] of Object.entries(patch.patch)) {
+            taskSet.current.set(key, {
+              was: taskSet.current.get(key)?.was ?? settingsNow.current[key as keyof Settings],
+              set,
+            })
+          }
           act({ type: 'setSettings', patch: patch.patch })
           notify(patch.note)
         }

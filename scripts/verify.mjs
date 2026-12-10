@@ -6142,7 +6142,6 @@ for (const [label, viewport] of [
   await slow.context.close()
 }
 
-checkSameOrigin()
 // 58. More task pages (#186), by touch on a 390px phone: each page's button
 //     picks a file and the app opens on it with its tool ready. Black out
 //     focuses the first page's Black out button; the others choose their
@@ -6193,6 +6192,8 @@ checkSameOrigin()
     await phone.close()
   }
 }
+
+checkSameOrigin()
 
 await browser.close()
 server.close()

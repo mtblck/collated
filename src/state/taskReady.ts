@@ -7,7 +7,7 @@ import type { TaskReady } from '../components/tasks'
 import type { Settings } from '../core/model'
 import type { SplitOptions } from '../core/split'
 
-/** Settings, in the document's history (so set before the pages go in). */
+/** Settings, in the document's history (so set before the pages go in), not remembered for the next visit. */
 export const SETTINGS_READY: Partial<
   Record<TaskReady, { patch: Partial<Settings>; note: string }>
 > = {
