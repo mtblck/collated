@@ -27,20 +27,21 @@ if (!vite.includes("const BASE = '/'")) problems.push(`vite.config.ts must set b
 if (!vite.includes("outDir: 'dist',")) problems.push('vite.config.ts must build to dist.')
 if (config.outputDirectory !== 'dist') problems.push('vercel.json outputDirectory must be "dist".')
 
-// 2. App fallback and trailing-slash redirect. The fallback serves the app
-//    for paths without a file extension only: a missing file (an asset from
-//    an older build, asked for by a tab opened before a deploy) must 404, not
-//    come back as the app's HTML under the assets' immutable caching, which
-//    a module worker can't run ("The PDF export failed to start", #42).
-const FALLBACK_SOURCE = `${BASE}((?:[^/]*/)*[^./]*)`
+// 2. No app fallback (#183): the app lives at the root, and every other path
+//    is a file or a page, or a 404 with dist/404.html (docs-site.ts), which
+//    Vercel serves with status 404 when nothing else matches. A catch-all
+//    rewrite to index.html once answered mistyped URLs with the home page
+//    (a soft 404 to search engines) and missing assets with HTML under the
+//    assets' immutable caching, which a module worker can't run ("The PDF
+//    export failed to start", #42). The one rewrite left is the share
+//    target's /share, which the service worker answers; without one (a
+//    cleared cache) it opens the app.
+const SHARE_SOURCE = `${BASE}share`
 const rewrites = config.rewrites ?? []
-const fallback = rewrites.find((r) => r.source === FALLBACK_SOURCE)
-if (fallback?.destination !== `${BASE}index.html`) {
-  problems.push(`Missing rewrite ${FALLBACK_SOURCE} -> ${BASE}index.html.`)
-}
-if (rewrites.some((r) => r !== fallback && r.destination === `${BASE}index.html`)) {
+const toApp = rewrites.filter((r) => r.destination === `${BASE}index.html`)
+if (toApp.length !== 1 || toApp[0].source !== SHARE_SOURCE) {
   problems.push(
-    'Only the extensionless fallback may rewrite to index.html (missing files must 404).',
+    `Only ${SHARE_SOURCE} may rewrite to ${BASE}index.html: anything wider answers mistyped URLs and missing files with the app (missing files must 404).`,
   )
 }
 // The old address keeps working: every path under it goes to the same path

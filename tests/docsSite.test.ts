@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PAGES, homeData, renderPage, renderTaskPage, sitemap } from '../docs-site'
+import { PAGES, homeData, renderNotFound, renderPage, renderTaskPage, sitemap } from '../docs-site'
 import { HEADER_ROW, WORDMARK } from '../src/components/brand'
 import { FOOTER, ORIGIN, SHARE_IMAGE, SOURCE_URL } from '../src/components/links'
 import { TASKS, taskAppUrl, taskFrom, taskUrl } from '../src/components/tasks'
@@ -251,5 +251,24 @@ describe('structured data (#182)', () => {
     const task = { ...first, steps: ['</script><script>alert(1)</script>'] }
     const html = renderTaskPage(task, '/assets/x.css').html
     expect(html.match(/<\/script>/g)?.length).toBe((html.match(/<script\b/g) ?? []).length)
+  })
+})
+
+describe('not-found page (#183)', () => {
+  const html = renderNotFound('/assets/x.css')
+
+  it('is kept out of search, not counted, and works at any depth', () => {
+    expect(html).toContain('<meta name="robots" content="noindex" />')
+    expect(html).not.toContain('peepless')
+    expect(html).not.toContain('rel="canonical"')
+    for (const [, url = ''] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      expect(url, url).toMatch(/^(\/|https:|#)/)
+    }
+  })
+
+  it('has one h1, a way home and every task page', () => {
+    expect(html.match(/<h1\b/g)).toHaveLength(1)
+    expect(html).toContain('>Open Collated</a>')
+    for (const task of TASKS) expect(html).toContain(`href="${taskUrl(task)}"`)
   })
 })
