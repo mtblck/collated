@@ -6060,9 +6060,13 @@ for (const [label, viewport] of [
     hasTouch: true,
     isMobile: true,
   })
+  // The 404 page's own status is a console error, so it gets a tab of its
+  // own that isn't watched, as in step 2.
+  const missing = await context.newPage()
   for (const path of ['docs/', 'docs/exporting/', 'jpg-to-pdf/', 'privacy/', 'not-a-page/']) {
-    await p.goto(`${URL_ROOT}${path}`, { waitUntil: 'networkidle' })
-    const small = await p.evaluate(() =>
+    const tab = path === 'not-a-page/' ? missing : p
+    await tab.goto(`${URL_ROOT}${path}`, { waitUntil: 'networkidle' })
+    const small = await tab.evaluate(() =>
       [...document.querySelectorAll('a, button, summary, input')]
         .filter((el) => {
           const r = el.getBoundingClientRect()
