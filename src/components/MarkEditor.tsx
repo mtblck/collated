@@ -188,6 +188,7 @@ export const MarkEditor = ({
   const addButton = useRef<HTMLButtonElement>(null)
   const textBox = useRef<HTMLTextAreaElement>(null)
   const pictureInput = useRef<HTMLInputElement>(null)
+  const pictureButton = useRef<HTMLButtonElement>(null)
   const labelBox = useRef<HTMLInputElement>(null)
   /** The stamp whose words are being typed rather than picked. */
   const [ownWords, setOwnWords] = useState<string | null>(null)
@@ -230,6 +231,7 @@ export const MarkEditor = ({
     if (key === 'add') addButton.current?.focus()
     else if (key === 'text') textBox.current?.focus()
     else if (key === 'label') labelBox.current?.focus()
+    else if (key === 'picture') pictureButton.current?.focus()
     else if (key) markRefs.current.get(key)?.focus()
   })
 
@@ -314,6 +316,8 @@ export const MarkEditor = ({
       const said = error instanceof Error ? error.message : 'The picture couldn’t be added.'
       setPictureProblem(said)
       announce(said)
+      // The Add row was disabled while reading, so focus fell out of it: put it back.
+      focusNext.current = 'picture'
     } finally {
       if (open.current) setReading(false)
     }
@@ -794,6 +798,7 @@ export const MarkEditor = ({
               Stamp
             </Button>
             <Button
+              ref={pictureButton}
               size="sm"
               onClick={() => {
                 pictureInput.current?.click()
