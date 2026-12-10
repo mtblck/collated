@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
-- **PR:** #213's PR
+- **PR:** #238
 
 ## Context
 
