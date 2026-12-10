@@ -12,6 +12,15 @@ export const SUPPORT_URL = 'https://ko-fi.com/mtblck'
 export const SPONSORS_URL = 'https://github.com/sponsors/mtblck'
 
 export const APP_URL = BASE
+/** collatedpdf.com: canonical URLs, the sitemap and share previews need it whole. */
+export const ORIGIN = 'https://collatedpdf.com'
+/** The share-preview picture (#181), from the brand kit's social/og-image.png (brand/, ADR 0033). */
+export const SHARE_IMAGE = {
+  url: `${ORIGIN}${BASE}og-image.png`,
+  width: 1200,
+  height: 630,
+  alt: 'The Collated logo, two stacked pages, over the words “Photos and scans into one PDF, on your device.”',
+} as const
 export const DOCS_URL = `${BASE}docs/`
 export const PRIVACY_URL = `${BASE}privacy/`
 export const TERMS_URL = `${BASE}terms/`

@@ -19,8 +19,15 @@ const ON_DEMAND = [
   /^assets\/libheif-/,
   /^assets\/tiff\.worker-/,
 ]
-/** Neither: source maps, licence texts (linked, never needed offline), robots.txt, the sitemap. */
-const SKIP = [/\.map$/, /^licenses\//, /^robots\.txt$/, /^sitemap\.xml$/, /^sw\.js$/]
+/** Neither: source maps, licence texts (linked, never needed offline), robots.txt, the sitemap, the share-preview picture (#181). */
+const SKIP = [
+  /\.map$/,
+  /^licenses\//,
+  /^robots\.txt$/,
+  /^sitemap\.xml$/,
+  /^sw\.js$/,
+  /^og-image\.png$/,
+]
 
 export interface BuiltFile {
   /** Path in dist, e.g. `assets/index-abc.js` or `docs/keyboard/index.html`. */
