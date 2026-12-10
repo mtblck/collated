@@ -23,6 +23,8 @@ export type TaskReady =
   | 'pdfa'
   /** Export saves JPGs. */
   | 'images'
+  /** Export saves PNGs (#202). */
+  | 'png'
   /** Export splits by page ranges. */
   | 'split'
   /** Export prints a booklet. */
@@ -313,7 +315,7 @@ export const TASKS: readonly Task[] = [
         answer: 'Up to 300 dpi, set by the image quality in Export.',
       },
     ],
-    related: ['jpg-to-pdf', 'split-pdf', 'compress-pdf'],
+    related: ['pdf-to-png', 'split-pdf', 'jpg-to-pdf'],
   },
   {
     slug: 'split-pdf',
@@ -453,7 +455,7 @@ export const TASKS: readonly Task[] = [
           'The file can’t be opened. The password isn’t saved anywhere, so nobody can recover it.',
       },
     ],
-    related: ['redact-pdf', 'watermark-pdf', 'sign-pdf'],
+    related: ['unlock-pdf', 'redact-pdf', 'watermark-pdf'],
   },
   {
     slug: 'watermark-pdf',
@@ -557,6 +559,350 @@ export const TASKS: readonly Task[] = [
       },
     ],
     related: ['ocr-pdf', 'merge-pdf', 'compress-pdf'],
+  },
+  {
+    slug: 'rotate-pdf',
+    heading: 'Rotate a PDF',
+    title: 'Rotate PDF pages and save them the right way up',
+    description:
+      'Turn sideways or upside-down PDF pages and scans the right way up, one page or all of them, and save the PDF. In your browser: nothing is uploaded.',
+    lead: 'Turn sideways and upside-down pages the right way up, one at a time or all together, and save the PDF so they stay that way.',
+    action: 'Choose a PDF to rotate',
+    steps: [
+      'Choose the PDF, or drop it on the page.',
+      'Select a page and choose Rotate in its panel. Select several first to turn them together.',
+      'Or, in the More menu, choose Rotate all pages, or Auto-rotate pages to turn the ones that are wrong by reading their text.',
+      'Choose Export to save the PDF.',
+    ],
+    notes: [
+      'Pages from a PDF keep their text as text when they’re turned.',
+      'Straighten tilts a crooked scan by up to 45°, and Auto-straighten finds the angle for you.',
+      'Every turn is one step for Undo.',
+    ],
+    questions: [
+      {
+        question: 'Can it turn only the pages that are wrong?',
+        answer:
+          'Yes. Auto-rotate pages, in the More menu, reads each page’s text and turns the upside-down and sideways ones. Pages with too little text, like photos, are left for you to turn.',
+      },
+      {
+        question: 'Is anything downloaded for Auto-rotate?',
+        answer:
+          'The first time, about 6 MB of text-reading data comes from Collated’s own site. Your pages are never sent.',
+      },
+    ],
+    guide: { slug: 'arranging-pages', label: 'Arranging pages' },
+    drop: 'Drop the PDF to rotate here',
+    related: ['organize-pdf', 'crop-document-photo', 'scan-double-sided'],
+  },
+  {
+    slug: 'organize-pdf',
+    heading: 'Reorder and delete PDF pages',
+    title: 'Reorder, delete and organise PDF pages',
+    description:
+      'Drag PDF pages into a new order, remove the ones you don’t need and save. Works with several PDFs and photos at once. In your browser: nothing is uploaded.',
+    lead: 'Put the pages of a PDF in the right order and take out the ones you don’t need, by dragging, then save it again.',
+    action: 'Choose a PDF',
+    steps: [
+      'Choose the PDF, or drop it on the page. Add more PDFs or photos if they belong in it.',
+      'Drag pages by their handle to reorder them, or use Move earlier and Move later.',
+      'Select a page and choose Remove to take it out. Select several to remove them together.',
+      'Choose Export to save the new PDF.',
+    ],
+    notes: [
+      'Undo brings back a removed page, or the old order.',
+      'The More menu can reverse the order, or sort by file name or date taken.',
+      'With a keyboard: pick a page up with Space, move it with the arrow keys and drop it with Space.',
+    ],
+    questions: [
+      {
+        question: 'Can I select several pages at once?',
+        answer:
+          'Yes. On a phone or tablet, tap Select, then each page. With a mouse, Shift-click picks a run of pages and Ctrl-click (⌘ on a Mac) adds one.',
+      },
+      {
+        question: 'Do the pages lose quality?',
+        answer:
+          'Not at Original image quality: pages from a PDF stay as sharp as the original, and their text stays text.',
+      },
+    ],
+    guide: { slug: 'arranging-pages', label: 'Arranging pages' },
+    drop: 'Drop the PDF to reorder here',
+    related: ['extract-pdf-pages', 'rotate-pdf', 'add-page-numbers'],
+  },
+  {
+    slug: 'extract-pdf-pages',
+    heading: 'Extract pages from a PDF',
+    title: 'Extract pages from a PDF into a new PDF',
+    description:
+      'Pick the pages you need from a PDF and save just those as a new PDF, in their order. Free, in your browser, and nothing is uploaded.',
+    lead: 'Take the few pages you need out of a long PDF, such as one statement from a year of them, and save them as a PDF of their own.',
+    action: 'Choose a PDF',
+    steps: [
+      'Choose the PDF, or drop it on the page.',
+      'Select the pages you want: on a phone, tap Select and then each page; with a mouse, Ctrl-click (⌘ on a Mac) or Shift-click.',
+      'Open Export and choose Selected pages.',
+      'Choose Export. You get one PDF of just those pages, in the document’s order.',
+    ],
+    notes: [
+      'The PDF you started from isn’t changed.',
+      'To cut a PDF into several files instead, see Split a PDF.',
+      'Pages from a PDF stay as sharp as the original: their text stays text.',
+    ],
+    questions: [
+      {
+        question: 'Can the pages come from different PDFs?',
+        answer:
+          'Yes. Add all the PDFs, select the pages you want from each, and they’re saved together in one file.',
+      },
+      {
+        question: 'Can I change their order first?',
+        answer:
+          'Yes. Drag them into the order you want before you export: selected pages are saved in the document’s order.',
+      },
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF to take pages from here',
+    related: ['split-pdf', 'organize-pdf', 'merge-pdf'],
+  },
+  {
+    slug: 'add-page-numbers',
+    heading: 'Add page numbers to a PDF',
+    title: 'Add page numbers to a PDF',
+    description:
+      'Number the pages of a PDF at the bottom or top, starting from any number, and save. Free, in your browser, and nothing is uploaded.',
+    lead: 'Number every page of a PDF, a scan or a stack of photos, so a printout can be put back in order.',
+    action: 'Choose a PDF',
+    steps: [
+      'Choose the PDF, or the photos and scans to put in it.',
+      'Open Export and turn on Page numbers.',
+      'Pick where they go: bottom centre, bottom right or top right, and the number to start from.',
+      'Choose Export.',
+    ],
+    notes: [
+      'Numbers are real text in the PDF, sharp at any size.',
+      'When you split a PDF, each file can start again from the first number or carry on.',
+      'Page numbers show in images too, if you save the pages as JPG or PNG.',
+    ],
+    questions: [
+      {
+        question: 'Can numbering start from a number other than 1?',
+        answer: 'Yes. Set the first number in Export, and the pages count on from there.',
+      },
+      {
+        question: 'Can I number only some pages?',
+        answer:
+          'Every page in the file gets a number. To number only part of a document, save those pages on their own with Selected pages.',
+      },
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF to number here',
+    related: ['watermark-pdf', 'merge-pdf', 'pdf-booklet'],
+  },
+  {
+    slug: 'unlock-pdf',
+    heading: 'Unlock a PDF',
+    title: 'Unlock a PDF: remove its password',
+    description:
+      'Remove the password from a PDF you can open, so it opens without one. Type the password once, in your browser: neither it nor the file is uploaded.',
+    lead: 'Save a password-protected PDF, such as a bank or payroll statement, as a copy that opens without the password. You need the password once.',
+    action: 'Choose a locked PDF',
+    steps: [
+      'Choose the PDF, or drop it on the page.',
+      'Collated asks for its password. Type it and choose Open.',
+      'Choose Export. The new PDF opens without a password.',
+    ],
+    notes: [
+      'This only works for a PDF whose password you know. It doesn’t guess or break passwords.',
+      'PDFs that only stop editing or printing open without asking, and save without those limits.',
+      'The password is used once, on this device, and then forgotten.',
+    ],
+    questions: [
+      {
+        question: 'Is the unlocked copy kept anywhere?',
+        answer:
+          'While Keep work after a reload is on, your work, including the unlocked pages, is kept on this device until you start over. The password itself is never kept.',
+      },
+      {
+        question: 'Can I put a new password on it?',
+        answer: 'Yes. Type one under Password to open in Export before you save.',
+      },
+    ],
+    guide: { slug: 'adding-pages', label: 'Adding pages' },
+    drop: 'Drop the locked PDF here',
+    related: ['password-protect-pdf', 'merge-pdf', 'compress-pdf'],
+  },
+  {
+    slug: 'flatten-pdf',
+    heading: 'Flatten a PDF',
+    title: 'Flatten a PDF: make form answers and comments part of the page',
+    description:
+      'Flatten filled-in forms, stamps and comments into the page, so they can’t be changed and look the same everywhere. In your browser: nothing is uploaded.',
+    lead: 'Fix filled-in form answers, stamps, signatures and highlights into the page, so they look the same in every reader and can no longer be edited.',
+    action: 'Choose a PDF to flatten',
+    steps: [
+      'Choose the PDF, or drop it on the page.',
+      'Check the pages: form answers and comments show as they will be saved.',
+      'Choose Export. Every page is saved as it looks, with nothing left to edit.',
+    ],
+    notes: [
+      'Form answers, stamps, signatures and highlights are drawn onto the page as they look.',
+      'The form data behind them, comment text, attachments and scripts are left out.',
+      'The page’s own text stays text, so it can still be searched and copied, except on a page with a hidden layer, which is saved as a picture of what you see.',
+    ],
+    questions: [
+      {
+        question: 'Can I still fill in the form afterwards?',
+        answer:
+          'No. That’s the point of flattening: the answers become part of the page. Keep the original if you might need to change them.',
+      },
+      {
+        question: 'Can I fill in a form here first?',
+        answer:
+          'You can type text, dates and ticks onto any page with Sign this page, but not into the form’s own fields. Fill those in your PDF reader first, then flatten here.',
+      },
+    ],
+    guide: { slug: 'privacy-and-security', label: 'Privacy and security' },
+    drop: 'Drop the PDF to flatten here',
+    related: ['sign-pdf', 'remove-pdf-metadata', 'compress-pdf'],
+  },
+  {
+    slug: 'remove-pdf-metadata',
+    heading: 'Remove hidden data from a PDF',
+    title: 'Remove PDF metadata, hidden data and photo location',
+    description:
+      'Save a clean copy of a PDF or photos without the author, software, comments, attachments or the GPS location phones hide in photos. Nothing is uploaded.',
+    lead: 'Files carry more than you see: who made them, with what, comments, attachments, and in phone photos, where they were taken. Save a copy with only what shows on the page.',
+    action: 'Choose files to clean',
+    steps: [
+      'Choose the PDF or photos, or drop them on the page.',
+      'Check the pages: what you see is what will be saved.',
+      'Give the file a title in Page setup if you want one, or leave it empty.',
+      'Choose Export to save the clean copy.',
+    ],
+    notes: [
+      'Photos lose their camera details, time and GPS location; the picture itself is unchanged.',
+      'From PDFs, the original’s metadata, comment text, attachments, scripts and form data are left out.',
+      'The new file names Collated as the tool that made it, with the date but not the time.',
+    ],
+    questions: [
+      {
+        question: 'What does the new file still say about itself?',
+        answer:
+          'The title you gave, if any, “Collated” as the tool that made it, and the date it was made, without the time of day.',
+      },
+      {
+        question: 'Does anything outside the page stay?',
+        answer:
+          'Anything a PDF page draws outside its visible area is still there, clipped, as it was in the original. To remove something on the page itself, black it out.',
+      },
+    ],
+    guide: { slug: 'privacy-and-security', label: 'Privacy and security' },
+    drop: 'Drop the files to clean here',
+    related: ['redact-pdf', 'flatten-pdf', 'password-protect-pdf'],
+  },
+  {
+    slug: 'pdf-to-png',
+    heading: 'PDF to PNG',
+    title: 'PDF to PNG: save PDF pages as sharp images',
+    description:
+      'Turn each page of a PDF into a PNG image, with every letter sharp, for a form, a slide or an app that won’t take a PDF. In your browser: nothing is uploaded.',
+    lead: 'Save the pages of a PDF as PNG images, which keep text and lines perfectly sharp. Each image is the page exactly as the PDF shows it.',
+    action: 'Choose a PDF',
+    steps: [
+      'Choose the PDF, or drop it on the page. Export is set to save PNGs.',
+      'Remove the pages you don’t need, or select just the ones you want and choose Selected pages in Export.',
+      'Choose Export. One page saves as a PNG; several come together in one ZIP.',
+    ],
+    notes: [
+      'Images are drawn at up to 300 dpi, set by the image quality in Export.',
+      'PNG files are larger than JPG. For photos and scans, JPG is usually better.',
+      'On a phone, Share… can put them straight into your photos or another app.',
+    ],
+    questions: [
+      {
+        question: 'Should I choose PNG or JPG?',
+        answer:
+          'PNG for pages that are mostly text or drawings: every edge stays sharp. JPG for photos and scans: the files are much smaller.',
+      },
+      {
+        question: 'Are the images transparent?',
+        answer: 'No. Each image is the whole page, with its white paper, as the PDF shows it.',
+      },
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF to turn into PNGs here',
+    ready: 'png',
+    related: ['pdf-to-jpg', 'split-pdf', 'jpg-to-pdf'],
+  },
+  {
+    slug: 'scan-double-sided',
+    heading: 'Scan double-sided pages',
+    title: 'Put double-sided scans in order: fronts and backs',
+    description:
+      'Scanned all the fronts, then all the backs? Interleave them into the right order in one step, backs reversed if needed. Free, nothing is uploaded.',
+    lead: 'A scanner that does one side at a time gives you a pile of fronts and a pile of backs. Collated weaves them back together: front 1, back 1, front 2, back 2.',
+    action: 'Choose the scans',
+    steps: [
+      'Choose the fronts, then the backs: two PDFs, two batches of photos, or one file with all the fronts first.',
+      'In the More menu, choose Interleave fronts and backs…',
+      'Leave Backs are in reverse order on if you turned the stack over to scan the backs. Choose Interleave.',
+      'Remove any blank backs, check the order and choose Export.',
+    ],
+    notes: [
+      'If one pile has more pages, the extra pages go at the end.',
+      'Collated can flag blank pages from real scans, so you can remove them together.',
+      'It’s one step, so Undo puts the pages back.',
+    ],
+    questions: [
+      {
+        question: 'Why are the backs reversed?',
+        answer:
+          'When you turn the stack over and scan it again, the last back comes out first. That option puts them the right way round.',
+      },
+      {
+        question: 'Can I interleave just some of the pages?',
+        answer:
+          'Yes. Select two groups of pages first, and only those are woven together; the rest stay where they are.',
+      },
+    ],
+    guide: { slug: 'arranging-pages', label: 'Arranging pages' },
+    drop: 'Drop the fronts and backs here',
+    related: ['scan-to-pdf', 'organize-pdf', 'merge-pdf'],
+  },
+  {
+    slug: 'crop-document-photo',
+    heading: 'Crop a photo of a document',
+    title: 'Crop and straighten a photo of a document into a PDF',
+    description:
+      'Crop a phone photo of a page to the paper’s edges and straighten it, so it looks scanned. Then save it as a PDF. In your browser: nothing is uploaded.',
+    lead: 'A photo of a page taken at an angle has the table around it and a skew. Drag its corners onto the paper, and Collated flattens it into a straight, scan-like page.',
+    action: 'Choose photos',
+    steps: [
+      'Choose your photos, or drop them on the page.',
+      'Select a page and choose Crop to the page…. Collated looks for the paper and puts the corners on it.',
+      'Drag any corner that’s off onto the paper’s corner, and choose Apply crop.',
+      'Or choose Auto-crop all pages to crop every photo at once. Then choose Export.',
+    ],
+    notes: [
+      'Pinch with two fingers to zoom in and place a corner exactly.',
+      'Enhance or B&W makes the cropped page look scanned.',
+      'Pages from a PDF can’t be cropped: they’re copied in as they are.',
+    ],
+    questions: [
+      {
+        question: 'What if it doesn’t find the paper?',
+        answer:
+          'The corners start at the corners of the whole photo, and you drag them onto the paper yourself. Nothing is cropped until you choose Apply crop.',
+      },
+      {
+        question: 'Can I take the crop back?',
+        answer: 'Yes. Remove crop puts the whole photo back, and Undo works too.',
+      },
+    ],
+    guide: { slug: 'arranging-pages', label: 'Arranging pages' },
+    drop: 'Drop your photos here',
+    related: ['scan-to-pdf', 'jpg-to-pdf', 'rotate-pdf'],
   },
 ]
 
