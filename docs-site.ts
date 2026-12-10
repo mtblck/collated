@@ -17,6 +17,7 @@ import {
 import { HEADER_ROW, HEADER_RULE, HEADER_STICKY, WORDMARK } from './src/components/brand'
 import { LandingShell } from './src/components/Chrome'
 import { TASKS, taskAppUrl, taskUrl, type Task } from './src/components/tasks'
+import { appData, jsonLd, jsonText, taskData } from './src/components/structuredData'
 import { COUNTER, ROUTES } from './src/lib/track'
 
 /**
@@ -286,6 +287,7 @@ export const renderTaskPage = (
     <meta name="description" content="${escape(task.description)}" />
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href="${ORIGIN}${url}" />
+    ${jsonLd(taskData(task))}
     ${shareTags({ title: `${task.title} · Collated`, description: task.description, url })}
     <script src="${APP_URL}theme.js"></script>
     <script src="${APP_URL}analytics.js" defer></script>
@@ -310,7 +312,7 @@ export const renderTaskPage = (
       </section>
       <section aria-labelledby="how" class="doc">
         <h2 id="how">How to</h2>
-        <ol>${list(task.steps)}</ol>
+        <ol>${task.steps.map((step, i) => `<li id="step-${String(i + 1)}">${escape(step)}</li>`).join('')}</ol>
       </section>
       <section aria-labelledby="know" class="doc">
         <h2 id="know">Good to know</h2>
@@ -361,6 +363,18 @@ export const prerenderHome = (html: string) => {
   )
 }
 
+/** The home page's JSON-LD (#182), described in its own meta description. */
+export const homeData = (html: string) => {
+  const description = /<meta\s+name="description"\s+content="([^"]+)"/.exec(html)?.[1]
+  if (!description) throw new Error('docs-site: index.html has no meta description')
+  return {
+    tag: 'script',
+    attrs: { type: 'application/ld+json' },
+    children: jsonText(appData(description.replace(/\s+/g, ' '))),
+    injectTo: 'head' as const,
+  }
+}
+
 /** The output file for a URL under the base: `docs/exporting/index.html`. */
 const fileFor = (base: string, url: string) => `${url.slice(base.length)}index.html`
 
@@ -398,20 +412,23 @@ export const docsSite = (base: string): Plugin => {
       })
     },
     // The app's own page preloads them too, and is built with the landing
-    // view in it (only built pages: dev has no hashes, and renders fast).
+    // view in it (only built pages: dev has no hashes, and renders fast). It
+    // says what Collated is (#182) in dev too.
     transformIndexHtml: {
       order: 'post',
-      handler: (html, { bundle }) =>
-        bundle
-          ? {
-              html: prerenderHome(html),
-              tags: fontsIn(bundle).map((href) => ({
+      handler: (html, { bundle }) => ({
+        html: bundle ? prerenderHome(html) : html,
+        tags: [
+          ...(bundle
+            ? fontsIn(bundle).map((href) => ({
                 tag: 'link',
                 attrs: { rel: 'preload', href, as: 'font', type: 'font/woff2', crossorigin: true },
                 injectTo: 'head' as const,
-              })),
-            }
-          : html,
+              }))
+            : []),
+          homeData(html),
+        ],
+      }),
     },
     generateBundle(_options, bundle) {
       const css = Object.values(bundle).find(

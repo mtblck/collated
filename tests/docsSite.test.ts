@@ -2,7 +2,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PAGES, renderPage, renderTaskPage, sitemap } from '../docs-site'
+import { PAGES, homeData, renderPage, renderTaskPage, sitemap } from '../docs-site'
 import { HEADER_ROW, WORDMARK } from '../src/components/brand'
 import { FOOTER, ORIGIN, SHARE_IMAGE, SOURCE_URL } from '../src/components/links'
 import { TASKS, taskAppUrl, taskFrom, taskUrl } from '../src/components/tasks'
@@ -125,9 +125,10 @@ describe('task pages (#120)', () => {
       ...TASKS.map(taskAppUrl),
     ])
     for (const { task, html } of tasks) {
-      const scripts = (html.match(/<script\b[^>]*>/gi) ?? []).map(
-        (tag) => /src="([^"]+)"/.exec(tag)?.[1],
-      )
+      // Structured data (#182) is a data block, never run, so the CSP is fine with it.
+      const scripts = (html.match(/<script\b[^>]*>/gi) ?? [])
+        .filter((tag) => !tag.includes('type="application/ld+json"'))
+        .map((tag) => /src="([^"]+)"/.exec(tag)?.[1])
       expect(scripts, task.slug).toEqual(['/theme.js', '/analytics.js', '/peepless.js'])
       expect(html, task.slug).not.toMatch(/\son[a-z]+=|<style|\sstyle=/i)
       for (const [, href = ''] of html.matchAll(/href="([^"]+)"/g)) {
@@ -204,5 +205,51 @@ describe('share previews (#181)', () => {
     ])
     expect(png.length).toBeLessThan(300_000)
     expect(SHARE_IMAGE.url).toBe(`${ORIGIN}/og-image.png`)
+  })
+})
+
+describe('structured data (#182)', () => {
+  const blocks = (html: string) =>
+    [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(
+      ([, text = '']) => JSON.parse(text) as Record<string, unknown>,
+    )
+
+  it('each task page is a how-to with its steps, under the home page', () => {
+    for (const task of TASKS) {
+      const html = renderTaskPage(task, '/assets/x.css').html
+      const [data, ...more] = blocks(html)
+      expect(more).toEqual([])
+      const [howTo, crumbs] = (data?.['@graph'] ?? []) as Record<string, unknown>[]
+      expect(howTo?.['@type']).toBe('HowTo')
+      expect(howTo?.name).toBe(task.heading)
+      expect(howTo?.url).toBe(`https://collatedpdf.com${taskUrl(task)}`)
+      const steps = howTo?.step as { text: string; url: string }[]
+      expect(steps.map((s) => s.text)).toEqual(task.steps)
+      // Each step's link lands on its list item.
+      for (const step of steps) expect(html).toContain(`id="${step.url.split('#')[1] ?? ''}"`)
+      expect(crumbs?.['@type']).toBe('BreadcrumbList')
+      // Data, not a review: nothing rated.
+      expect(html).not.toMatch(/aggregateRating|"review"/)
+    }
+  })
+
+  it('the home page is a free web application, described as its meta description says', () => {
+    const index = readFileSync(join(docs, '..', 'index.html'), 'utf8')
+    const tag = homeData(index)
+    expect(tag.attrs.type).toBe('application/ld+json')
+    const data = JSON.parse(tag.children) as Record<string, unknown>
+    expect(data['@type']).toBe('WebApplication')
+    expect(data.url).toBe('https://collatedpdf.com/')
+    expect(data.offers).toMatchObject({ price: '0' })
+    expect(index.replace(/\s+/g, ' ')).toContain(`content="${String(data.description)}"`)
+    expect(data.featureList).toEqual(TASKS.map((t) => t.heading))
+  })
+
+  it('no text can close the block early', () => {
+    const [first] = TASKS
+    if (!first) throw new Error('no tasks')
+    const task = { ...first, steps: ['</script><script>alert(1)</script>'] }
+    const html = renderTaskPage(task, '/assets/x.css').html
+    expect(html.match(/<\/script>/g)?.length).toBe((html.match(/<script\b/g) ?? []).length)
   })
 })
