@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Tool pages for more picture types: PNG to PDF, TIFF to PDF (every page of a scan or fax), WebP to PDF, AVIF to PDF, and GIF and BMP to PDF, each saying what happens to that kind of file, such as an animated GIF giving its first frame (#204).
 - A new guide page, Check it yourself, shows how to see in your own browser that your files never leave your device: the requests the page makes, its security policy, the offline test and the code to read. The privacy facts on the home and tool pages, the privacy notice and the footer link to it (#200).
 - An All tools page lists every tool, grouped by job (convert, organise pages, scan, sign and fill, protect, print and archive), with a search that narrows them as you type; press / to jump to it. It's in the header of every page and the footer (#203).
 - The privacy notice opens with what Collated counts and why: visits and which features are used, to learn whether people use it and what to work on, never your files or anything you type, and the privacy facts on the home and tool pages link to it. Headings in the guide and the notice can now be linked to directly (#199).
