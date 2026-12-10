@@ -675,7 +675,7 @@ export const EmptyState = ({
       <p className="text-sm text-ink-muted">
         Nothing is uploaded: there is no server, no account and no cookies, only daily totals of
         visits and a few things done here, such as saving a PDF, with nothing about you. Open source
-        under the MIT licence.
+        under the MIT licence, made by Matt Black.
       </p>
     </div>
   )
