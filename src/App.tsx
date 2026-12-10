@@ -91,6 +91,8 @@ import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
 import { listenForIncoming, type Incoming } from './lib/incoming'
 import { sentLog } from './lib/sentLog'
 import { SentDialog } from './components/SentReport'
+import { LeakCheck } from './components/LeakCheck'
+import { leakTargets, useLeakCheck, type CheckLeaks } from './hooks/useLeakCheck'
 import { assetStore } from './import/assetStore'
 import { ImportError, importFile, type ImportOptions, type Imported } from './import/importFile'
 import {
@@ -381,6 +383,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
    * into view once it's drawn.
    */
   const toolNext = useRef<string | null>(null)
+  /** The redaction-check task page: the check opens once its pages are in (#209). */
+  const checkNext = useRef(false)
   /**
    * Last visit's document, offered until it's restored or discarded; `pending`
    * until we've looked. Nothing is saved meanwhile, so the empty document
@@ -705,6 +709,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           const first = pageIds[0]
           return current.ids.length > 0 || !first ? current : { ids: [first], anchor: first }
         })
+        if (ready === 'check') checkNext.current = true
         const tool = ready && TOOL_READY[ready]
         if (tool) {
           toolNext.current = tool.button
@@ -1979,6 +1984,25 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     button.focus({ preventScroll: true })
   }, [pages])
 
+  // The check for hidden text (#209): opened from the More menu, or by its
+  // task page once the pages are in.
+  const leakDialog = useRef<HTMLDialogElement>(null)
+  const checkLeaks = useCallback<CheckLeaks>(async (bytesId, pdfPages, onPage) => {
+    const { checkPdfLeaks } = await import('./import/leakCheck')
+    return checkPdfLeaks(assetStore.get(bytesId), pdfPages, onPage)
+  }, [])
+  const leaks = useLeakCheck(checkLeaks)
+  const startLeaks = leaks.start
+  const showLeaks = useCallback(() => {
+    startLeaks(leakTargets(pages, assets))
+    leakDialog.current?.showModal()
+  }, [assets, pages, startLeaks])
+  useEffect(() => {
+    if (!checkNext.current || pages.length === 0) return
+    checkNext.current = false
+    showLeaks()
+  }, [pages, showLeaks])
+
   const workspace = pages.length > 0 || importing !== null
 
   /**
@@ -2012,6 +2036,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       keepWork={keepWork}
       onKeepWork={onKeepWork}
       onShowSent={showSent}
+      onCheckLeaks={showLeaks}
       busy={importing !== null || straightening || autoCropping || rotating}
       onAdd={chooseFiles}
       {...(touch && { onTakePhoto: takePhoto })}
@@ -2052,6 +2077,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       </Header>
       <LeaveConfirm dialog={leaveDialog} why={leaveWhy} onLeave={() => void leave()} />
       <SentDialog dialog={sentDialog} />
+      <LeakCheck
+        dialog={leakDialog}
+        state={leaks.state}
+        targets={leakTargets(pages, assets)}
+        onBlackOut={(patches) => {
+          act({ type: 'transformPages', patches })
+        }}
+      />
       <main id="main" className="flex min-h-0 flex-1 flex-col">
         {!workspace ? (
           <div className="scroll-pane lg:overflow-y-auto">

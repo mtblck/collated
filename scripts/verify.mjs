@@ -6775,6 +6775,100 @@ for (const width of [375, 390]) {
   await context.close()
 }
 
+// 67. The redaction check (#209): a PDF from its task page, on a 1280px
+//     screen, opens the check by itself once its pages are in; it lists the
+//     account number under a box and the white note on page 1 and the
+//     unapplied mark on page 3, not page 2's empty bar; Black out what was
+//     found boxes them and says it, and the saved PDF has none of that text
+//     (page 2 keeps its own). Undo brings back the findings in the check from
+//     More. By touch on a 375px and a 390px phone, the same check opens, its
+//     buttons are 44px tall, nothing scrolls sideways, and axe is clean.
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(`${URL_ROOT}?task=redaction-check`, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', join(fixtures, 'leaks.pdf'))
+  const check67 = p.getByRole('dialog', { name: 'Check for hidden text' })
+  await check67.waitFor({ timeout: 30_000 })
+  const summary = check67.locator('[data-leak-summary]')
+  await p.waitForFunction(
+    () =>
+      /^(Safe|Hidden|The check)/.test(
+        document.querySelector('[data-leak-summary]')?.textContent ?? '',
+      ),
+    null,
+    { timeout: 60_000 },
+  )
+  const listed = await check67.locator('li > h3').allTextContents()
+  const said = await check67.locator('li li').allTextContents()
+  check(
+    (await summary.textContent()) ===
+      'Hidden text on 2 of 3 pages. Anyone with the file could copy it out.' &&
+      listed.join() === 'Page 1,Page 3' &&
+      said.some((t) => t.startsWith('“Account 4400 1234 5678 9010” under something drawn')) &&
+      said.some((t) => t.startsWith('“Internal note do not send” that can’t be seen')) &&
+      said.some((t) => t.startsWith('“Name Jordan Rivera” marked to black out')),
+    `the check opens by itself and finds the boxed, white and marked text, not page 2's empty bar, ${size}`,
+    JSON.stringify({ summary: await summary.textContent(), listed, said }),
+  )
+  if (phone) {
+    const buttons = await check67
+      .getByRole('button')
+      .evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().height)))
+    check(
+      buttons.length === 2 && buttons.every((h) => h >= 44),
+      `the check's buttons are at least 44px tall by touch, ${size}`,
+      JSON.stringify(buttons),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `the check doesn't scroll sideways, ${size}`, String(wide))
+    await p.screenshot({ path: join(shots, `redaction-check-${size}.png`) })
+  }
+  await axe(p, `the redaction check, ${size}`)
+  await tap(check67.getByRole('button', { name: 'Black out what was found' }))
+  check(
+    (await summary.textContent()) ===
+      'Safe to send once you export: what was found is blacked out.' &&
+      (await check67
+        .getByText('Blacked out 3 places on 2 pages. Undo takes the boxes off.')
+        .count()) === 1,
+    `Black out what was found boxes all three and says so, ${size}`,
+    (await summary.textContent()) ?? '',
+  )
+  await tap(check67.getByRole('button', { name: 'Close' }))
+  if (!phone) {
+    await tap(exportMenu(p))
+    const panel = p.getByRole('dialog', { name: 'Export options' })
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(panel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const text = execFileSync('pdftotext', [await download.path(), '-'], { encoding: 'utf8' })
+    check(
+      !/4400|Internal note|Jordan|Dear customer/.test(text) && text.includes('Nothing is hidden'),
+      'the saved PDF has none of the found text, and page 2 keeps its own',
+      text,
+    )
+    await p.keyboard.press('Control+z')
+    await p.getByRole('button', { name: 'More' }).first().click()
+    await p.getByRole('button', { name: 'Check for hidden text' }).click()
+    await check67.waitFor()
+    check(
+      (await summary.textContent()) ===
+        'Hidden text on 2 of 3 pages. Anyone with the file could copy it out.',
+      'after Undo, the check from More finds the text again',
+      (await summary.textContent()) ?? '',
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()

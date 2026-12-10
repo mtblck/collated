@@ -7,6 +7,7 @@ import {
   MoonIcon,
   MoreIcon,
   PageIcon,
+  RedactIcon,
   ReverseIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -52,8 +53,8 @@ const Group = ({ label, children }: { label: string; children: ReactNode }) => (
 )
 
 /**
- * Everything the toolbar doesn't need on show: Insert blank page, whole-document rotation and
- * auto-rotate, page order (interleave, reverse, sort), Start over, the theme, and links out. A disclosure (a popover of ordinary buttons and
+ * Everything the toolbar doesn't need on show: Insert blank page, whole-document rotation,
+ * auto-rotate and the check for hidden text, page order (interleave, reverse, sort), Start over, the theme, and links out. A disclosure (a popover of ordinary buttons and
  * links, Tab to move), not an ARIA menu: menus promise arrow-key behaviour
  * and roles screen readers treat differently, for no gain here.
  */
@@ -72,6 +73,7 @@ export const MoreMenu = ({
   keepWork,
   onKeepWork,
   onShowSent,
+  onCheckLeaks,
   large = false,
 }: {
   pageCount: number
@@ -96,6 +98,8 @@ export const MoreMenu = ({
   onKeepWork: (keep: boolean) => void
   /** Opens the report on what this page has sent (#201). */
   onShowSent: () => void
+  /** Opens the check for hidden text in PDF pages (#209). */
+  onCheckLeaks: () => void
   /** A full 44 px touch target (the phone's header). */
   large?: boolean
 }) => {
@@ -195,6 +199,25 @@ export const MoreMenu = ({
             <p id={`${id}-upright-help`} className="px-3 pb-1 text-xs text-ink-muted">
               Reads the text to turn upside-down and sideways pages upright. Downloads about 6 MB
               the first time.
+            </p>
+            <button
+              type="button"
+              className={ITEM}
+              aria-haspopup="dialog"
+              aria-describedby={`${id}-leaks-help`}
+              {...(pageCount === 0 ? { 'aria-disabled': true } : {})}
+              onClick={(event) => {
+                if (pageCount === 0) return
+                closeOwnPopover(event.currentTarget)
+                onCheckLeaks()
+              }}
+            >
+              <RedactIcon width={18} height={18} className="text-ink-muted" />
+              Check for hidden text
+            </button>
+            <p id={`${id}-leaks-help`} className="px-3 pb-1 text-xs text-ink-muted">
+              Finds text in PDF pages that can’t be seen but can still be copied, like words under a
+              black box.
             </p>
           </Group>
           <Group label="Page order">

@@ -67,6 +67,8 @@ The editor shows the whole photo, so a box stays on what it covers if you crop, 
 
 **What isn't.** Only what's under the boxes. A number that also appears elsewhere on the page, or on another page, needs its own box. The file you started from is unchanged, and the copy of your work kept on this device still holds it as it was, until you **Start over** (see [Privacy and security](privacy-and-security.md)).
 
+**Check for hidden text.** A PDF someone else redacted may still hold the text under its boxes. Choose **Check for hidden text** in the More menu (⋯) to look: each PDF page is drawn on your device and every word it holds is looked for on it. It lists, page by page, text under something drawn over it, text that can't be seen (in the page's colour, invisible or cut off), and text marked to black out that was never removed. **Black out what was found** puts a box over each, so it's removed when you export; **Undo** takes the boxes off. It can't see inside pictures: a box drawn over a scan may leave the whole scan underneath, so black those out here too.
+
 ## Filters
 
 - **Original:** as photographed.
