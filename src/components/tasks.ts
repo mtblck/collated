@@ -29,6 +29,8 @@ export type TaskReady =
   | 'split'
   /** Export prints a booklet. */
   | 'booklet'
+  /** The check for hidden text opens on the pages just added (#209). */
+  | 'check'
 
 /** A question and its answer, as a task page shows it. */
 export interface Question {
@@ -418,7 +420,51 @@ export const TASKS: readonly Task[] = [
         answer: 'No. The file you started from isn’t changed: you save a new one.',
       },
     ],
-    related: ['watermark-pdf', 'password-protect-pdf', 'sign-pdf'],
+    related: ['redaction-check', 'watermark-pdf', 'password-protect-pdf'],
+  },
+  {
+    slug: 'redaction-check',
+    group: 'protect',
+    summary: 'Find text still hidden under black boxes.',
+    heading: 'Check a redacted PDF for hidden text',
+    title: 'Redaction checker: find text still hidden in a PDF',
+    description:
+      'Check a PDF for text under black boxes, in the page’s colour, or marked to redact but never removed, then black it out for good. Nothing is uploaded.',
+    lead: 'A black box drawn over text in a PDF often leaves the text underneath, where anyone can copy it out. Collated finds text like that, page by page, and blacks it out for good.',
+    action: 'Choose a PDF to check',
+    steps: [
+      'Choose the PDF. The check starts as soon as its pages are in.',
+      'Read what it found on each page: text under a box, text that can’t be seen, or text marked to black out that was never removed.',
+      'Choose Black out what was found to put a box over each place.',
+      'Choose Export to save a copy where that text is gone.',
+    ],
+    notes: [
+      'The check draws each page as it shows and looks for every word the PDF holds; a word that doesn’t show is reported. Nothing is sent.',
+      'A page with a black-out box goes into your PDF as a picture, so none of its text can be copied. Turn on Make text searchable to keep the rest searchable.',
+      'You can run the check again any time from the More menu: Check for hidden text.',
+      'Photos and scans hold only what you can see, so only PDF pages are checked. The file you started from isn’t changed.',
+    ],
+    guide: { slug: 'arranging-pages', label: 'Arranging pages' },
+    drop: 'Drop the PDF to check here',
+    ready: 'check',
+    questions: [
+      {
+        question: 'Why is text still there under a black box?',
+        answer:
+          'Many editors draw the box on top of the page and leave the words in the file underneath. The page looks redacted, but the text can still be selected, copied or searched.',
+      },
+      {
+        question: 'Is my PDF uploaded to be checked?',
+        answer:
+          'No. The check runs in your browser on your device. Neither the file nor what it finds is sent anywhere.',
+      },
+      {
+        question: 'Does it find everything?',
+        answer:
+          'It finds text the PDF holds that doesn’t show on the page: under a box, in the page’s own colour, cut off or marked to black out. It can’t see inside pictures, so a box drawn over a scan may leave the whole scan underneath, and it can’t see text placed outside the page’s edges. To be sure, black out what matters with Collated, which removes what’s under each box.',
+      },
+    ],
+    related: ['redact-pdf', 'remove-pdf-metadata', 'password-protect-pdf'],
   },
   {
     slug: 'ocr-pdf',

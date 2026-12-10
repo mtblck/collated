@@ -59,3 +59,8 @@ export const TOOL_READY: Partial<Record<TaskReady, { button: string; status: str
       'Choose Black out part of the page to hide something on it, or select another page first.',
   },
 }
+
+/** A check that opens by itself once the pages are in (#209), said in the status line too. */
+export const CHECK_READY: Partial<Record<TaskReady, { status: string }>> = {
+  check: { status: 'Checking the PDF pages for hidden text.' },
+}

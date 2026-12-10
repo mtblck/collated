@@ -57,6 +57,7 @@ export const DocumentBar = ({
   keepWork,
   onKeepWork,
   onShowSent,
+  onCheckLeaks,
   busy = false,
   onAdd,
   onTakePhoto,
@@ -98,6 +99,7 @@ export const DocumentBar = ({
   keepWork: boolean
   onKeepWork: (keep: boolean) => void
   onShowSent: () => void
+  onCheckLeaks: () => void
   /** Importing, straightening or auto-rotating: Start over waits (export is `exporting`). */
   busy?: boolean
   onAdd: () => void
@@ -185,6 +187,7 @@ export const DocumentBar = ({
       keepWork={keepWork}
       onKeepWork={onKeepWork}
       onShowSent={onShowSent}
+      onCheckLeaks={onCheckLeaks}
       large={part === 'top'}
     />
   )
