@@ -127,11 +127,18 @@ describe('hosting:check', () => {
       'camera',
     ],
     [
-      'the fallback catches missing files again',
+      'a catch-all sends mistyped URLs to the app again (#183)',
       (config: Config) => {
-        config.rewrites = [{ source: '/(.*)', destination: '/index.html' }]
+        config.rewrites.push({ source: '/((?:[^/]*/)*[^./]*)', destination: '/index.html' })
       },
-      'Missing rewrite',
+      'missing files must 404',
+    ],
+    [
+      'the share target loses its rewrite',
+      (config: Config) => {
+        config.rewrites = config.rewrites.filter((r) => r.source !== '/share')
+      },
+      'Only /share may rewrite',
     ],
     [
       'a second rewrite sends files to the app',

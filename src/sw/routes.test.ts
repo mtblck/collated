@@ -50,12 +50,15 @@ describe('service worker routes (#73)', () => {
     expect(route('HEAD', '/assets/index-abc.js')).toBe('network')
   })
 
-  it('falls back to the app offline, or the docs page asked for', () => {
-    expect(offlinePage(manifest, '/')).toBe('/')
-    expect(offlinePage(manifest, '/docs/keyboard/')).toBe('/docs/keyboard/')
+  it('offline, answers as the server would: the app, the page asked for, or not found (#183)', () => {
+    const kept = { ...manifest, shell: [...manifest.shell, '/404.html'] }
+    expect(offlinePage(kept, '/')).toBe('/')
+    expect(offlinePage(kept, '/share')).toBe('/')
+    expect(offlinePage(kept, '/docs/keyboard/')).toBe('/docs/keyboard/')
+    expect(offlinePage(kept, '/some/deep/link')).toBe('/404.html')
+    expect(offlinePage(kept, '/docs/missing/')).toBe('/404.html')
+    // A build from before the not-found page: the app, as before.
     expect(offlinePage(manifest, '/some/deep/link')).toBe('/')
-    // A file path in the shell isn't a page.
-    expect(offlinePage(manifest, '/docs/missing/')).toBe('/')
   })
 
   it('deletes only its own caches from other builds, never the inbox', () => {

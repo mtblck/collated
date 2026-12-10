@@ -52,13 +52,22 @@ export const routeFor = (manifest: SwManifest, request: RequestInfo, origin: str
   return 'network'
 }
 
+/** The page the server answers any other address with, status 404 (#183). */
+export const NOT_FOUND_PAGE = '/404.html'
+
 /**
- * The cached page to show offline for a navigation: a docs page if it's
- * one we keep, else the app (every other path the server answers with
- * index.html too, which the shell keeps under "/").
+ * The cached page to show offline for a navigation: the app at the root
+ * (and at /share, which the server answers with it too), a page we keep at
+ * its own address, else the not-found page, as the server would answer.
  */
 export const offlinePage = (manifest: SwManifest, pathname: string) =>
-  pathname !== '/' && manifest.shell.includes(pathname) ? pathname : '/'
+  pathname === '/' || pathname === SHARE_PATH
+    ? '/'
+    : manifest.shell.includes(pathname)
+      ? pathname
+      : manifest.shell.includes(NOT_FOUND_PAGE)
+        ? NOT_FOUND_PAGE
+        : '/'
 
 /** Every cache this build doesn't use: deleted once it takes over. */
 export const staleCaches = (manifest: SwManifest, names: readonly string[]) => {

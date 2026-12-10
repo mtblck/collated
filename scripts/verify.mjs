@@ -88,18 +88,19 @@ const server = createServer((req, res) => {
     return
   }
   let file = join(dist, path)
-  // As vercel.json: a missing file 404s; only extensionless paths get the app.
-  if (path.startsWith(BASE) && extname(path) && !existsSync(file)) {
-    res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found')
-    return
-  }
   // A folder URL serves its index.html, as Vercel does (the docs pages).
   if (path.endsWith('/') && existsSync(join(file, 'index.html'))) file = join(file, 'index.html')
+  // As vercel.json: /share is the app (the service worker answers its POST).
+  if (path === `${BASE}share`) file = join(dist, 'index.html')
+  let status = 200
+  // As Vercel: anything else that isn't a file is dist/404.html, status 404 (#183).
   if (!path.startsWith(BASE) || !existsSync(file) || !extname(file)) {
-    file = join(dist, 'index.html') // app fallback
+    file = join(dist, '404.html')
+    status = 404
   }
   for (const h of headerBlock.headers) res.setHeader(h.key, h.value)
   res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream')
+  res.writeHead(status)
   res.end(readFileSync(file))
 })
 await new Promise((resolve) => server.listen(PORT, resolve))
@@ -360,14 +361,31 @@ await page.goto(URL_ROOT, { waitUntil: 'networkidle' })
 await page.screenshot({ path: join(shots, 'empty-light.png'), fullPage: true })
 await axe(page, 'empty, light')
 
-// Deep link falls back to the app.
+// A mistyped address is a real 404 (#183), at any depth, with a way back;
+// the app's own addresses still answer.
 {
   const deep = await context.newPage()
-  const res = await deep.goto(`${URL_ROOT}some/deep/link`)
-  check(
-    res?.status() === 200 && (await deep.title()).startsWith('Collated'),
-    'deep link serves the app',
-  )
+  for (const path of ['jpg-to-pdff/', 'some/deep/link', 'docs/missing/']) {
+    const res = await deep.goto(`${URL_ROOT}${path}`, { waitUntil: 'networkidle' })
+    check(
+      res?.status() === 404 &&
+        (await deep.title()) === 'Page not found · Collated' &&
+        (await deep
+          .locator('main')
+          .getByRole('link', { name: 'Open Collated' })
+          .getAttribute('href')) === '/' &&
+        (await deep.locator('link[rel="stylesheet"]').evaluate((l) => l.sheet !== null)),
+      `a mistyped address is a 404 with a way home, styled (/${path})`,
+    )
+  }
+  await axe(deep, 'not found')
+  for (const path of ['', '?task=jpg-to-pdf', 'share']) {
+    const res = await deep.goto(`${URL_ROOT}${path}`)
+    check(
+      res?.status() === 200 && (await deep.title()).startsWith('Collated:'),
+      `/${path} still opens the app`,
+    )
+  }
   await deep.close()
 }
 
@@ -1548,7 +1566,7 @@ await context.close()
   const { context: ctx, page: p } = await open({ viewport: { width: 1280, height: 800 } })
   const missing = await p.request.get(`${URL_ROOT}assets/pdf.worker-gone.js`)
   check(
-    missing.status() === 404 && !(await missing.text()).includes('<html'),
+    missing.status() === 404 && !(await missing.text()).includes('id="root"'),
     'a missing asset is a 404, not the app',
     String(missing.status()),
   )

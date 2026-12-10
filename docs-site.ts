@@ -337,6 +337,57 @@ export const renderTaskPage = (
   return { url, title: task.title, html }
 }
 
+/**
+ * The page for an address that isn't one (#183), served by Vercel with
+ * status 404 for any path nothing else matches, so at any depth: every URL
+ * in it is absolute. Not counted and not indexed.
+ */
+export const renderNotFound = (css: string, fonts: readonly string[] = []): string => {
+  const tasks = TASKS.map(
+    (t) =>
+      `<li><a class="inline-flex min-h-11 items-center rounded-full border border-rule px-4 text-sm text-ink hover:bg-ink/[0.06]" href="${taskUrl(t)}">${escape(t.heading)}</a></li>`,
+  ).join('')
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page not found · Collated</title>
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
+    <script src="${APP_URL}theme.js"></script>
+    ${fontPreloads(fonts)}
+    <link rel="stylesheet" href="${css}" />
+  </head>
+  <body>
+    <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
+    <header class="${HEADER_STICKY} ${HEADER_RULE}">
+      <div class="mx-auto flex max-w-6xl ${HEADER_ROW}">
+        <a href="${APP_URL}" class="${WORDMARK}">Collated</a>
+        <a href="${DOCS_URL}" class="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink">Docs</a>
+      </div>
+    </header>
+    <main id="main" class="mx-auto flex max-w-3xl flex-col gap-10 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+      <section class="flex flex-col items-start gap-6">
+        <p class="label text-accent">404</p>
+        <h1 class="text-display font-semibold text-ink">Page not found</h1>
+        <p class="max-w-xl text-lg leading-relaxed text-ink-muted">There’s nothing at this address. The link may have a typo, or the page may have moved. Collated itself is one click away.</p>
+        <a href="${APP_URL}" class="min-h-12 px-6 text-base ${BUTTON}">Open Collated</a>
+      </section>
+      <nav aria-labelledby="tools">
+        <h2 id="tools" class="label mb-3 text-ink-faint">Or go straight to a tool</h2>
+        <ul class="flex flex-wrap gap-2">${tasks}</ul>
+      </nav>
+      <p class="text-ink-muted">How everything works is in the <a class="underline" href="${DOCS_URL}">guide</a>.</p>
+    </main>
+    <footer class="border-t border-rule">
+      <div class="${FOOTER_GRID}">${footerHtml()}</div>
+    </footer>
+  </body>
+</html>
+`
+}
+
 /** Every public page, for search engines: the app, the task pages and the docs. */
 export const sitemap = () => {
   const urls = [APP_URL, ...TASKS.map(taskUrl), ...PAGES.map((p) => p.url)]
@@ -453,6 +504,7 @@ export const docsSite = (base: string): Plugin => {
           source: renderTaskPage(task, cssUrl, fonts).html,
         })
       }
+      this.emitFile({ type: 'asset', fileName: '404.html', source: renderNotFound(cssUrl, fonts) })
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() })
       this.emitFile({ type: 'asset', fileName: 'peepless.js', source: readFileSync(PEEPLESS_JS) })
     },
