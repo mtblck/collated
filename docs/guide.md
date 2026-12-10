@@ -11,6 +11,7 @@ Collated turns a stack of scanned pages or phone photos into one PDF. You add th
 - [Adding pages](guide/adding-pages.md): the files Collated reads, and its limits.
 - [Arranging pages](guide/arranging-pages.md): order, rotation, straightening, cropping, filters.
 - [Filling in and signing a page](guide/signing.md): fill in a PDF's own form, make a form others can fill in, type on a page, tick its boxes, add the date, and draw, type or photograph your signature, sign with a digital ID and check digital signatures.
+- [Comparing two PDFs](guide/comparing.md): every word changed between two versions of a document, marked on both.
 - [Page setup](guide/page-setup.md): paper size, orientation, margins.
 - [Exporting](guide/exporting.md): quality, file size, searchable text, page numbers, headers and footers, Bates numbers, bookmarks, watermarks, PDF/A, passwords.
 - [Keyboard](guide/keyboard.md): every shortcut.

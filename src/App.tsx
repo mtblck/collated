@@ -103,6 +103,7 @@ import { SentDialog } from './components/SentReport'
 import { LeakCheck } from './components/LeakCheck'
 import { HiddenData } from './components/HiddenData'
 import { SignatureCheck } from './components/SignatureCheck'
+import { PdfCompare, type DrawPage, type ReadWords } from './components/PdfCompare'
 import type { SigningProps } from './components/SignWithId'
 import type { DigitalId } from './core/digitalId'
 import { FormFill } from './components/FormFill'
@@ -424,7 +425,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
    */
   const toolNext = useRef<string | null>(null)
   /** A task page's report, opened once its pages are in (#209, #210, #220). */
-  const reportNext = useRef<'leaks' | 'hidden' | 'signatures' | null>(null)
+  const reportNext = useRef<'leaks' | 'hidden' | 'signatures' | 'compare' | null>(null)
   /**
    * Last visit's document, offered until it's restored or discarded; `pending`
    * until we've looked. Nothing is saved meanwhile, so the empty document
@@ -2364,14 +2365,29 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     startSignatures(signatureFiles(pages, assets))
     setSignaturesOpen(true)
   }, [assets, pages, startSignatures])
+  // Two versions of a document, word by word (#217): from the More menu, or
+  // the compare-pdf task page.
+  const [compareOpen, setCompareOpen] = useState(false)
+  const readWords = useCallback<ReadWords>(async (bytesId) => {
+    const { readPdfWords } = await import('./import/pdfCompare')
+    return readPdfWords(assetStore.get(bytesId))
+  }, [])
+  const drawComparePage = useCallback<DrawPage>(async (bytesId, page) => {
+    const { drawPdfPage } = await import('./import/pdfCompare')
+    return drawPdfPage(assetStore.get(bytesId), page, 1200)
+  }, [])
+  const showCompare = useCallback(() => {
+    setCompareOpen(true)
+  }, [])
   useEffect(() => {
     const report = reportNext.current
     if (!report || pages.length === 0) return
     reportNext.current = null
     if (report === 'leaks') showLeaks()
     else if (report === 'signatures') showSignatures()
+    else if (report === 'compare') showCompare()
     else showHidden()
-  }, [pages, showHidden, showLeaks, showSignatures])
+  }, [pages, showCompare, showHidden, showLeaks, showSignatures])
 
   const workspace = pages.length > 0 || importing !== null
 
@@ -2411,6 +2427,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       onCheckLeaks={showLeaks}
       onShowHidden={showHidden}
       onCheckSignatures={showSignatures}
+      onCompare={showCompare}
       busy={importing !== null || straightening || autoCropping || rotating}
       onAdd={chooseFiles}
       {...(touch && { onTakePhoto: takePhoto })}
@@ -2477,6 +2494,16 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         }}
         state={signatures.state}
         files={signatureFiles(pages, assets)}
+      />
+      <PdfCompare
+        open={compareOpen}
+        onClose={() => {
+          setCompareOpen(false)
+        }}
+        files={signatureFiles(pages, assets)}
+        readWords={readWords}
+        drawPage={drawComparePage}
+        onAddFiles={chooseFiles}
       />
       <LeakCheck
         open={leakOpen}

@@ -72,6 +72,7 @@ export const PAGES: readonly PageSpec[] = [
       ['adding-pages', 'Adding pages'],
       ['arranging-pages', 'Arranging pages'],
       ['signing', 'Filling in and signing a page'],
+      ['comparing', 'Comparing two PDFs'],
       ['page-setup', 'Page setup'],
       ['exporting', 'Exporting'],
       ['keyboard', 'Keyboard'],

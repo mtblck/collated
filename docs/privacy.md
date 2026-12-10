@@ -23,6 +23,8 @@ The files you add, the pages you arrange, the answers you type into a PDF's form
 
 Checking a PDF's digital signatures happens in your browser too. Nothing about the signature or its ID is sent anywhere, not even to ask the ID's issuer whether it is still trusted. A digital ID you sign with (and its password) is used only in the open tab: it is never saved, on your device or anywhere else, and never sent. Start over, Remove ID or closing the tab forgets it.
 
+Comparing two PDFs happens in your browser as well: both files' words are read and compared on your device, and nothing about them is sent or saved.
+
 ## The camera
 
 **Take photo** hands over to your phone's own camera app, so Collated never has camera access for it. **Scan pages** asks your browser for the camera, and only when you choose it. While the scanner is open, Collated looks at the picture several times a second to find the page's edges, in your browser; the pages you take become part of your document like any other file. Nothing from the camera is uploaded, recorded or kept apart from those pages. The camera stops when you close the scanner or switch away from the page. Whether **Auto** is on is remembered as `collated:scan-auto`. You can withdraw camera access in your browser's site settings at any time.

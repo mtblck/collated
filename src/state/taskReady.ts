@@ -74,9 +74,10 @@ export const TOOL_READY: Partial<Record<TaskReady, { button: string; status: str
 
 /** A report that opens by itself once the pages are in (#209, #210, #220), said in the status line too. */
 export const CHECK_READY: Partial<
-  Record<TaskReady, { status: string; report: 'leaks' | 'hidden' | 'signatures' }>
+  Record<TaskReady, { status: string; report: 'leaks' | 'hidden' | 'signatures' | 'compare' }>
 > = {
   check: { status: 'Checking the PDF pages for hidden text.', report: 'leaks' },
   hidden: { status: 'Reading what your files carry besides what shows.', report: 'hidden' },
   signatures: { status: 'Checking the signatures in your PDFs.', report: 'signatures' },
+  compare: { status: 'Comparing your two PDFs.', report: 'compare' },
 }

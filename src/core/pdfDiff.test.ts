@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest'
+import {
+  bandAround,
+  changedPages,
+  compareWords,
+  editScript,
+  wordKey,
+  wordsText,
+  type DiffWord,
+} from './pdfDiff'
+
+const BOX = { x0: 0, y0: 0, x1: 0.1, y1: 0.02 }
+/** Words from text, "|" starting the next page. */
+const words = (text: string): DiffWord[] => {
+  let page = 0
+  const out: DiffWord[] = []
+  for (const w of text.split(/\s+/).filter(Boolean)) {
+    if (w === '|') page += 1
+    else out.push({ text: w, page, box: BOX })
+  }
+  return out
+}
+const said = (older: string, newer: string) =>
+  compareWords(words(older), words(newer))?.map((c) => [
+    wordsText(c.removed),
+    wordsText(c.added),
+    c.olderPage,
+    c.newerPage,
+  ])
+
+/** Applies a script to `a`, which must give `b`. */
+const replay = (a: string[], b: string[], most = 100) => {
+  const ops = editScript(a, b, most)
+  if (!ops) return null
+  const out: string[] = []
+  let edits = 0
+  for (const op of ops) {
+    if (op.kind === 'same') {
+      expect(a[op.a]).toBe(b[op.b])
+      out.push(a[op.a] ?? '')
+    } else {
+      edits += 1
+      if (op.kind === 'in') out.push(b[op.b] ?? '')
+    }
+  }
+  expect(out).toEqual(b)
+  // Every word of `a` is either kept or taken out, once, in order.
+  const fromA = ops.flatMap((op) => (op.kind === 'in' ? [] : [op.a]))
+  expect(fromA).toEqual(a.map((_, i) => i))
+  return edits
+}
+
+describe('comparing two versions word by word (#217)', () => {
+  it('finds the fewest words taken out and put in', () => {
+    expect(replay([], [])).toBe(0)
+    expect(replay(['a', 'b', 'c'], ['a', 'b', 'c'])).toBe(0)
+    expect(replay(['a', 'b', 'c'], [])).toBe(3)
+    expect(replay([], ['x', 'y'])).toBe(2)
+    expect(replay('a b c a b b a'.split(' '), 'c b a b a c'.split(' '))).toBe(5)
+    expect(
+      replay('the rent is twelve hundred'.split(' '), 'the rent is fifteen hundred'.split(' ')),
+    ).toBe(2)
+    // Random pairs: the replay is always right.
+    let seed = 7
+    const rand = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31
+    for (let i = 0; i < 200; i += 1) {
+      const pick = () =>
+        Array.from({ length: Math.floor(rand() * 12) }, () => 'abcd'[Math.floor(rand() * 4)] ?? 'a')
+      replay(pick(), pick(), 50)
+    }
+  })
+
+  it('gives up past the most edits it allows', () => {
+    expect(editScript(['a', 'b', 'c', 'd'], ['w', 'x', 'y', 'z'], 7)).toBeNull()
+    expect(editScript(['a', 'b', 'c', 'd'], ['w', 'x', 'y', 'z'], 8)).not.toBeNull()
+    expect(editScript(['a'], ['a', 'b', 'c', 'd'], 2)).toBeNull()
+  })
+
+  it('groups words taken out and put in together into changes, with their pages', () => {
+    expect(
+      said('The rent is twelve hundred a month', 'The rent is fifteen hundred a month'),
+    ).toEqual([['twelve', 'fifteen', 0, 0]])
+    expect(
+      said('Pets are allowed | with a deposit', 'Pets are not allowed | with a deposit'),
+    ).toEqual([['', 'not', 0, 0]])
+    // Text that moves to the next page isn't a change; what's taken out on page 2 is.
+    expect(said('one two | three four five', 'one | two three five')).toEqual([['four', '', 1, 1]])
+    expect(said('same words', 'same words')).toEqual([])
+  })
+
+  it('matches curly and straight quotes and dashes, not case', () => {
+    expect(wordKey('“Tenant’s”')).toBe(wordKey('"Tenant\'s"'))
+    expect(wordKey('1–2')).toBe('1-2')
+    expect(said('Tenant’s duty', "Tenant's duty")).toEqual([])
+    expect(said('tenant', 'Tenant')).toEqual([['tenant', 'Tenant', 0, 0]])
+  })
+
+  it('calls files too different to compare word by word', () => {
+    const a = words(Array.from({ length: 30 }, (_, i) => `a${String(i)}`).join(' '))
+    const b = words(Array.from({ length: 30 }, (_, i) => `b${String(i)}`).join(' '))
+    expect(compareWords(a, b, 20)).toBeNull()
+    expect(compareWords(a, b, 60)).toHaveLength(1)
+  })
+
+  it('shortens long changes and lists the pages with any', () => {
+    const long = words(Array.from({ length: 100 }, () => 'word').join(' '))
+    expect(wordsText(long, 20)).toBe('word word word word…')
+    const changes = compareWords(words('a | b | c'), words('a | x | c | d')) ?? []
+    expect(changedPages(changes)).toEqual([1, 3])
+  })
+
+  it('shows a strip of the page round a change, inside the page', () => {
+    const at = (y0: number, y1: number): DiffWord => ({
+      text: 'w',
+      page: 0,
+      box: { x0: 0.1, y0, x1: 0.2, y1 },
+    })
+    expect(bandAround([])).toBeNull()
+    const mid = bandAround([at(0.5, 0.52)])
+    expect(mid?.top).toBeCloseTo(0.4)
+    expect(mid?.bottom).toBeCloseTo(0.62)
+    expect(bandAround([at(0.01, 0.03)])).toEqual({ top: 0, bottom: expect.closeTo(0.22) as number })
+    expect(bandAround([at(0.97, 0.99)])).toEqual({ top: expect.closeTo(0.78) as number, bottom: 1 })
+    const tall = bandAround([at(0.2, 0.22), at(0.7, 0.72)])
+    expect(tall?.top).toBeCloseTo(0.14)
+    expect(tall?.bottom).toBeCloseTo(0.78)
+  })
+})

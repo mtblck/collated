@@ -1,6 +1,6 @@
 ---
 public: true
-order: 13
+order: 14
 ---
 
 # Collated and the upload sites
@@ -50,9 +50,7 @@ The upload sites do some things Collated can't yet. If you need one of these tod
 
 - Convert Word, Excel or PowerPoint files to PDF, or a PDF to them.
 - Edit the existing text of a PDF.
-- Type into a PDF's own form fields, or make a fillable form. (You can type, tick and sign on top of any page with [Fill and sign](signing.md).)
-- Sign with a digital certificate. (A Collated signature is a picture of your signature, like signing a printout.)
-- Keep or add comments and highlights, or compare two PDFs.
+- Keep or add comments and highlights.
 - Open files from Google Drive or Dropbox directly. (You can add any file your device can open, or share one to Collated from another app on a phone.)
 
 ## About the names

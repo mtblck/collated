@@ -177,6 +177,15 @@ export const SealIcon = (p: P) => (
   </Icon>
 )
 
+/** Two pages side by side: comparing versions (#217). */
+export const CompareIcon = (p: P) => (
+  <Icon {...p}>
+    <rect x="2.5" y="3.5" width="6.5" height="13" rx="1" />
+    <rect x="11" y="3.5" width="6.5" height="13" rx="1" />
+    <path d="M4.5 7h2.5M4.5 10h2.5M13 7h2.5M13 10h2.5" />
+  </Icon>
+)
+
 export const MoreIcon = (p: P) => (
   <Icon {...p} strokeWidth="0" fill="currentColor">
     {[5, 10, 15].map((x) => (

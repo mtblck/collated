@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Compare two PDFs: More, Compare two PDFs lists every word taken out, put in or changed between an older and a newer version of a document, page by page, and marks each change on both versions' pages. It's compared on your device. A new Compare two PDFs page starts there (#217).
 - Sign with a digital ID: in Export options, choose your .p12 or .pfx file and its password, and the PDF you export is digitally signed, so readers name you as its signer and show any later change. Your ID stays in the tab, never saved or sent. A new Digitally sign a PDF page starts there (#220).
 - Check signatures: More, Check signatures lists each digital signature in your PDFs, who its ID names, when it was signed, and whether the file changed since, with what a self-made ID does and doesn't prove. It's checked on your device. A new Check a PDF's digital signature page starts there (#220).
 - Make a fillable form: in Fill and sign, Field puts a text box, tick box, list or signature box on any page, scan or photo. Drag it into place, size it by its corner and say what it asks. The PDF you export has real form fields anyone can fill in, in Acrobat, Preview, a browser or Collated. A new Make a fillable PDF form page starts there (#219).

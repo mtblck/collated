@@ -41,6 +41,8 @@ export type TaskReady =
   | 'certify'
   /** The first page with a form is selected and its Fill in the form button focused (#216). */
   | 'form'
+  /** Compare two PDFs opens on the files just added (#217). */
+  | 'compare'
 
 /** A question and its answer, as a task page shows it. */
 export interface Question {
@@ -1005,7 +1007,7 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'signing', label: 'Filling in and signing a page' },
     drop: 'Drop the PDF to sign here',
     ready: 'certify',
-    related: ['check-pdf-signature', 'sign-pdf', 'password-protect-pdf'],
+    related: ['check-pdf-signature', 'compare-pdf', 'sign-pdf'],
   },
   {
     slug: 'check-pdf-signature',
@@ -1044,6 +1046,43 @@ export const TASKS: readonly Task[] = [
     drop: 'Drop the signed PDF here',
     ready: 'signatures',
     related: ['digitally-sign-pdf', 'sign-pdf', 'fill-pdf-form'],
+  },
+  {
+    slug: 'compare-pdf',
+    group: 'sign',
+    summary: 'See what changed between two versions.',
+    heading: 'Compare two PDFs',
+    title: 'Compare two PDFs: see what changed in a contract',
+    description:
+      'See every word that changed between two versions of a lease, contract or letter, marked on both. Compared in your browser: nothing is uploaded.',
+    lead: 'Got a new version of a lease or contract back? See exactly which words were taken out, put in or changed, listed page by page and marked on both versions, before you sign.',
+    action: 'Choose both versions',
+    steps: [
+      'Choose the older and the newer PDF together, or drop both on the page.',
+      'Compare two PDFs opens by itself and lists each change: what it was, and what it is now.',
+      'Choose a change to see it marked on both versions’ pages. Open it again any time from the More menu.',
+    ],
+    notes: [
+      'Words are compared as the PDF holds them, so a change only in layout, colour or a picture isn’t listed.',
+      'A scan has no words to compare until its text is read: export it with Make text searchable first.',
+      'Quotes and dashes count as the same whether they’re curly or straight; capitals don’t.',
+    ],
+    questions: [
+      {
+        question: 'Are my files uploaded to compare them?',
+        answer:
+          'No. Both PDFs are read and compared in your browser, and nothing is sent anywhere.',
+      },
+      {
+        question: 'Which one is the older version?',
+        answer:
+          'The first one you add, unless you choose otherwise: pick each under Older version and Newer version, or use Swap.',
+      },
+    ],
+    guide: { slug: 'comparing', label: 'Comparing two PDFs' },
+    drop: 'Drop both versions here',
+    ready: 'compare',
+    related: ['check-pdf-signature', 'digitally-sign-pdf', 'redaction-check'],
   },
   {
     slug: 'remove-pdf-metadata',
