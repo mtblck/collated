@@ -173,7 +173,7 @@ export const headingId = (html: string) =>
     .replace(/<[^>]+>/g, '')
     .replace(/&[a-z#0-9]+;/gi, '')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s-]/gu, '')
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
     .trim()
     .replace(/\s/g, '-')
 
@@ -227,6 +227,7 @@ export const renderPage = (
       .replace(/[*_`]/g, '')
       .replace(/\s+/g, ' ') ?? `${spec.label}: Collated documentation.`
 
+  const usedIds = new Set(['main'])
   const marked = new Marked({
     gfm: true,
     walkTokens: (token) => {
@@ -240,7 +241,12 @@ export const renderPage = (
       // the privacy notice's #what-the-hosting-sees land (#199).
       heading({ tokens, depth }) {
         const inner = this.parser.parseInline(tokens)
-        return `<h${String(depth)} id="${headingId(inner)}">${inner}</h${String(depth)}>\n`
+        // Repeats get -1, -2 as on GitHub; the page's own ids are taken.
+        const base = headingId(inner)
+        let id = base
+        for (let n = 1; usedIds.has(id); n++) id = `${base}-${String(n)}`
+        usedIds.add(id)
+        return `<h${String(depth)} id="${id}">${inner}</h${String(depth)}>\n`
       },
       link({ href, tokens }) {
         const inner = this.parser.parseInline(tokens)

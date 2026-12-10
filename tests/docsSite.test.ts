@@ -259,18 +259,22 @@ describe('heading ids (#199)', () => {
   it('slug headings as GitHub does, so in-page links land', () => {
     expect(headingId('What we count, and why')).toBe('what-we-count-and-why')
     expect(headingId('<code>Keep</code> work &amp; more')).toBe('keep-work--more')
+    expect(headingId('The collated_work database')).toBe('the-collated_work-database')
     const privacy = rendered.find((r) => r.page.source === 'privacy.md')
     expect(privacy?.html).toContain('<h2 id="what-we-count-and-why">')
     expect(privacy?.html).toContain('<h2 id="what-the-hosting-sees">')
     expect(privacy?.html).toContain('href="#what-the-hosting-sees"')
   })
 
-  it('every in-page link on a docs page has a heading to land on', () => {
-    for (const { html } of rendered) {
-      for (const [, id = ''] of html.matchAll(/href="#([^"]+)"/g)) {
-        if (id === 'main') continue
-        expect(html, id).toContain(`id="${id}"`)
+  it('every link to a heading, on the same page or another, has one to land on', () => {
+    for (const { page, html } of rendered) {
+      for (const [, path = '', id = ''] of html.matchAll(/href="([^"#]*)#([^"]+)"/g)) {
+        if (/^https?:/.test(path)) continue
+        const target = path === '' ? html : rendered.find((r) => r.page.url === path)?.html
+        expect(target, `${page.source}: ${path}#${id}`).toContain(`id="${id}"`)
       }
+      const ids = [...html.matchAll(/ id="([^"]+)"/g)].map(([, id]) => id)
+      expect(new Set(ids).size, page.source).toBe(ids.length)
     }
   })
 })

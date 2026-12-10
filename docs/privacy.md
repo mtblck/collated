@@ -13,7 +13,7 @@ Collated is a free, open-source tool. It is built so that your documents never l
 
 We count visits and which of Collated's features are used, so we know whether people use it and which features to work on next. That is all we want to know, and none of it touches your files.
 
-- **Counted:** page views, visits, the kind of site a visit came from (such as a search engine), the country, and which features are used, such as saving a PDF or blacking something out. Kept as daily totals.
+- **Counted:** with peepless, daily totals of page views and visits: the kind of page, the kind of site a visit came from (such as a search engine), the country, and which features are used, such as saving a PDF or blacking something out. Vercel Web Analytics also records each page view with the page, the referring site, the browser and device type, and the city, without cookies.
 - **Never counted or sent:** your files, their names, the words in them, your title, your settings, or anything you type.
 - **How:** Vercel Web Analytics and peepless, an open-source counter. The details are under [What the hosting sees](#what-the-hosting-sees).
 
