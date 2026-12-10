@@ -22,6 +22,7 @@ const build = [
   f('docs/keyboard/index.html'),
   f('licenses/Apache-2.0.txt'),
   f('robots.txt'),
+  f('llms.txt'),
   f('theme.js'),
 ]
 

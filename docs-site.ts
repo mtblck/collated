@@ -618,7 +618,12 @@ export const llmsTxt = () => {
       '',
       ...PAGES.filter((p) => p.group === group).map((p) => {
         const { title, description } = pageText(p)
-        return line(title, p.url, contents.get(p.source) ?? clip(description))
+        // Every guide page is in the guide's contents (and says what it's for there).
+        const about = contents.get(p.source)
+        if (group === 'Guide' && p.url !== DOCS_URL && !about) {
+          throw new Error(`docs-site: guide.md's contents have no line for ${p.source}`)
+        }
+        return line(title, p.url, about ?? clip(description))
       }),
     ].join('\n'),
   )
@@ -627,7 +632,7 @@ export const llmsTxt = () => {
 > Collated is a free, open-source PDF tool that works in the web browser: it turns photos, scans and PDFs into one PDF, and converts, organises, scans, signs, blacks out, protects and prints them. Files are never uploaded.
 
 - **Files stay on the device.** Everything is done in the browser; nothing you add is uploaded, and the page may only connect to its own site. There is no account and no cookie, it costs nothing, and once loaded it works offline. [Check it yourself](${ORIGIN}${CHECK_URL}) shows how to see this in your own browser.
-- **What is counted, and why.** Visits, and which features are used (by name only, such as "a PDF saved"), to learn whether people use Collated and what to work on next. Never files, their names, the words in them, settings or anything typed. See [what we count, and why](${ORIGIN}${PRIVACY_URL}#what-we-count-and-why).
+- **What is counted, and why.** Page views and visits (Vercel Web Analytics records the page, the referring site, the browser, the device type and the city, with no cookie), and which features are used, by name only, such as "a PDF saved", to learn whether people use Collated and what to work on next. Never files, their names, the words in them, settings or anything typed. See [what we count, and why](${ORIGIN}${PRIVACY_URL}#what-we-count-and-why).
 - **Open source.** MIT licence, [source on GitHub](${SOURCE_URL}). Made by Matt Black.
 - **Use it:** [${ORIGIN}${APP_URL}](${ORIGIN}${APP_URL}), or [All tools](${ORIGIN}${TOOLS_URL}) to find a job.
 

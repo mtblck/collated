@@ -6698,7 +6698,11 @@ for (const width of [375, 390]) {
     ([, path]) => path,
   )
   const missing = pages.filter((path) => !text.includes(`(https://collatedpdf.com${path})`))
-  check(missing.length === 0, '/llms.txt links every page in the sitemap', missing.join(', '))
+  check(
+    pages.length > 0 && missing.length === 0,
+    '/llms.txt links every page in the sitemap',
+    missing.join(', ') || 'no pages in the sitemap',
+  )
   const links = [...text.matchAll(/\]\(https:\/\/collatedpdf\.com(\/[^)#]*)/g)].map(
     ([, path]) => path,
   )
