@@ -6193,6 +6193,81 @@ for (const [label, viewport] of [
   }
 }
 
+// 59. One header on every page: the docs, a guide page, a task page and the
+//     404 carry the home page's header (wordmark, privacy note, Docs, Source,
+//     theme switch) in the same places, on a 390px phone and a 1280px
+//     screen, and the theme switch works there with no app behind it.
+{
+  const header = (tab) =>
+    tab.evaluate(() => {
+      const h = document.querySelector('header')
+      if (!h) return null
+      const at = (el) => {
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]
+      }
+      const named = (text) =>
+        [...h.querySelectorAll('a, span')].find((el) => el.textContent?.trim() === text)
+      return {
+        count: document.querySelectorAll('header').length,
+        text: (h.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        links: [...h.querySelectorAll('a')]
+          .filter((a) => a.textContent?.trim() !== 'Collated')
+          .map((a) => `${(a.textContent ?? '').trim()} ${a.getAttribute('href') ?? ''}`),
+        wordmark: at(named('Collated')),
+        docs: at(named('Docs')),
+        source: at(h.querySelector('a[target="_blank"]')),
+        theme: at(h.querySelector('button')),
+        note: at(h.querySelector('p')),
+      }
+    })
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 1280, height: 800 },
+  ]) {
+    const phone = viewport.width < 640
+    const size = `${String(viewport.width)}px`
+    const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+    await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    await p.waitForSelector('.tipjar', { state: 'attached', timeout: 20_000 })
+    const home = await header(p)
+    const missing = await context.newPage()
+    for (const path of ['docs/', 'docs/exporting/', 'jpg-to-pdf/', 'not-a-page/']) {
+      const tab = path === 'not-a-page/' ? missing : p
+      await tab.goto(`${URL_ROOT}${path}`, { waitUntil: 'networkidle' })
+      const here = await header(tab)
+      check(
+        here !== null &&
+          home !== null &&
+          here.count === 1 &&
+          JSON.stringify(here) === JSON.stringify(home),
+        `/${path} has the home page’s header, in the same places, ${size}`,
+        `${JSON.stringify(home)}\n      ${JSON.stringify(here)}`,
+      )
+      check(
+        (await tab.locator('header a').first().getAttribute('href')) === '/',
+        `/${path}: the wordmark links home, ${size}`,
+      )
+    }
+    await p.goto(`${URL_ROOT}docs/exporting/`, { waitUntil: 'networkidle' })
+    const before = await p.evaluate(() => document.documentElement.dataset.theme)
+    const toggle = p.locator('header [data-theme-toggle]')
+    if (phone) await toggle.tap()
+    else await toggle.click()
+    const flipped = await p.evaluate(() => document.documentElement.dataset.theme)
+    await p.reload({ waitUntil: 'networkidle' })
+    const kept = await p.evaluate(() => document.documentElement.dataset.theme)
+    check(
+      before !== flipped && flipped === kept,
+      `the theme switch on a docs page changes the theme and keeps it, ${size}`,
+      `${String(before)} → ${String(flipped)} → ${String(kept)}`,
+    )
+    await axe(p, `docs page with the shared header, ${size}`)
+    await context.close()
+  }
+}
+
 checkSameOrigin()
 
 await browser.close()

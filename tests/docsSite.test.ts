@@ -6,6 +6,7 @@ import {
   PAGES,
   clip,
   homeData,
+  prerenderHome,
   renderNotFound,
   renderPage,
   renderTaskPage,
@@ -45,21 +46,38 @@ describe('docs site', () => {
     }
   })
 
-  it('shares the app header and preloads its fonts, so the name never shifts between pages', () => {
+  it('shares the home page header and preloads its fonts, so the name never shifts between pages', () => {
     const fonts = [
       '/assets/geist-latin-wght-normal-a1.woff2',
       '/assets/geist-mono-latin-wght-normal-b2.woff2',
     ]
     const pages = [
-      ...PAGES.slice(0, 1).map((page) => renderPage(page, '/assets/x.css', fonts)),
-      ...TASKS.slice(0, 1).map((task) => renderTaskPage(task, '/assets/x.css', fonts)),
+      ...PAGES.slice(0, 2).map((page) => renderPage(page, '/assets/x.css', fonts).html),
+      ...TASKS.slice(0, 1).map((task) => renderTaskPage(task, '/assets/x.css', fonts).html),
+      renderNotFound('/assets/x.css', fonts),
     ]
-    expect(pages).toHaveLength(2)
-    for (const { html } of pages) {
+    expect(pages).toHaveLength(4)
+    // The home page's row, as index.html carries it (#180).
+    const home = prerenderHome('<div id="root"></div>')
+    const homeRow = home.slice(home.indexOf('<header'), home.indexOf('</header>'))
+    const wordmark = /<(span|a)\b[^>]*>Collated<\/\1>/
+    expect(homeRow).toMatch(wordmark)
+    for (const [i, html] of pages.entries()) {
+      expect(html.match(/<header\b/g), `page ${String(i)}`).toHaveLength(1)
       const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'))
-      expect(header).toContain(`class="mx-auto flex max-w-6xl ${HEADER_ROW}"`)
+      // Everything but the wordmark is the home page's: note, Docs, Source, theme switch.
+      const rest = (row: string) =>
+        row
+          .slice(row.indexOf('>', row.indexOf('<div')) + 1)
+          .replace(wordmark, '')
+          .replace(' aria-current="page"', '')
+      expect(rest(header), `page ${String(i)}`).toBe(rest(homeRow))
+      expect(header).toContain(`class="${HEADER_ROW} mx-auto flex max-w-6xl flex-wrap"`)
+      expect(header).toContain('data-theme-toggle=""')
       // The same name, as a 44 px link home (#184).
-      expect(header).toContain(`class="${WORDMARK_LINK}">Collated</a>`)
+      expect(header).toMatch(
+        /<a href="\/" aria-label="Collated home" class="[^"]*min-h-11[^"]*">Collated<\/a>/,
+      )
       expect(WORDMARK_LINK).toContain(WORDMARK)
       expect(WORDMARK_LINK).toContain('min-h-11')
       for (const href of fonts) {
@@ -68,6 +86,9 @@ describe('docs site', () => {
         )
       }
     }
+    // Docs is the current page on the guide's first page only.
+    expect(pages[0]).toContain('aria-current="page">Docs</a>')
+    expect(pages[1]).not.toContain('aria-current="page">Docs</a>')
   })
 
   it('needs nothing the CSP forbids: no inline scripts, styles or event handlers', () => {
