@@ -5,7 +5,7 @@ order: 4
 
 # Filling in and signing a page
 
-To fill in a form that has no fields to type in, or sign a lease or a letter and send it back: select the page and use **Fill and sign** in the panel. **Sign this page…** starts with your signature; **Add text or ticks…** opens the page to type on, tick boxes or add today's date. Both open the same editor, and everything in it can go on one page.
+To fill in a form that has no fields to type in, or sign a lease or a letter and send it back: select the page and use **Fill and sign** in the panel. **Sign this page…** starts with your signature; **Add text or ticks…** opens the page to type on, tick boxes, add today's date, stamp it or put a picture on it. Both open the same editor, and everything in it can go on one page.
 
 A signature is a picture of your signature on the page, like signing a printout, not a certificate-based digital signature.
 
@@ -35,6 +35,11 @@ New text is about 12 pt and a tick about the size of a form's box; make them big
 
 Text is set in Helvetica, the font the watermark uses, so it can only use Latin letters (those in Windows-1252: English and most Western European languages). If you type a letter it can't write, the editor says which, and **Apply** waits until it's gone.
 
+## Stamps and pictures
+
+- **Stamp:** a rubber stamp in a frame, in capitals and red to start with. It begins as **Approved**; pick **Draft**, **Paid**, **Copy** or **Confidential** in the menu under the page, or **Your own words…** to type them (up to 40 letters). Tick **With today's date** for the date, smaller, under the words; it stays the day you added it. Like text, a stamp takes Latin letters only, and can be black, blue or red.
+- **Picture:** choose a picture on your device, such as a logo (PNG, JPEG, WebP, GIF, AVIF or BMP; a PNG keeps its see-through parts). It goes in the middle of the page, about two inches wide. Only its pixels are kept, at most 1600 pixels on the longest side: whatever else the file carried, such as the camera, the place or its name, is left behind. It stays on your device like the rest of your document.
+
 ## Placing it
 
 The editor shows the page exactly as it will print. A new signature goes low on the page, anything else in the middle. Then select one (tap it) and:
@@ -46,8 +51,8 @@ The editor shows the page exactly as it will print. A new signature goes low on 
 
 **Signature** puts a second signature (or your initials) on the same page. The bin button removes the selected one. **Apply** puts everything on the page as one step, so **Undo** takes it all back; **Cancel** leaves the page as it was. Empty text is left off. In the panel, **Edit…** changes them later and **Remove all** takes them off.
 
-Signatures, text and ticks can go anywhere on the page, the margins too. It works the same on single pages, combined pages and blank pages. They stay where you put them on the paper if you rotate, crop or change the picture underneath, and if you change the paper size they keep their place and size as a share of the page, so they still line up with the form. Duplicating a page copies them; combining or splitting pages leaves them off the new pages, so fill in and sign after you combine.
+Signatures, text, stamps, pictures and ticks can go anywhere on the page, the margins too. It works the same on single pages, combined pages and blank pages. They stay where you put them on the paper if you rotate, crop or change the picture underneath, and if you change the paper size they keep their place and size as a share of the page, so they still line up with the form. Duplicating a page copies them; combining or splitting pages leaves them off the new pages, so fill in and sign after you combine.
 
 ## In the PDF
 
-Everything is drawn into the PDF where the preview shows it, over everything on the page, under a watermark and the page number. Text is real text in the PDF, so it can be selected, copied and searched; ticks and crosses are drawn as lines, sharp at any zoom. On a PDF page you added, the page keeps its own text and drawing, and these go on top. With a watermark burned in, they are burned into the page picture too, and the text can't be selected there.
+Everything is drawn into the PDF where the preview shows it, over everything on the page, under a watermark and the page number. Text and stamps' words are real text in the PDF, so they can be selected, copied and searched; ticks, crosses and stamps' frames are drawn as lines, sharp at any zoom. On a PDF page you added, the page keeps its own text and drawing, and these go on top. With a watermark burned in, they are burned into the page picture too, and the text can't be selected there.

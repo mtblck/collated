@@ -7150,6 +7150,99 @@ for (const viewport of [
   await context.close()
 }
 
+// 71. Stamps and pictures (#213): by touch on a 375px and a 390px phone, and
+//     on a 1280px screen, Fill and sign stamps the page PAID with today's
+//     date and puts a picture on it; the stamp's words and frame show on
+//     the page, every new control is 44px tall by touch, nothing scrolls
+//     sideways and axe is clean. The saved PDF has PAID as real text and
+//     the picture as a second image.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'quad-portrait.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]', { timeout: 30_000 })
+  await tap(p.locator('ol[aria-label] > li:nth-child(1) [data-page-select]'))
+  const panel = p.locator('aside[aria-label="Selected page"]')
+  await tap(panel.getByRole('button', { name: 'Add text or ticks…' }))
+  const editor = p.getByRole('dialog', { name: 'Fill and sign page 1' })
+  await editor.waitFor()
+  await tap(editor.getByRole('button', { name: 'Stamp', exact: true }))
+  await editor.getByLabel('Stamp 1: words').selectOption('Paid')
+  await tap(editor.getByRole('checkbox', { name: 'With today’s date' }))
+  await editor.locator('input[type="file"]').setInputFiles(join(fixtures, 'quad-landscape.png'))
+  await editor.getByRole('button', { name: 'Picture 1', exact: true }).waitFor({ timeout: 10_000 })
+  // Tap low on the page to put the picture there, clear of the stamp.
+  const stage = editor.locator('[data-mark-stage]')
+  const area = await stage.boundingBox()
+  const spot = { x: area.x + area.width * 0.5, y: area.y + area.height * 0.85 }
+  if (phone) await p.touchscreen.tap(spot.x, spot.y)
+  else await p.mouse.click(spot.x, spot.y)
+  const drawn = await editor.evaluate((d) => {
+    const svg = d.querySelector('svg[data-mark-kind="text"]')
+    return {
+      words: [...(svg?.querySelectorAll('tspan') ?? [])].map((t) => t.textContent),
+      frame: Boolean(svg?.querySelector('rect')),
+      pictures: d.querySelectorAll('img[data-mark]').length,
+    }
+  })
+  check(
+    drawn.words[0] === 'PAID' && drawn.words.length === 2 && drawn.frame && drawn.pictures === 1,
+    `the page shows the stamp, its date and frame, and the picture, ${size}`,
+    JSON.stringify(drawn),
+  )
+  if (phone) {
+    // Back to the stamp to measure its controls.
+    await editor.getByRole('button', { name: 'Stamp 1', exact: true }).focus()
+    const heights = await editor.evaluate((d) =>
+      [
+        ...[...d.querySelectorAll('button')].filter((b) =>
+          ['Stamp', 'Picture'].includes(b.textContent?.trim() ?? ''),
+        ),
+        d.querySelector('select'),
+        d.querySelector('input[type="checkbox"]')?.closest('label'),
+      ].map((e) => Math.round(e?.getBoundingClientRect().height ?? 0)),
+    )
+    check(
+      heights.length === 4 && heights.every((h) => h >= 44),
+      `the stamp and picture controls are at least 44px tall by touch, ${size}`,
+      JSON.stringify(heights),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `the editor doesn't scroll sideways, ${size}`, String(wide))
+    await p.screenshot({ path: join(shots, `stamp-${size}.png`) })
+  }
+  await axe(p, `fill and sign with a stamp and a picture, ${size}`)
+  await tap(editor.getByRole('button', { name: 'Apply' }))
+  await editor.waitFor({ state: 'hidden' })
+  if (!phone) {
+    await tap(exportMenu(p))
+    const exportPanel = p.getByRole('dialog', { name: 'Export options' })
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(exportPanel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const path = await download.path()
+    const text = execFileSync('pdftotext', [path, '-']).toString()
+    const saved = await PDFDocument.load(readFileSync(path), { updateMetadata: false })
+    const images = saved.context
+      .enumerateIndirectObjects()
+      .filter(([, o]) => String(o.dict?.get(PDFName.of('Subtype'))) === '/Image').length
+    check(
+      text.includes('PAID') && images >= 2,
+      'the saved PDF has the stamp as text and the picture as an image',
+      JSON.stringify({ text: text.trim().slice(0, 80), images }),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()

@@ -275,3 +275,19 @@ export const CrossMarkIcon = (p: P) => (
     <path d="M5.5 5.5l9 9M14.5 5.5l-9 9" />
   </Icon>
 )
+
+/** A rubber stamp on a page (#213): its handle and its face. */
+export const StampIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M8 3.5h4v5H8zM4 8.5h12v4H4zM4 15.5h12" />
+  </Icon>
+)
+
+/** A picture on a page (#213): a frame with a hill and the sun. */
+export const PictureIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3.5 4.5h13v11h-13z" />
+    <path d="M3.5 13l4-4 3.5 3.5 2-2 3.5 3.5" />
+    <circle cx="13" cy="7.5" r="1" />
+  </Icon>
+)

@@ -1,5 +1,14 @@
 import type { Layout } from './geometry'
-import type { Asset, DocState, ImageMark, Mark, Page, StampMark, TextMark } from './model'
+import type {
+  Asset,
+  DocState,
+  ImageMark,
+  LabelMark,
+  Mark,
+  Page,
+  StampMark,
+  TextMark,
+} from './model'
 import { picturesOf } from './model'
 import { textWidth, unsupportedCharacters } from './watermark'
 
@@ -38,6 +47,15 @@ export const TEXT_MAX_LENGTH = 500
 export const TEXT_SIZE = 12
 export const STAMP_WIDTH = 18
 
+/** A picture (#213) is about this wide on paper (points) when added: a logo, not a page. */
+export const PICTURE_WIDTH = 144
+/** A rubber stamp's words are about this size on paper (points) when added. */
+export const LABEL_SIZE = 20
+/** The longest a stamp's words or date may be: a stamp, not a sentence. */
+export const LABEL_MAX_LENGTH = 40
+/** The stamps offered first (#213); anything else can be typed. */
+export const LABEL_WORDS = ['Approved', 'Draft', 'Paid', 'Copy', 'Confidential'] as const
+
 /** The pens marks are drawn in: black ink first. */
 export const MARK_COLOURS = [
   { name: 'Black', hex: '#000000' },
@@ -48,23 +66,32 @@ const DEFAULT_COLOUR = MARK_COLOURS[0].hex
 const cleanColour = (hex: string) =>
   /^#[0-9a-f]{6}$/i.test(hex) ? hex.toLowerCase() : DEFAULT_COLOUR
 
-/** Whether a mark is drawn from a picture (a signature) rather than as text or strokes. */
-export const isImageMark = (mark: Mark): mark is ImageMark => mark.kind === 'signature'
+/** Whether a mark is drawn from a picture (a signature or any picture) rather than as text or strokes. */
+export const isImageMark = (mark: Mark): mark is ImageMark =>
+  mark.kind === 'signature' || mark.kind === 'picture'
 
-/** A mark's size: a text's font size, or a picture's or stamp's width (fractions of the page's width). */
-export const sizeOf = (mark: Mark) => (mark.kind === 'text' ? mark.size : mark.width)
+/** Whether a mark's size is a font size (text and rubber stamps) rather than a width. */
+const isSized = (mark: Mark): mark is TextMark | LabelMark =>
+  mark.kind === 'text' || mark.kind === 'label'
+
+/** A mark's size: a text's or stamp's font size, or a picture's or tick's width (fractions of the page's width). */
+export const sizeOf = (mark: Mark) => (isSized(mark) ? mark.size : mark.width)
 
 /** The smallest and largest `sizeOf` a mark may have. */
 export const sizeLimits = (mark: Pick<Mark, 'kind'>) =>
-  mark.kind === 'text'
+  mark.kind === 'text' || mark.kind === 'label'
     ? { min: TEXT_MIN_SIZE, max: TEXT_MAX_SIZE }
-    : mark.kind === 'signature'
+    : mark.kind === 'signature' || mark.kind === 'picture'
       ? { min: MARK_MIN_WIDTH, max: MARK_MAX_WIDTH }
       : { min: STAMP_MIN_WIDTH, max: STAMP_MAX_WIDTH }
 
 /** The mark at another size (cleaned by `cleanMark`). */
 export const withSize = (mark: Mark, size: number): Mark =>
-  mark.kind === 'text' ? { ...mark, size } : { ...mark, width: size }
+  isSized(mark) ? { ...mark, size } : { ...mark, width: size }
+
+/** A stamp's words or date: composed, on one line, and not too long. */
+const oneLine = (text: string) =>
+  Array.from(text.normalize('NFC').replace(/\s+/g, ' ')).slice(0, LABEL_MAX_LENGTH).join('')
 
 /** One mark kept on its page (its middle on the paper) and within its size and turn limits. */
 export const cleanMark = <M extends Mark>(mark: M): M => {
@@ -87,9 +114,23 @@ export const cleanMark = <M extends Mark>(mark: M): M => {
       colour: cleanColour(mark.colour),
     })
   }
+  if (mark.kind === 'label') {
+    const text = oneLine(mark.text)
+    const date = oneLine(mark.date)
+    // No wider than the page: its width grows with its size.
+    const across = labelLayout({ text, date, size: 1 }, 1).width
+    return clean({
+      ...mark,
+      ...place,
+      text,
+      date,
+      size: clamp(mark.size, min, Math.max(min, Math.min(max, 1 / Math.max(1e-9, across)))),
+      colour: cleanColour(mark.colour),
+    })
+  }
   const width = clamp(mark.width, min, max)
   return clean(
-    mark.kind === 'signature'
+    isImageMark(mark)
       ? { ...mark, ...place, width }
       : { ...mark, ...place, width, colour: cleanColour(mark.colour) },
   )
@@ -107,14 +148,14 @@ export const assetIdsOf = (page: Page): string[] => [
 ]
 
 /**
- * Whether a mark can be drawn: a signature needs its picture, text needs
- * something to say. Others are dropped (they would only fail the export, or
+ * Whether a mark can be drawn: a picture needs its asset, text and stamps
+ * need something to say. Others are dropped (they would only fail the export, or
  * leave an empty box nobody can see).
  */
 export const markReady = (mark: Mark, assets: Readonly<Record<string, unknown>>): boolean =>
   isImageMark(mark)
     ? mark.assetId in assets && assets[mark.assetId] !== undefined
-    : mark.kind === 'text'
+    : mark.kind === 'text' || mark.kind === 'label'
       ? mark.text.trim() !== ''
       : true
 
@@ -140,7 +181,59 @@ export const textLayout = (mark: Pick<TextMark, 'text' | 'size'>, pageWidth: num
 
 /** Characters a text mark has that its font can't write (see `unsupportedCharacters`). */
 export const markTextProblems = (mark: Mark) =>
-  mark.kind === 'text' ? unsupportedCharacters(mark.text.replace(/\n/g, '')) : []
+  mark.kind === 'text'
+    ? unsupportedCharacters(mark.text.replace(/\n/g, ''))
+    : mark.kind === 'label'
+      ? unsupportedCharacters(labelWords(mark) + mark.date)
+      : []
+
+/**
+ * A stamp's words as printed: in capitals, except a letter whose capital the
+ * font can't write (µ's is Greek), which stays as typed.
+ */
+export const labelWords = (mark: Pick<LabelMark, 'text'>) =>
+  Array.from(mark.text.trim())
+    .map((ch) => {
+      const up = ch.toUpperCase()
+      return unsupportedCharacters(up).length ? ch : up
+    })
+    .join('')
+
+/** A stamp's frame, a share of its words' size; its padding and its date's size likewise. */
+const LABEL_FRAME = 0.08
+const LABEL_PAD_X = 0.45
+const LABEL_PAD_Y = 0.3
+const LABEL_DATE = 0.5
+/** Capitals stand this many font sizes tall (Helvetica's cap height). */
+const CAP_HEIGHT = 0.718
+
+/**
+ * A rubber stamp laid out (#213): its words and date centred on their own
+ * lines inside a frame, each baseline measured from the box's top.
+ */
+export const labelLayout = (mark: Pick<LabelMark, 'text' | 'date' | 'size'>, pageWidth: number) => {
+  const size = mark.size * pageWidth
+  const dateSize = size * LABEL_DATE
+  const words = labelWords(mark)
+  const date = mark.date.trim()
+  const top = size * LABEL_PAD_Y + size * CAP_HEIGHT
+  const rows = [
+    { text: words, size, baseline: top },
+    ...(date
+      ? [{ text: date, size: dateSize, baseline: top + size * 0.35 + dateSize * CAP_HEIGHT }]
+      : []),
+  ]
+  const inner = Math.max(...rows.map((row) => textWidth(row.text, row.size)))
+  const width = inner + 2 * size * LABEL_PAD_X
+  const height = (rows.at(-1)?.baseline ?? top) + size * LABEL_PAD_Y
+  return {
+    size,
+    width,
+    height,
+    frame: size * LABEL_FRAME,
+    lines: rows.map((row) => ({ ...row, x: (width - textWidth(row.text, row.size)) / 2 })),
+  }
+}
 
 /**
  * The strokes of a tick and a cross, in a unit square (y down), drawn with
@@ -212,7 +305,10 @@ export type VectorMark =
       /** Font size in points. */
       size: number
       colour: string
-      lines: readonly { text: string; baseline: number }[]
+      /** Each line from `x` (0 if absent) at its own `size` (the mark's if absent). */
+      lines: readonly { text: string; baseline: number; x?: number; size?: number }[]
+      /** A rubber stamp's frame (#213): the stroke's width in points, drawn just inside the box. */
+      frame?: number
     }
   | {
       kind: 'stamp'
@@ -223,10 +319,14 @@ export type VectorMark =
 
 /** A text or stamp mark ready to draw on a page of `page` points. */
 export const vectorMark = (
-  mark: TextMark | StampMark,
+  mark: TextMark | StampMark | LabelMark,
   page: { width: number; height: number },
 ): VectorMark => {
   const at = { cx: mark.x * page.width, cy: mark.y * page.height, rotation: mark.angle }
+  if (mark.kind === 'label') {
+    const { size, width, height, lines, frame } = labelLayout(mark, page.width)
+    return { kind: 'text', box: { ...at, width, height }, size, colour: mark.colour, lines, frame }
+  }
   if (mark.kind === 'text') {
     const { size, width, height, lines } = textLayout(mark, page.width)
     return { kind: 'text', box: { ...at, width, height }, size, colour: mark.colour, lines }
@@ -298,6 +398,52 @@ export const newText = (
     y: at.y,
     angle: 0,
     size: TEXT_SIZE / Math.max(1, page.width),
+    colour,
+  })
+
+/**
+ * A new picture on a page (#213), about `PICTURE_WIDTH` points wide (never
+ * more than half the page, and a tall one no taller than most of it), level,
+ * its middle at `at`.
+ */
+export const newPicture = (
+  id: string,
+  assetId: string,
+  page: { width: number; height: number },
+  at: { x: number; y: number },
+  shape: { width: number; height: number },
+): ImageMark => {
+  const pageWidth = Math.max(1, page.width)
+  const tallest = (0.8 * page.height * Math.max(1, shape.width)) / Math.max(1, shape.height)
+  return cleanMark({
+    id,
+    kind: 'picture',
+    assetId,
+    x: at.x,
+    y: at.y,
+    angle: 0,
+    width: Math.min(0.5, PICTURE_WIDTH / pageWidth, tallest / pageWidth),
+  })
+}
+
+/** A new rubber stamp (#213): its words about `LABEL_SIZE` points, red unless another pen is chosen. */
+export const newLabel = (
+  id: string,
+  page: { width: number },
+  at: { x: number; y: number },
+  text: string,
+  date = '',
+  colour: string = MARK_COLOURS[2].hex,
+): LabelMark =>
+  cleanMark({
+    id,
+    kind: 'label',
+    text,
+    date,
+    x: at.x,
+    y: at.y,
+    angle: 0,
+    size: LABEL_SIZE / Math.max(1, page.width),
     colour,
   })
 

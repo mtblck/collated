@@ -220,11 +220,22 @@ const drawVectorMark = (ctx: OffscreenCanvasRenderingContext2D, mark: VectorMark
   ctx.fillStyle = mark.colour
   ctx.strokeStyle = mark.colour
   if (mark.kind === 'text') {
-    ctx.font = `${String(mark.size)}px ${WATERMARK_FONT}`
+    if (mark.frame !== undefined) {
+      ctx.lineWidth = mark.frame
+      ctx.strokeRect(
+        mark.frame / 2,
+        mark.frame / 2,
+        Math.max(0, width - mark.frame),
+        Math.max(0, height - mark.frame),
+      )
+    }
     ctx.textAlign = 'left'
     ctx.textBaseline = 'alphabetic'
     ctx.fontKerning = 'none'
-    for (const line of mark.lines) ctx.fillText(line.text, 0, line.baseline)
+    for (const line of mark.lines) {
+      ctx.font = `${String(line.size ?? mark.size)}px ${WATERMARK_FONT}`
+      ctx.fillText(line.text, line.x ?? 0, line.baseline)
+    }
   } else {
     ctx.scale(width, height)
     ctx.lineWidth = STAMP_STROKE

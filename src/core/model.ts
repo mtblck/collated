@@ -284,12 +284,12 @@ export interface MarkPlace {
 }
 
 /**
- * A picture on the page, such as a signature: an asset (a transparent PNG)
- * at `width`, a fraction of the page's width; its height follows the
- * picture's own shape.
+ * A picture on the page: a signature (#111), or any picture such as a logo
+ * (#213), as an asset (a PNG) at `width`, a fraction of the page's width;
+ * its height follows the picture's own shape.
  */
 export interface ImageMark extends MarkPlace {
-  kind: 'signature'
+  kind: 'signature' | 'picture'
   assetId: string
   width: number
 }
@@ -315,8 +315,21 @@ export interface StampMark extends MarkPlace {
   colour: string
 }
 
+/**
+ * A rubber stamp (#213): one line of words, set in capitals in a frame, with
+ * a date under them when `date` isn't empty (fixed when it was added). `size`
+ * is the words' font size as a fraction of the page's width, as for text.
+ */
+export interface LabelMark extends MarkPlace {
+  kind: 'label'
+  text: string
+  date: string
+  size: number
+  colour: string
+}
+
 /** Everything a page can carry over its pictures. */
-export type Mark = ImageMark | TextMark | StampMark
+export type Mark = ImageMark | TextMark | StampMark | LabelMark
 
 /**
  * How a combined page is laid out: `two` stacked along the page's long side,

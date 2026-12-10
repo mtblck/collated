@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { SheetLayout } from '../core/geometry'
 import {
+  LABEL_MAX_LENGTH,
+  LABEL_WORDS,
   MARK_ANGLE_LIMIT,
   MARK_COLOURS,
   TEXT_MAX_LENGTH,
@@ -9,6 +11,8 @@ import {
   markBox,
   markReady,
   markTextProblems,
+  newLabel,
+  newPicture,
   newSignature,
   newStamp,
   newText,
@@ -23,6 +27,7 @@ import type { NumberMark } from '../core/pageNumbers'
 import type { Quad } from '../core/perspective'
 import type { WatermarkMark } from '../core/watermark'
 import { assetStore } from '../import/assetStore'
+import { PICTURE_TYPES, pictureFromFile, type PictureBytes } from '../import/pictureMark'
 import type { SavedSignature, SignatureStore } from '../state/signatureStore'
 import { Button, IconButton } from './controls'
 import {
@@ -30,10 +35,12 @@ import {
   CheckIcon,
   CrossMarkIcon,
   MinusIcon,
+  PictureIcon,
   PlusIcon,
   RotateLeftIcon,
   RotateRightIcon,
   SignIcon,
+  StampIcon,
   TextIcon,
   TrashIcon,
 } from './Icons'
@@ -53,39 +60,48 @@ const TURN_STRIDE = 5
 /** Made this page load, so placing one again reuses its bytes and preview URL. */
 const made = new Map<string, Asset>()
 
-/** A saved signature as a picture the document holds, its bytes kept like an imported image's. */
-const signatureAsset = (signature: SavedSignature): Asset => {
-  const id = `signature-${signature.id}`
+/** A PNG as a picture the document holds, its bytes kept like an imported image's. */
+const pngAsset = (id: string, name: string, picture: PictureBytes): Asset => {
   const known = made.get(id)
   // Start over empties the asset store (revoking its URLs): make it again then.
   if (known && assetStore.has(id) && assetStore.thumbBlob(known.thumbUrl)) return known
-  assetStore.putBytes(id, signature.png)
+  assetStore.putBytes(id, picture.png)
   const asset: Asset = {
     id,
-    name: 'Signature',
-    width: signature.width,
-    height: signature.height,
+    name,
+    width: picture.width,
+    height: picture.height,
     format: 'png',
     bytesId: id,
     storedTurns: 0,
     thumbUrl: assetStore.thumbUrl(
-      new Blob([signature.png as Uint8Array<ArrayBuffer>], { type: 'image/png' }),
+      new Blob([picture.png as Uint8Array<ArrayBuffer>], { type: 'image/png' }),
     ),
-    byteLength: signature.png.byteLength,
+    byteLength: picture.png.byteLength,
   }
   made.set(id, asset)
   return asset
 }
+
+/** A saved signature as a picture the document holds. */
+const signatureAsset = (signature: SavedSignature): Asset =>
+  pngAsset(`signature-${signature.id}`, 'Signature', signature)
 
 type Gesture =
   | { kind: 'move' | 'size' | 'turn'; id: string; from: Mark; x: number; y: number; moved: boolean }
   | { kind: 'pinch'; id: string; from: Mark; distance: number; angle: number }
   | { kind: 'tap'; x: number; y: number; moved: boolean }
 
+/** The words menu's choice for typing your own. */
+const OWN = ''
+const isLabelWord = (text: string) => (LABEL_WORDS as readonly string[]).includes(text)
+
 const percent = (n: number) => `${String(Math.round(n * 1000) / 10)}%`
 
 const KIND_NAMES: Record<Mark['kind'], string> = {
   signature: 'Signature',
+  picture: 'Picture',
+  label: 'Stamp',
   text: 'Text',
   tick: 'Tick',
   cross: 'Cross',
@@ -171,6 +187,16 @@ export const MarkEditor = ({
   const overlay = useRef<HTMLDivElement>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const textBox = useRef<HTMLTextAreaElement>(null)
+  const pictureInput = useRef<HTMLInputElement>(null)
+  const pictureButton = useRef<HTMLButtonElement>(null)
+  const labelBox = useRef<HTMLInputElement>(null)
+  /** The stamp whose words are being typed rather than picked. */
+  const [ownWords, setOwnWords] = useState<string | null>(null)
+  const [pictureProblem, setPictureProblem] = useState<string | null>(null)
+  /** A picture is being read: nothing else is added meanwhile, so it goes in its own spot. */
+  const [reading, setReading] = useState(false)
+  /** False once the editor has closed, so a picture read after that is dropped. */
+  const open = useRef(true)
   const markRefs = useRef(new Map<string, HTMLButtonElement>())
   const [marks, setMarks] = useState<Mark[]>(() => [...initial])
   const [added, setAdded] = useState<Record<string, Asset>>({})
@@ -192,7 +218,9 @@ export const MarkEditor = ({
   useEffect(() => {
     const d = dialog.current
     if (d && !d.open) d.showModal()
+    open.current = true
     return () => {
+      open.current = false
       clearTimeout(settle.current)
     }
   }, [])
@@ -202,6 +230,8 @@ export const MarkEditor = ({
     focusNext.current = null
     if (key === 'add') addButton.current?.focus()
     else if (key === 'text') textBox.current?.focus()
+    else if (key === 'label') labelBox.current?.focus()
+    else if (key === 'picture') pictureButton.current?.focus()
     else if (key) markRefs.current.get(key)?.focus()
   })
 
@@ -223,11 +253,16 @@ export const MarkEditor = ({
   }
   const where = (mark: Mark) => {
     const size =
-      mark.kind === 'text'
+      mark.kind === 'text' || mark.kind === 'label'
         ? `${String(Math.round(mark.size * page.width))} pt`
         : `${percent(mark.width)} of the page wide`
     const turned = mark.angle ? `, turned ${String(Math.round(mark.angle))}°` : ''
-    const says = mark.kind === 'text' ? `“${mark.text.trim() || 'empty'}”, ` : ''
+    const says =
+      mark.kind === 'text'
+        ? `“${mark.text.trim() || 'empty'}”, `
+        : mark.kind === 'label'
+          ? `“${[mark.text.trim() || 'empty', mark.date].filter(Boolean).join(', ')}”, `
+          : ''
     return `${says}${percent(mark.x)} across, ${percent(mark.y)} down, ${size}${turned}`
   }
 
@@ -255,6 +290,7 @@ export const MarkEditor = ({
   const spot = () => ({ x: 0.5, y: 0.4 + (marks.length % 8) * 0.06 })
 
   const add = (mark: Mark, focus: 'mark' | 'text') => {
+    setPictureProblem(null)
     setMarks((list) => [...list, mark])
     setSelected(mark.id)
     focusNext.current = focus === 'text' ? 'text' : mark.id
@@ -264,6 +300,28 @@ export const MarkEditor = ({
     )
   }
   const colourNow = () => (current && !isImageMark(current) ? current.colour : undefined)
+
+  /** A picture from the device (#213), made into a PNG of its pixels and put in the middle. */
+  const addPicture = async (file: File) => {
+    setPictureProblem(null)
+    setReading(true)
+    try {
+      const picture = await pictureFromFile(file)
+      if (!open.current) return
+      const asset = pngAsset(`picture-${crypto.randomUUID()}`, 'Picture', picture)
+      setAdded((list) => ({ ...list, [asset.id]: asset }))
+      add(newPicture(crypto.randomUUID(), asset.id, page, spot(), picture), 'mark')
+    } catch (error) {
+      if (!open.current) return
+      const said = error instanceof Error ? error.message : 'The picture couldn’t be added.'
+      setPictureProblem(said)
+      announce(said)
+      // The Add row was disabled while reading, so focus fell out of it: put it back.
+      focusNext.current = 'picture'
+    } finally {
+      if (open.current) setReading(false)
+    }
+  }
 
   const place = (signature: SavedSignature) => {
     const asset = all[`signature-${signature.id}`] ?? signatureAsset(signature)
@@ -484,9 +542,10 @@ export const MarkEditor = ({
             {title}
           </h2>
           <p id={`${id}-help`} className={cx('mt-1 text-sm text-ink-muted', visible && 'sr-only')}>
-            Add a signature, text, today’s date, a tick or a cross, then drag it into place or tap
-            the page where it goes. Pinch, or drag its corner, to size it; drag the knob above it to
-            turn it. Keys: arrows move, + and − size, [ and ] turn, Delete removes.
+            Add a signature, text, today’s date, a stamp, a picture, a tick or a cross, then drag it
+            into place or tap the page where it goes. Pinch, or drag its corner, to size it; drag
+            the knob above it to turn it. Keys: arrows move, + and − size, [ and ] turn, Delete
+            removes.
           </p>
         </div>
 
@@ -607,6 +666,86 @@ export const MarkEditor = ({
             />
           </div>
         )}
+        {current?.kind === 'label' && (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="min-w-0 flex-1 basis-40">
+                <label htmlFor={`${id}-label-words`} className="sr-only">
+                  {`${nameOf(current.id)}: words`}
+                </label>
+                <select
+                  id={`${id}-label-words`}
+                  className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                  value={ownWords === current.id || !isLabelWord(current.text) ? OWN : current.text}
+                  onChange={(event) => {
+                    const word = event.target.value
+                    if (word === OWN) {
+                      setOwnWords(current.id)
+                      focusNext.current = 'label'
+                      return
+                    }
+                    setOwnWords(null)
+                    update(current.id, (m) => ({ ...m, text: word }), false)
+                    announce(`${nameOf(current.id)} says ${word}.`)
+                  }}
+                >
+                  {LABEL_WORDS.map((word) => (
+                    <option key={word} value={word}>
+                      {word}
+                    </option>
+                  ))}
+                  <option value={OWN}>Your own words…</option>
+                </select>
+              </div>
+              <label className="flex min-h-11 items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  className="accent-[var(--c-ink)]"
+                  checked={current.date !== ''}
+                  onChange={(event) => {
+                    const date = event.target.checked ? todayText() : ''
+                    update(current.id, (m) => ({ ...m, date }), false)
+                    announce(
+                      date
+                        ? `${nameOf(current.id)} dated ${date}.`
+                        : `${nameOf(current.id)} without a date.`,
+                    )
+                  }}
+                />
+                With today’s date
+              </label>
+            </div>
+            {(ownWords === current.id || !isLabelWord(current.text)) && (
+              <div>
+                <label htmlFor={`${id}-label`} className="sr-only">
+                  {`${nameOf(current.id)}: its own words`}
+                </label>
+                <input
+                  ref={labelBox}
+                  id={`${id}-label`}
+                  data-mark-text
+                  maxLength={LABEL_MAX_LENGTH}
+                  placeholder="Your own words"
+                  value={current.text}
+                  autoComplete="off"
+                  aria-invalid={problems.length > 0}
+                  aria-describedby={problems.length ? `${id}-problem` : undefined}
+                  // 16px, or iOS zooms the page in when it's focused.
+                  className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                  onChange={(event) => {
+                    const text = event.target.value
+                    update(current.id, (m) => ({ ...m, text }), false)
+                  }}
+                />
+              </div>
+            )}
+          </div>
+        )}
+        {pictureProblem && (
+          <p role="alert" className="text-sm text-danger">
+            {pictureProblem}
+          </p>
+        )}
         {problems.length > 0 && (
           <p id={`${id}-problem`} role="alert" className="text-sm text-danger">
             {`The text’s font can’t write ${problems.join(' ')}. Use Latin letters.`}
@@ -614,7 +753,12 @@ export const MarkEditor = ({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Add">
+          <fieldset
+            disabled={reading}
+            aria-busy={reading}
+            className="flex min-w-0 flex-wrap gap-1.5"
+            aria-label="Add"
+          >
             <Button
               ref={addButton}
               size="sm"
@@ -643,6 +787,39 @@ export const MarkEditor = ({
               <CalendarIcon width={16} height={16} />
               Date
             </Button>
+            <Button
+              size="sm"
+              onClick={() => {
+                const colour = current?.kind === 'label' ? current.colour : undefined
+                add(newLabel(crypto.randomUUID(), page, spot(), 'Approved', '', colour), 'mark')
+              }}
+            >
+              <StampIcon width={16} height={16} />
+              Stamp
+            </Button>
+            <Button
+              ref={pictureButton}
+              size="sm"
+              onClick={() => {
+                pictureInput.current?.click()
+              }}
+            >
+              <PictureIcon width={16} height={16} />
+              Picture
+            </Button>
+            <input
+              ref={pictureInput}
+              type="file"
+              accept={PICTURE_TYPES}
+              className="hidden"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                event.target.value = ''
+                if (file) void addPicture(file)
+              }}
+            />
             <IconButton
               label="Tick"
               variant="secondary"
@@ -661,7 +838,7 @@ export const MarkEditor = ({
             >
               <CrossMarkIcon width={16} height={16} />
             </IconButton>
-          </div>
+          </fieldset>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

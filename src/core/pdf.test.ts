@@ -29,7 +29,7 @@ import type {
   SheetKind,
   Slot,
 } from './model'
-import { TEXT_LINE_HEIGHT, markBox, vectorMark } from './marks'
+import { TEXT_LINE_HEIGHT, markBox, newLabel, vectorMark } from './marks'
 import { passthrough } from './imageInfo'
 import { pdfFilename } from './filename'
 import {
@@ -1379,6 +1379,42 @@ describe('text, ticks and crosses (#112)', () => {
   it('refuses text its font can’t write', async () => {
     await expect(build([text({ text: 'Ωmega' })])).rejects.toThrow(/page 1 has Ω/)
   })
+
+  it.skipIf(!hasPdftotext || !hasPdftoppm)(
+    'stamps words in capitals, centred in a frame, with the date under them (#213)',
+    async () => {
+      // In black: the page's picture has no black of its own.
+      const m = newLabel(
+        'l1',
+        { width: 612 },
+        { x: 0.5, y: 0.4 },
+        'Paid',
+        'Dec 10, 2026',
+        '#000000',
+      )
+      const { bytes, sheet } = await build([m])
+      const xml = execFileSync('pdftotext', ['-bbox', '-', '-'], {
+        input: Buffer.from(bytes),
+      }).toString()
+      const found = [
+        ...xml.matchAll(
+          /<word xMin="([\d.]+)" yMin="([\d.]+)" xMax="([\d.]+)" yMax="([\d.]+)">([^<]*)<\/word>/g,
+        ),
+      ].map((w) => ({ x0: Number(w[1]), x1: Number(w[3]), text: w[5] }))
+      expect(found.map((w) => w.text)).toEqual(['PAID', 'Dec', '10,', '2026'])
+      const box = vectorMark(m, sheet.page).box
+      // The words centred across the box.
+      const paid = found[0]
+      expect(((paid?.x0 ?? 0) + (paid?.x1 ?? 0)) / 2).toBeCloseTo(box.cx, 0)
+      // The frame: black at the middle of its left edge, not just inside it.
+      const pixel = rasterise(bytes)
+      const BLACK = [0, 0, 0]
+      const left = box.cx - box.width / 2
+      const frame = m.size * 612 * 0.08
+      expect(close(pixel(left + frame / 2, box.cy), BLACK)).toBe(true)
+      expect(close(pixel(left + frame * 3, box.cy), BLACK)).toBe(false)
+    },
+  )
 })
 
 describe.skipIf(!hasPdftoppm)('booklets and posters (#119)', () => {

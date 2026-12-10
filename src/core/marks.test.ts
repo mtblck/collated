@@ -8,9 +8,14 @@ import {
   TEXT_MAX_SIZE,
   assetIdsOf,
   cleanMark,
+  isImageMark,
+  labelLayout,
+  labelWords,
   markBox,
   markReady,
   markTextProblems,
+  newLabel,
+  newPicture,
   newSignature,
   newStamp,
   newText,
@@ -18,6 +23,7 @@ import {
   sizeOf,
   todayText,
   usedAssetIds,
+  vectorMark,
   withSize,
 } from './marks'
 import type { ImageMark, TextMark } from './model'
@@ -194,5 +200,65 @@ describe('text and stamps (#112)', () => {
     expect(todayText(day, 'en-US')).toBe('Nov 5, 2026')
     // Russian needs letters the font hasn't: the ISO date instead.
     expect(todayText(day, 'ru-RU')).toBe('2026-11-05')
+  })
+})
+
+describe('stamps and pictures (#213)', () => {
+  const page612 = { width: 612, height: 792 }
+
+  it('starts a stamp at 20 pt in red, and a picture about two inches wide', () => {
+    const label = newLabel('l', page612, { x: 0.5, y: 0.5 }, 'Approved')
+    expect(label).toMatchObject({ kind: 'label', text: 'Approved', date: '', colour: '#c0262d' })
+    expect(label.size * 612).toBeCloseTo(20)
+    const picture = newPicture('p', 'a', page612, { x: 0.5, y: 0.5 }, { width: 400, height: 200 })
+    expect(picture.kind).toBe('picture')
+    expect(picture.width * 612).toBeCloseTo(144)
+    // A tall one starts no taller than most of the page.
+    const tall = newPicture('t', 'a', page612, { x: 0.5, y: 0.5 }, { width: 200, height: 1600 })
+    expect(tall.width * 612 * 8).toBeCloseTo(0.8 * 792)
+    expect(isImageMark(picture)).toBe(true)
+    expect(assetIdsOf(page('q', 'b', { marks: [picture] }))).toEqual(['b', 'a'])
+  })
+
+  it('lays the words out in capitals, centred, with a smaller date under them', () => {
+    const label = newLabel('l', page612, { x: 0.5, y: 0.5 }, 'Paid', '5 Nov 2026')
+    const v = vectorMark(label, page612)
+    if (v.kind !== 'text') throw new Error('not text')
+    expect(v.frame).toBeGreaterThan(0)
+    const [words, date] = v.lines
+    expect(words?.text).toBe('PAID')
+    expect(date?.text).toBe('5 Nov 2026')
+    expect(date?.size).toBeCloseTo((words?.size ?? 0) / 2)
+    for (const line of v.lines) {
+      const width = textWidth(line.text, line.size ?? v.size)
+      expect((line.x ?? 0) + width / 2).toBeCloseTo(v.box.width / 2)
+    }
+    expect(date?.baseline).toBeGreaterThan(words?.baseline ?? 0)
+    expect(v.box.height).toBeGreaterThan(date?.baseline ?? 0)
+  })
+
+  it('cleans a stamp to one short line and sizes it like text', () => {
+    const label = cleanMark({
+      ...newLabel('l', page612, { x: 0.5, y: 0.5 }, 'x'),
+      text: `Not\nfor ${'x'.repeat(80)}`,
+      size: 1,
+    })
+    expect(label.text.startsWith('Not for')).toBe(true)
+    expect(label.text).toHaveLength(40)
+    // No wider than the page, however large it's made.
+    expect(labelLayout(label, 612).width).toBeCloseTo(612)
+    expect(sizeOf(withSize(label, 0.02))).toBe(0.02)
+    const short = cleanMark({ ...newLabel('s', page612, { x: 0.5, y: 0.5 }, 'Ok'), size: 1 })
+    expect(short.size).toBe(TEXT_MAX_SIZE)
+  })
+
+  it('drops an empty stamp, and finds letters its font can’t write', () => {
+    const label = newLabel('l', page612, { x: 0.5, y: 0.5 }, ' ')
+    expect(markReady(label, {})).toBe(false)
+    expect(markTextProblems({ ...label, text: 'Готово' })).toEqual(['Г', 'о', 'т', 'в'])
+    expect(markTextProblems({ ...label, text: 'Reçu' })).toEqual([])
+    // µ's capital is Greek: it stays as typed, and isn't a problem.
+    expect(labelWords({ text: '5 µg' })).toBe('5 µG')
+    expect(markTextProblems({ ...label, text: '5 µg' })).toEqual([])
   })
 })
