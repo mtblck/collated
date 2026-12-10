@@ -192,6 +192,10 @@ export const MarkEditor = ({
   /** The stamp whose words are being typed rather than picked. */
   const [ownWords, setOwnWords] = useState<string | null>(null)
   const [pictureProblem, setPictureProblem] = useState<string | null>(null)
+  /** A picture is being read: nothing else is added meanwhile, so it goes in its own spot. */
+  const [reading, setReading] = useState(false)
+  /** False once the editor has closed, so a picture read after that is dropped. */
+  const open = useRef(true)
   const markRefs = useRef(new Map<string, HTMLButtonElement>())
   const [marks, setMarks] = useState<Mark[]>(() => [...initial])
   const [added, setAdded] = useState<Record<string, Asset>>({})
@@ -213,7 +217,9 @@ export const MarkEditor = ({
   useEffect(() => {
     const d = dialog.current
     if (d && !d.open) d.showModal()
+    open.current = true
     return () => {
+      open.current = false
       clearTimeout(settle.current)
     }
   }, [])
@@ -282,6 +288,7 @@ export const MarkEditor = ({
   const spot = () => ({ x: 0.5, y: 0.4 + (marks.length % 8) * 0.06 })
 
   const add = (mark: Mark, focus: 'mark' | 'text') => {
+    setPictureProblem(null)
     setMarks((list) => [...list, mark])
     setSelected(mark.id)
     focusNext.current = focus === 'text' ? 'text' : mark.id
@@ -295,15 +302,20 @@ export const MarkEditor = ({
   /** A picture from the device (#213), made into a PNG of its pixels and put in the middle. */
   const addPicture = async (file: File) => {
     setPictureProblem(null)
+    setReading(true)
     try {
       const picture = await pictureFromFile(file)
+      if (!open.current) return
       const asset = pngAsset(`picture-${crypto.randomUUID()}`, 'Picture', picture)
       setAdded((list) => ({ ...list, [asset.id]: asset }))
-      add(newPicture(crypto.randomUUID(), asset.id, page, spot()), 'mark')
+      add(newPicture(crypto.randomUUID(), asset.id, page, spot(), picture), 'mark')
     } catch (error) {
+      if (!open.current) return
       const said = error instanceof Error ? error.message : 'The picture couldn’t be added.'
       setPictureProblem(said)
       announce(said)
+    } finally {
+      if (open.current) setReading(false)
     }
   }
 
@@ -737,7 +749,12 @@ export const MarkEditor = ({
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Add">
+          <fieldset
+            disabled={reading}
+            aria-busy={reading}
+            className="flex min-w-0 flex-wrap gap-1.5"
+            aria-label="Add"
+          >
             <Button
               ref={addButton}
               size="sm"
@@ -816,7 +833,7 @@ export const MarkEditor = ({
             >
               <CrossMarkIcon width={16} height={16} />
             </IconButton>
-          </div>
+          </fieldset>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

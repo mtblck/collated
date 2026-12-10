@@ -115,12 +115,16 @@ export const cleanMark = <M extends Mark>(mark: M): M => {
     })
   }
   if (mark.kind === 'label') {
+    const text = oneLine(mark.text)
+    const date = oneLine(mark.date)
+    // No wider than the page: its width grows with its size.
+    const across = labelLayout({ text, date, size: 1 }, 1).width
     return clean({
       ...mark,
       ...place,
-      text: oneLine(mark.text),
-      date: oneLine(mark.date),
-      size: clamp(mark.size, min, max),
+      text,
+      date,
+      size: clamp(mark.size, min, Math.max(min, Math.min(max, 1 / Math.max(1e-9, across)))),
       colour: cleanColour(mark.colour),
     })
   }
@@ -183,8 +187,17 @@ export const markTextProblems = (mark: Mark) =>
       ? unsupportedCharacters(labelWords(mark) + mark.date)
       : []
 
-/** A stamp's words as printed: in capitals. */
-export const labelWords = (mark: Pick<LabelMark, 'text'>) => mark.text.trim().toUpperCase()
+/**
+ * A stamp's words as printed: in capitals, except a letter whose capital the
+ * font can't write (µ's is Greek), which stays as typed.
+ */
+export const labelWords = (mark: Pick<LabelMark, 'text'>) =>
+  Array.from(mark.text.trim())
+    .map((ch) => {
+      const up = ch.toUpperCase()
+      return unsupportedCharacters(up).length ? ch : up
+    })
+    .join('')
 
 /** A stamp's frame, a share of its words' size; its padding and its date's size likewise. */
 const LABEL_FRAME = 0.08
@@ -390,23 +403,28 @@ export const newText = (
 
 /**
  * A new picture on a page (#213), about `PICTURE_WIDTH` points wide (never
- * more than half the page), level, its middle at `at`.
+ * more than half the page, and a tall one no taller than most of it), level,
+ * its middle at `at`.
  */
 export const newPicture = (
   id: string,
   assetId: string,
-  page: { width: number },
+  page: { width: number; height: number },
   at: { x: number; y: number },
-): ImageMark =>
-  cleanMark({
+  shape: { width: number; height: number },
+): ImageMark => {
+  const pageWidth = Math.max(1, page.width)
+  const tallest = (0.8 * page.height * Math.max(1, shape.width)) / Math.max(1, shape.height)
+  return cleanMark({
     id,
     kind: 'picture',
     assetId,
     x: at.x,
     y: at.y,
     angle: 0,
-    width: Math.min(0.5, PICTURE_WIDTH / Math.max(1, page.width)),
+    width: Math.min(0.5, PICTURE_WIDTH / pageWidth, tallest / pageWidth),
   })
+}
 
 /** A new rubber stamp (#213): its words about `LABEL_SIZE` points, red unless another pen is chosen. */
 export const newLabel = (

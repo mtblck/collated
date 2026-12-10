@@ -9,6 +9,8 @@ import {
   assetIdsOf,
   cleanMark,
   isImageMark,
+  labelLayout,
+  labelWords,
   markBox,
   markReady,
   markTextProblems,
@@ -208,9 +210,12 @@ describe('stamps and pictures (#213)', () => {
     const label = newLabel('l', page612, { x: 0.5, y: 0.5 }, 'Approved')
     expect(label).toMatchObject({ kind: 'label', text: 'Approved', date: '', colour: '#c0262d' })
     expect(label.size * 612).toBeCloseTo(20)
-    const picture = newPicture('p', 'a', page612, { x: 0.5, y: 0.5 })
+    const picture = newPicture('p', 'a', page612, { x: 0.5, y: 0.5 }, { width: 400, height: 200 })
     expect(picture.kind).toBe('picture')
     expect(picture.width * 612).toBeCloseTo(144)
+    // A tall one starts no taller than most of the page.
+    const tall = newPicture('t', 'a', page612, { x: 0.5, y: 0.5 }, { width: 200, height: 1600 })
+    expect(tall.width * 612 * 8).toBeCloseTo(0.8 * 792)
     expect(isImageMark(picture)).toBe(true)
     expect(assetIdsOf(page('q', 'b', { marks: [picture] }))).toEqual(['b', 'a'])
   })
@@ -240,14 +245,20 @@ describe('stamps and pictures (#213)', () => {
     })
     expect(label.text.startsWith('Not for')).toBe(true)
     expect(label.text).toHaveLength(40)
-    expect(label.size).toBe(TEXT_MAX_SIZE)
-    expect(sizeOf(withSize(label, 0.05))).toBe(0.05)
+    // No wider than the page, however large it's made.
+    expect(labelLayout(label, 612).width).toBeCloseTo(612)
+    expect(sizeOf(withSize(label, 0.02))).toBe(0.02)
+    const short = cleanMark({ ...newLabel('s', page612, { x: 0.5, y: 0.5 }, 'Ok'), size: 1 })
+    expect(short.size).toBe(TEXT_MAX_SIZE)
   })
 
   it('drops an empty stamp, and finds letters its font can’t write', () => {
     const label = newLabel('l', page612, { x: 0.5, y: 0.5 }, ' ')
     expect(markReady(label, {})).toBe(false)
-    expect(markTextProblems({ ...label, text: 'Готово' })).toEqual(['Г', 'О', 'Т', 'В'])
+    expect(markTextProblems({ ...label, text: 'Готово' })).toEqual(['Г', 'о', 'т', 'в'])
     expect(markTextProblems({ ...label, text: 'Reçu' })).toEqual([])
+    // µ's capital is Greek: it stays as typed, and isn't a problem.
+    expect(labelWords({ text: '5 µg' })).toBe('5 µG')
+    expect(markTextProblems({ ...label, text: '5 µg' })).toEqual([])
   })
 })
