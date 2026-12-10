@@ -6,7 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-10
-- **PR:** #211's PR
+- **PR:** #236
 - **Amends:** 0043 (the `after` texts and how scripts are found)
 
 ## Context
