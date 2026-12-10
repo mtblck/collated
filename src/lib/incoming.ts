@@ -4,14 +4,22 @@
  * or opened with it from the desktop (file_handlers, via the launch queue).
  * Both can arrive before React has mounted, so they wait here for the app.
  */
-import { INBOX_CACHE, NAME_HEADER, SHARE_PARAM, inInbox } from '../sw/routes'
+import {
+  DROP_PARAM,
+  INBOX_CACHE,
+  NAME_HEADER,
+  SHARE_PARAM,
+  inInbox,
+  type InboxKind,
+} from '../sw/routes'
 
 /**
  * What arrived: files, or a share that carried none Collated could keep.
  * Shared files are asked about before they go in (any site can post to the
  * share address); files opened from the desktop were chosen by the person.
  */
-export type Incoming = { files: File[]; from: 'share' | 'launch' } | { empty: 'share' }
+export type Incoming =
+  { files: File[]; from: 'share' | 'launch' | 'page' } | { empty: 'share' | 'page' }
 
 type Listener = (incoming: Incoming) => void
 let listener: Listener | null = null
@@ -32,10 +40,14 @@ export const listenForIncoming = (fn: Listener) => {
 }
 
 /** Takes share `id`'s files out of the inbox, in the order they were shared. */
-export const takeShared = async (id: string, storage: CacheStorage): Promise<File[]> => {
+export const takeShared = async (
+  id: string,
+  storage: CacheStorage,
+  kind: InboxKind = 'share',
+): Promise<File[]> => {
   const inbox = await storage.open(INBOX_CACHE)
   const keys = (await inbox.keys())
-    .filter((request) => inInbox(id, request.url))
+    .filter((request) => inInbox(id, request.url, kind))
     .sort((a, b) => (a.url < b.url ? -1 : 1))
   const files: File[] = []
   for (const key of keys) {
@@ -65,17 +77,22 @@ interface LaunchQueue {
  */
 export const startIncoming = (win: Window = window) => {
   const url = new URL(win.location.href)
-  const id = url.searchParams.get(SHARE_PARAM)
-  if (id !== null) {
-    url.searchParams.delete(SHARE_PARAM)
+  // A share from another app, or files chosen on a task page (#185).
+  for (const [param, kind, from] of [
+    [SHARE_PARAM, 'share', 'share'],
+    [DROP_PARAM, 'drop', 'page'],
+  ] as const) {
+    const id = url.searchParams.get(param)
+    if (id === null) continue
+    url.searchParams.delete(param)
     win.history.replaceState(win.history.state, '', url.pathname + url.search + url.hash)
-    void takeShared(id, win.caches)
+    void takeShared(id, win.caches, kind)
       .catch((error: unknown) => {
         console.error(error)
         return []
       })
       .then((files) => {
-        deliver(files.length > 0 ? { files, from: 'share' } : { empty: 'share' })
+        deliver(files.length > 0 ? { files, from } : { empty: from })
       })
   }
   const queue = (win as Window & { launchQueue?: LaunchQueue }).launchQueue

@@ -175,6 +175,31 @@ export const TASKS: readonly Task[] = [
   },
 ]
 
+/**
+ * Asked on every task page (#185). True of every task: keep them so, and
+ * keep them true to docs/privacy.md.
+ */
+export const QUESTIONS: readonly { question: string; answer: string }[] = [
+  {
+    question: 'Is it free?',
+    answer: 'Yes. There’s no account to make, and nothing is added to your PDF.',
+  },
+  {
+    question: 'Are my files uploaded?',
+    answer:
+      'No. Collated builds the PDF in your browser, on this device. Your files aren’t sent anywhere, so nobody else can see them.',
+  },
+  {
+    question: 'Does it work on a phone?',
+    answer:
+      'Yes, by touch, in the browser on iPhone and Android. You can add it to your home screen to open it like an app.',
+  },
+  {
+    question: 'Does it work offline?',
+    answer: 'Once Collated has loaded, yes: it keeps working without a connection.',
+  },
+]
+
 /** A task page's URL: `/sign-pdf/`. */
 export const taskUrl = (task: Pick<Task, 'slug'>) => `${BASE}${task.slug}/`
 

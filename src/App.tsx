@@ -1767,8 +1767,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const settled = offer !== 'pending' && !restoring
   const [shared, setShared] = useState<File[]>([])
   const addIncoming = useCallback(
-    async (files: File[]) => {
-      trackOnce('shared_in')
+    async (files: File[], from: 'share' | 'launch' | 'page') => {
+      if (from !== 'page') trackOnce('shared_in')
       if (offer) await onRestore()
       await addFiles(files)
     },
@@ -1778,11 +1778,18 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     if (!settled) return
     return deps.incoming((incoming) => {
       if (!('files' in incoming)) {
-        notify('Nothing was shared that Collated could add.')
+        notify(
+          incoming.empty === 'share'
+            ? 'Nothing was shared that Collated could add.'
+            : 'The files you chose didn’t come through. Choose them again here.',
+        )
         return
       }
       if (incoming.from === 'share') setShared((list) => [...list, ...incoming.files])
-      else void addIncoming(incoming.files)
+      // Opened with Collated, or chosen on a task page (#185), which isn't
+      // counted as arriving from another app. Either joins kept work, which
+      // the person hasn't been offered yet, rather than replacing it.
+      else void addIncoming(incoming.files, incoming.from)
     })
   }, [addIncoming, deps, notify, settled])
 
@@ -2222,7 +2229,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           files={shared}
           onAdd={() => {
             setShared([])
-            void addIncoming(shared)
+            void addIncoming(shared, 'share')
           }}
           onDismiss={() => {
             setShared([])

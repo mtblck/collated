@@ -22,7 +22,7 @@ import {
   WORDMARK_LINK,
 } from './src/components/brand'
 import { LandingShell } from './src/components/Chrome'
-import { TASKS, taskAppUrl, taskUrl, type Task } from './src/components/tasks'
+import { QUESTIONS, TASKS, taskAppUrl, taskUrl, type Task } from './src/components/tasks'
 import { appData, jsonLd, jsonText, taskData } from './src/components/structuredData'
 import { COUNTER, ROUTES } from './src/lib/track'
 
@@ -322,7 +322,7 @@ export const renderTaskPage = (
     ${shareTags({ title: `${task.title} · Collated`, description: task.description, url })}
     <script src="${APP_URL}theme.js"></script>
     <script src="${APP_URL}analytics.js" defer></script>
-    ${COUNTER_SCRIPT}
+    ${COUNTER_SCRIPT}${task.ready === 'scan' ? '' : `\n    <script src="${APP_URL}task-drop.js" defer></script>`}
     ${fontPreloads(fonts)}
     <link rel="stylesheet" href="${css}" />
   </head>
@@ -334,22 +334,43 @@ export const renderTaskPage = (
         <a href="${DOCS_URL}" class="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink">Docs</a>
       </div>
     </header>
-    <main id="main" class="mx-auto flex max-w-3xl flex-col gap-10 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
-      <section class="flex flex-col items-start gap-6">
-        <h1 class="text-display font-semibold text-ink">${escape(task.heading)}</h1>
-        <p class="max-w-xl text-lg leading-relaxed text-ink-muted">${escape(task.lead)}</p>
-        <a href="${app}" class="min-h-12 px-6 text-base ${BUTTON}">${escape(task.action)}</a>
-        <p class="label flex items-center gap-2 text-ink-faint"><span class="inline-block size-1.5 rounded-full bg-accent" aria-hidden="true"></span>Free · no account · nothing uploaded</p>
+    <main id="main" class="mx-auto flex max-w-6xl flex-col gap-14 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
+      <section class="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
+        <div class="flex flex-col items-start gap-6">
+          <h1 class="text-display font-semibold text-ink">${escape(task.heading)}</h1>
+          <p class="max-w-xl text-lg leading-relaxed text-ink-muted">${escape(task.lead)}</p>
+          <p class="label flex items-center gap-2 text-ink-faint"><span class="inline-block size-1.5 rounded-full bg-accent" aria-hidden="true"></span>Free · no account · nothing uploaded</p>
+        </div>
+        <div data-drop-zone class="task-drop relative flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border border-dashed border-control/70 bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
+          ${SHEETS}
+          <p class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">${escape(task.ready === 'scan' ? 'Scan pages with your phone’s camera' : task.drop)}</p>
+          <a href="${app}"${task.ready === 'scan' ? '' : ' data-task-drop'} class="min-h-12 px-6 text-base ${BUTTON}">${escape(task.ready === 'scan' ? 'Open the scanner' : task.action)}</a>
+          <p class="label text-ink-faint">PDF · JPEG · PNG · HEIC · TIFF · WebP · AVIF · GIF</p>
+        </div>
       </section>
-      <section aria-labelledby="how" class="doc">
-        <h2 id="how">How to</h2>
-        <ol>${task.steps.map((step, i) => `<li id="step-${String(i + 1)}">${escape(step)}</li>`).join('')}</ol>
+      <section aria-labelledby="how" class="flex flex-col gap-6">
+        <h2 id="how" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">How it works</h2>
+        <ol class="grid gap-4 sm:grid-cols-2 ${task.steps.length > 3 ? 'lg:grid-cols-4' : 'lg:grid-cols-3'}">${task.steps
+          .map(
+            (step, i) =>
+              `<li id="step-${String(i + 1)}" class="rounded-[1.125rem] bg-paper p-6 shadow-panel"><p class="label text-accent">${String(i + 1).padStart(2, '0')}</p><p class="mt-3 text-sm leading-relaxed text-ink">${escape(step)}</p></li>`,
+          )
+          .join('')}</ol>
       </section>
-      <section aria-labelledby="know" class="doc">
-        <h2 id="know">Good to know</h2>
-        <ul>${list(task.notes)}</ul>
-        <p>More in the guide: <a href="${DOCS_URL}${task.guide.slug}/">${escape(task.guide.label)}</a>.</p>
-      </section>
+      <div class="grid gap-10 lg:grid-cols-2 lg:gap-14">
+        <section aria-labelledby="know" class="doc">
+          <h2 id="know">Good to know</h2>
+          <ul>${list(task.notes)}</ul>
+          <p>More in the guide: <a href="${DOCS_URL}${task.guide.slug}/">${escape(task.guide.label)}</a>.</p>
+        </section>
+        <section aria-labelledby="questions" class="doc">
+          <h2 id="questions">Questions</h2>
+          ${QUESTIONS.map(
+            (q) =>
+              `<details class="task-question"><summary>${escape(q.question)}</summary><p>${escape(q.answer)}</p></details>`,
+          ).join('')}
+        </section>
+      </div>
       <section aria-labelledby="private" class="rounded-[1.125rem] bg-paper p-6 shadow-panel">
         <h2 id="private" class="text-lg font-semibold tracking-tight text-ink">Your files stay on this device</h2>
         <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only daily totals of visits and a few things done here, such as saving a PDF, with nothing about you. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check. <a class="py-[0.1875rem] underline" href="${PRIVACY_URL}">Privacy notice</a></p>
@@ -421,6 +442,26 @@ export const renderNotFound = (css: string, fonts: readonly string[] = []): stri
 `
 }
 
+/** The drop zone's drawing: three sheets, as on the landing view (Chrome.tsx). */
+const sheet = (place: string, lines: number) =>
+  `<div class="sheet absolute flex flex-col gap-[6%] overflow-hidden p-[11%] ${place}">${[
+    'w-[92%]',
+    'w-full',
+    'w-[86%]',
+    'w-[97%]',
+    'w-[74%]',
+    'w-full',
+    'w-[90%]',
+    'w-[95%]',
+    'w-[62%]',
+    'w-full',
+    'w-[88%]',
+  ]
+    .slice(0, lines)
+    .map((w) => `<span class="h-[3%] min-h-1 rounded-full bg-[#2a2c31]/55 ${w}"></span>`)
+    .join('')}</div>`
+const SHEETS = `<div class="relative h-44 w-64 sm:h-52 sm:w-72" aria-hidden="true">${sheet('top-4 left-3 aspect-[17/22] h-[82%] -rotate-[9deg]', 11)}${sheet('top-6 right-2 aspect-[17/22] h-[82%] rotate-[8deg]', 8)}${sheet('top-0 left-1/2 aspect-[17/22] h-[92%] -translate-x-1/2', 11)}</div>`
+
 /** Every public page, for search engines: the app, the task pages and the docs. */
 export const sitemap = () => {
   const urls = [APP_URL, ...TASKS.map(taskUrl), ...PAGES.map((p) => p.url)]
@@ -429,6 +470,30 @@ export const sitemap = () => {
 ${urls.map((url) => `  <url><loc>${ORIGIN}${url}</loc></url>`).join('\n')}
 </urlset>
 `
+}
+
+/**
+ * The task pages' drop zone (#185): src/taskDrop.ts as one classic script,
+ * /task-drop.js, as service-worker.ts builds sw.js. It shares the inbox's
+ * names with the app (sw/routes.ts) and carries nothing else of it.
+ */
+export const buildTaskDrop = async () => {
+  const { rolldown } = await import('rolldown')
+  const bundle = await rolldown({
+    input: join(ROOT, 'src', 'taskDropEntry.ts'),
+    platform: 'browser',
+    logLevel: 'warn',
+  })
+  try {
+    const { output } = await bundle.generate({ format: 'iife', minify: true })
+    const [chunk, ...rest] = output
+    if (rest.some((o) => o.type === 'chunk')) {
+      throw new Error('docs-site: taskDropEntry.ts must build to a single script')
+    }
+    return chunk.code
+  } finally {
+    await bundle.close()
+  }
 }
 
 const ROOT_DIV = '<div id="root"></div>'
@@ -482,6 +547,13 @@ export const docsSite = (base: string): Plugin => {
           res.end(readFileSync(PEEPLESS_JS))
           return
         }
+        if (path === `${base}task-drop.js`) {
+          void buildTaskDrop().then((code) => {
+            res.setHeader('Content-Type', 'text/javascript; charset=utf-8')
+            res.end(code)
+          }, next)
+          return
+        }
         if (path === `${base}sitemap.xml`) {
           res.setHeader('Content-Type', 'application/xml; charset=utf-8')
           res.end(sitemap())
@@ -514,7 +586,7 @@ export const docsSite = (base: string): Plugin => {
         ],
       }),
     },
-    generateBundle(_options, bundle) {
+    async generateBundle(_options, bundle) {
       // The site's stylesheet is the one index.html's own script brings
       // (src/boot.ts, #184); the app's chunk adds only tipjar's.
       const entry = Object.values(bundle).find((file) => file.type === 'chunk' && file.isEntry)
@@ -541,6 +613,7 @@ export const docsSite = (base: string): Plugin => {
       }
       this.emitFile({ type: 'asset', fileName: '404.html', source: renderNotFound(cssUrl, fonts) })
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() })
+      this.emitFile({ type: 'asset', fileName: 'task-drop.js', source: await buildTaskDrop() })
       this.emitFile({ type: 'asset', fileName: 'peepless.js', source: readFileSync(PEEPLESS_JS) })
     },
   }
