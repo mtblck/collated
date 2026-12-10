@@ -174,7 +174,13 @@ describe('task pages (#120)', () => {
       for (const [, href = ''] of html.matchAll(/href="([^"]+)"/g)) {
         if (/^(https?:|#)/.test(href) || href.startsWith('/assets/') || href === '/favicon.svg')
           continue
-        expect(published.has(href), `${task.slug} links to ${href}`).toBe(true)
+        const [path = '', id] = href.split('#')
+        expect(published.has(path), `${task.slug} links to ${href}`).toBe(true)
+        // A link to a heading lands on one (#199).
+        if (id) {
+          const target = rendered.find((r) => r.page.url === path)?.html
+          expect(target, `${task.slug} links to ${href}`).toContain(`id="${id}"`)
+        }
       }
     }
   })
@@ -262,6 +268,7 @@ describe('heading ids (#199)', () => {
     expect(headingId('The collated_work database')).toBe('the-collated_work-database')
     const privacy = rendered.find((r) => r.page.source === 'privacy.md')
     expect(privacy?.html).toContain('<h2 id="what-we-count-and-why">')
+    // The privacy proof (#198) links here.
     expect(privacy?.html).toContain('<h2 id="what-the-hosting-sees">')
     expect(privacy?.html).toContain('href="#what-the-hosting-sees"')
   })
@@ -362,6 +369,7 @@ describe('privacy proof (#198)', () => {
       expect(strip(html), task.slug).toBe(home)
       expect(strip(html)).toContain(`href="${PRIVACY_URL}"`)
       expect(strip(html)).toContain(`href="${SOURCE_URL}"`)
+      expect(strip(html)).toContain(`href="${PRIVACY_URL}#what-we-count-and-why"`)
     }
   })
 })
