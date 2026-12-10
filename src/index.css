@@ -369,14 +369,17 @@
  * The phone's docks along the bottom (DocumentBar, and the landing view's in
  * Chrome.tsx): 48 px buttons in a 6 px pad, above the home indicator. While
  * one is up the page keeps that much room at its end (and focus scrolls
- * clear of it, WCAG 2.4.11), and the notices sit above it.
+ * clear of it, WCAG 2.4.11), and the notices sit above it. Only on phones:
+ * the prerendered home page (#180) carries a dock that's hidden when wider.
  */
-:root:has(.dock) {
-  --dock-room: calc(4.5rem + max(0.75rem, env(safe-area-inset-bottom)));
-  scroll-padding-bottom: var(--dock-room);
-}
-:root:has(.dock) body {
-  padding-bottom: var(--dock-room);
+@media (width < 40rem) {
+  :root:has(.dock) {
+    --dock-room: calc(4.5rem + max(0.75rem, env(safe-area-inset-bottom)));
+    scroll-padding-bottom: var(--dock-room);
+  }
+  :root:has(.dock) body {
+    padding-bottom: var(--dock-room);
+  }
 }
 /* The page tools' sheet (App, below lg) slides up as it opens; with reduced
    motion it just appears (the rule above shortens every animation). */
@@ -389,9 +392,24 @@
 .sheet-up {
   animation: sheet-up 180ms ease-out;
 }
-/* The landing dock carries the Support heart, so tipjar's own steps aside. */
-:root:has(.dock) .tipjar {
+/* The prerendered home page's theme switch (#180, Chrome.tsx): theme.js sets
+   data-theme before first paint, so the right icon shows from the start. */
+.theme-when-light {
+  display: contents;
+}
+.theme-when-dark,
+:root[data-theme='dark'] .theme-when-light {
   display: none;
+}
+:root[data-theme='dark'] .theme-when-dark {
+  display: contents;
+}
+
+/* The landing dock carries the Support heart, so tipjar's own steps aside. */
+@media (width < 40rem) {
+  :root:has(.dock) .tipjar {
+    display: none;
+  }
 }
 
 /*
