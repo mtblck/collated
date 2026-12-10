@@ -63,6 +63,8 @@ export interface InspectorActions {
   onSection: (title: string) => void
   /** Puts these signatures on the page (#111), with any pictures new to the document. */
   onMarks: (marks: Mark[], added: Asset[]) => void
+  /** Opens Fill in the form for this page's PDF (#216). */
+  onFillForm: () => void
 }
 
 const Stat = ({ term, children }: { term: string; children: ReactNode }) => (
@@ -318,6 +320,25 @@ export const Inspector = ({
           />
         )}
       </div>
+
+      {asset.form && (
+        <div>
+          <p className="label mb-2 text-ink-faint" id={`${id}-form`}>
+            Form
+          </p>
+          <Button
+            className="w-full"
+            aria-describedby={`${id}-form-hint`}
+            data-form-start
+            onClick={actions.onFillForm}
+          >
+            Fill in the form…
+          </Button>
+          <p id={`${id}-form-hint`} className="mt-2 text-xs text-ink-muted">
+            This PDF has a form. Type your answers into its own fields.
+          </p>
+        </div>
+      )}
 
       <div>
         <p className="label mb-2 text-ink-faint" id={`${id}-redact`}>

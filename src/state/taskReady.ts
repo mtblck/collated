@@ -53,6 +53,10 @@ export const TOOL_READY: Partial<Record<TaskReady, { button: string; status: str
     button: '[data-sign-start]',
     status: 'Choose Sign this page to sign it, or select another page first.',
   },
+  form: {
+    button: '[data-form-start]',
+    status: 'Choose Fill in the form to type your answers into its fields.',
+  },
   redact: {
     button: '[data-redact-start]',
     status:

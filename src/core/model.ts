@@ -210,6 +210,11 @@ export interface Asset {
    * they couldn't be read; the estimate then counts the file as it is.
    */
   images?: PdfImageInfo[]
+  /**
+   * For `pdf` assets: the page has form fields to fill in (#216), so the
+   * page tools offer Fill in the form. Unset in work saved before.
+   */
+  form?: true
 }
 
 /** PDF pages are vector: printed resolution doesn't apply. */

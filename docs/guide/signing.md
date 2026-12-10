@@ -9,6 +9,14 @@ To fill in a form that has no fields to type in, or sign a lease or a letter and
 
 A signature is a picture of your signature on the page, like signing a printout, not a certificate-based digital signature.
 
+## A PDF's own form
+
+Some PDFs have a form of their own: boxes to type in, tick boxes, choices and lists. When a page has one, the panel shows **Form** with **Fill in the form…**. It lists every field on the file's pages in your document, page by page, each named by the description the form gives it (or by its name). Type your answers, tick the boxes and pick from the choices and lists, then choose **Fill in**. Nothing changes until then, and **Undo** puts the form back as it was.
+
+Your answers go into the form's own fields, in the form's own font, as a PDF reader would write them, and the pages show them at once. When you export, they're drawn onto the page, so they look the same in every reader and can no longer be changed. A field the form marks as read only is shown but can't be changed. If the form's font can't show a letter you typed (some forms only have Western European letters), Collated says which field, rather than leave the letter out: change it, or type that text on the page with **Add text or ticks…** instead.
+
+A form with nowhere to type is filled in with **Fill and sign**, below.
+
 ## Making a signature
 
 The first time, Collated asks for a signature. There are three ways:

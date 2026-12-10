@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { LAYERED_EDGE, MAX_PDF_PAGES } from '../core/limits'
 import type { Asset, QuarterTurns } from '../core/model'
+import { formFields, type WidgetData } from '../core/formFields'
 import type { PdfImageInfo } from '../core/pdfImages'
 import { assetStore } from './assetStore'
 import { ImportError, THUMB_EDGE, fit, type Imported } from './importImage'
@@ -70,6 +71,29 @@ export const renderPdfPage = async (bytes: Uint8Array, pageIndex: number, maxEdg
         else reject(new Error('The browser could not draw this PDF page.'))
       }, 'image/png')
     })
+  } finally {
+    void task.destroy()
+  }
+}
+
+/** Thumbnails of some of a PDF's pages (zero-based), as import makes them: after a form is filled in (#216). */
+export const pdfThumbs = async (bytes: Uint8Array, pageIndexes: readonly number[]) => {
+  const pdfjs = await loadPdfJs()
+  const task = pdfjs.getDocument({
+    data: bytes.slice(),
+    verbosity: pdfjs.VerbosityLevel.ERRORS,
+    useSystemFonts: true,
+  })
+  const pdf = await task.promise
+  try {
+    const thumbs: Blob[] = []
+    for (const index of pageIndexes) {
+      const page = await pdf.getPage(index + 1)
+      const upright = page.getViewport({ scale: 1 })
+      thumbs.push(await renderThumb(page, upright.width, upright.height))
+      page.cleanup()
+    }
+    return thumbs
   } finally {
     void task.destroy()
   }
@@ -362,6 +386,11 @@ export const importPdf = async (
       const upright = page.getViewport({ scale: 1 })
       const thumb = await renderThumb(page, upright.width, upright.height)
       const name = pdf.numPages === 1 ? file.name : `${base} · p${index + 1}`
+      // A page whose annotations can't be read just offers no form.
+      const widgets = (await page
+        .getAnnotations({ intent: 'display' })
+        .catch(() => [])) as WidgetData[]
+      const form = formFields([widgets]).length > 0
       const thumbUrl = assetStore.thumbUrl(thumb)
       if (kept) {
         assets.push({
@@ -376,6 +405,7 @@ export const importPdf = async (
           thumbUrl,
           byteLength: kept.byteLength,
           capturedAt: file.lastModified,
+          ...(form ? { form: true as const } : {}),
         })
       } else {
         // Locked, and pdf-lib couldn't copy it: keep what pdf.js draws.

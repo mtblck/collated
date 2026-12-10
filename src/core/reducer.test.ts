@@ -253,3 +253,29 @@ describe('docReducer', () => {
     })
   })
 })
+
+describe('replaceAssets (#216)', () => {
+  it('puts the new assets on every page and slot that used the old ones, and nothing else', () => {
+    const start = doc(3)
+    const combined = docReducer(start, {
+      type: 'combinePages',
+      ids: ['p1', 'p2'],
+      kind: 'two',
+      newIds: ['s'],
+    })
+    const filled = docReducer(combined, {
+      type: 'replaceAssets',
+      replace: { a0: asset('f0'), a2: asset('f2') },
+    })
+    expect(filled.pages.map((p) => p.assetId)).toEqual(['f0', 'a1'])
+    expect(filled.pages[1]?.sheet?.slots.map((s) => s.assetId)).toEqual(['a1', 'f2'])
+    // The old ones stay, for undo.
+    expect(filled.assets.a0).toBeDefined()
+    expect(filled.assets.f0).toBeDefined()
+  })
+
+  it('changes nothing when no page uses them', () => {
+    const start = doc(1)
+    expect(docReducer(start, { type: 'replaceAssets', replace: { zz: asset('f') } })).toBe(start)
+  })
+})

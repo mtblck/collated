@@ -7404,6 +7404,127 @@ for (const width of [375, 390]) {
   await context.close()
 }
 
+// 75. A PDF's own form (#216), by touch on a 375px and a 390px phone, and on
+//     a 1280px screen: from the form task page's address, the page tools
+//     open on the page with a form and Fill in the form is focused; the
+//     dialog lists its fields by their descriptions, every control is a
+//     44px touch target, nothing scrolls sideways and axe is clean; letters
+//     the form's font can't show are refused with the field named; the
+//     answers fill in and the exported PDF has them on the page.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(`${URL_ROOT}?task=fill-pdf-form`, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'form.pdf')])
+  await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+  const start = p.locator('[data-form-start]')
+  await start.waitFor({ timeout: 10_000 })
+  await p.waitForFunction(() => document.activeElement?.hasAttribute('data-form-start'), null, {
+    timeout: 10_000,
+  })
+  check(true, `the form task focuses Fill in the form on the page with a form, ${size}`)
+  await tap(start)
+  const dialog = p.getByRole('dialog', { name: 'Fill in the form' })
+  const name = dialog.getByRole('textbox', { name: 'Your full name' })
+  await name.waitFor({ timeout: 10_000 })
+  const listed = await dialog.locator('label, legend').allInnerTexts()
+  check(
+    ['Your full name', 'Email', 'Pets', 'Bedrooms', 'Move in', 'Reference', 'Notes'].every((l) =>
+      listed.some((t) => t.trim() === l),
+    ),
+    `the dialog lists every field by its description or name, ${size}`,
+    JSON.stringify(listed),
+  )
+  if (phone) {
+    const small = await dialog
+      .locator('input, select, textarea, button, label:has(input)')
+      .evaluateAll((els) =>
+        els
+          .filter(
+            (el) =>
+              el.getBoundingClientRect().height > 0 &&
+              el.type !== 'checkbox' &&
+              el.type !== 'radio',
+          )
+          .filter((el) => el.getBoundingClientRect().height < 44)
+          .map(
+            (el) =>
+              `${el.tagName} ${(el.textContent ?? '').trim().slice(0, 20)} ${String(Math.round(el.getBoundingClientRect().height))}`,
+          ),
+      )
+    check(
+      small.length === 0,
+      `every control in the form dialog is 44px by touch, ${size}`,
+      small.join(', '),
+    )
+  }
+  check(
+    await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    `nothing scrolls sideways with the form open, ${size}`,
+  )
+  // The apply button turns from inactive to accent once the fields are read;
+  // let its colour transition finish before axe reads the contrast.
+  await dialog.locator('[data-form-apply]:not([aria-disabled="true"])').waitFor()
+  await p.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)))
+  await axe(p, `fill in the form, ${size}`)
+  await name.fill('Łukasz')
+  await tap(dialog.getByRole('button', { name: 'Fill in 1 answer' }))
+  const alert = dialog.getByRole('alert')
+  await alert.waitFor({ timeout: 20_000 })
+  check(
+    /Your full name \(Ł\)/.test(await alert.innerText()) && (await name.inputValue()) === 'Łukasz',
+    `letters the form can’t show are refused, naming the field, and kept to change, ${size}`,
+    await alert.innerText(),
+  )
+  await name.fill('Ana Garcia')
+  await tap(dialog.getByRole('checkbox', { name: 'Pets' }))
+  await tap(dialog.getByRole('radio', { name: '2' }))
+  await dialog.getByRole('combobox', { name: 'Move in' }).selectOption('April')
+  await dialog.getByRole('textbox', { name: 'Notes' }).fill('Two cats')
+  await p.screenshot({ path: join(shots, `form-fill-${size}.png`) })
+  await tap(dialog.getByRole('button', { name: 'Fill in 5 answers' }))
+  await dialog.waitFor({ state: 'hidden', timeout: 30_000 })
+  const said = await p
+    .waitForFunction(
+      () =>
+        /Filled in the form in form(\.pdf)?\./.test(
+          document.getElementById('status')?.textContent ?? '',
+        ),
+      null,
+      { timeout: 10_000 },
+    )
+    .then(
+      () => true,
+      () => false,
+    )
+  check(said, `filling in says so, ${size}`, (await p.locator('#status').textContent()) ?? '')
+  if (!phone) {
+    await exportMenu(p).click()
+    const panel = p.getByRole('dialog', { name: 'Export options' })
+    const [d] = await Promise.all([
+      p.waitForEvent('download', { timeout: 120_000 }),
+      panel.getByRole('button', { name: 'Export PDF' }).click(),
+    ])
+    const path = join(mkdtempSync(join(tmpdir(), 'collated-verify-form-')), 'form.pdf')
+    await d.saveAs(path)
+    const text = execFileSync('pdftotext', [path, '-']).toString().replace(/\s+/g, ' ')
+    check(
+      ['Ana Garcia', 'ana@example.com', 'April', 'Two cats', 'R-1042'].every((w) =>
+        text.includes(w),
+      ),
+      'the exported PDF has the answers on its pages',
+      text.slice(0, 200),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()
