@@ -609,8 +609,16 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
   const doc = await PDFDocument.create()
   // Only what the user chose to say: no default title, no tool URL, and the
   // date without the time of day. For PDF/A, only what its XMP can hold too.
-  const title = (settings.pdfa ? xmlSafe(settings.title) : settings.title).trim()
+  const said = (value: string) => (settings.pdfa ? xmlSafe(value) : value).trim()
+  const title = said(settings.title)
+  const author = said(settings.author)
+  const subject = said(settings.subject)
+  const keywords = said(settings.keywords)
   if (title) doc.setTitle(title, { showInWindowTitleBar: true })
+  if (author) doc.setAuthor(author)
+  if (subject) doc.setSubject(subject)
+  // As typed, in one string: pdf-lib would join a list with spaces.
+  if (keywords) doc.setKeywords([keywords])
   doc.setCreator(PRODUCER)
   doc.setProducer(PRODUCER)
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
@@ -985,7 +993,7 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
   // read the text layer in, else English.
   const lang = wordsWritten ? ocrLanguageInfo(settings.ocrLanguage).tags[0] : 'en'
   doc.catalog.set(PDFName.of('Lang'), PDFString.of(lang))
-  if (pdfa) makeArchival(doc, { title, tool: PRODUCER, date: day })
+  if (pdfa) makeArchival(doc, { title, author, subject, keywords, tool: PRODUCER, date: day })
 
   if (input.password) {
     const password = pdfPassword(input.password)

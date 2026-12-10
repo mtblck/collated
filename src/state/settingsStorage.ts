@@ -20,6 +20,9 @@ export const defaultSettings = (locale: string): Settings => {
     orientation: 'auto',
     margin: 0,
     title: '',
+    author: '',
+    subject: '',
+    keywords: '',
     quality: 'original',
     maxBytes: null,
     imageDpi: 300,
@@ -41,7 +44,7 @@ const finite = (value: unknown, fallback: number) =>
 /**
  * Remembers page setup between visits — a convenience, so anything missing,
  * malformed or unreadable (private mode) falls back to the defaults. The
- * title is per-document and never stored, nor is the watermark's text (it
+ * title, author, subject and keywords are per-document and never stored, nor is the watermark's text (it
  * names who a copy was for) or its pages: only how it looks, starting off.
  */
 export const loadSettings = (
@@ -73,6 +76,9 @@ export const loadSettings = (
         height: finite(custom.height, fallback.custom.height),
       },
       title: '',
+      author: '',
+      subject: '',
+      keywords: '',
       quality:
         raw.quality === 'high' || raw.quality === 'balanced' || raw.quality === 'small'
           ? raw.quality
@@ -120,7 +126,7 @@ export const loadSettings = (
 
 export const saveSettings = (storage: Pick<Storage, 'setItem'> | undefined, settings: Settings) => {
   try {
-    const { title, watermark, ...rest } = settings
+    const { title, author, subject, keywords, watermark, ...rest } = settings
     const { show, text, pageIds, ...look } = watermark
     storage?.setItem(KEY, JSON.stringify({ ...rest, watermark: look }))
   } catch {

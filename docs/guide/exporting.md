@@ -17,6 +17,10 @@ Images take **All pages** or **Selected pages**, one image each. One page downlo
 
 The title is stored in the PDF (readers show it in their title bar) and names the file. Leave it empty for a dated name.
 
+## Author, subject and keywords
+
+Under the title, **Author, subject and keywords** opens three more fields that PDF readers show in the document's properties. Each is optional: one left empty isn't in the PDF at all, and Collated never fills one in for you. With PDF/A on, they're written in the archive's own metadata too.
+
 ## Pages
 
 - **All pages:** one PDF of the whole document.
@@ -70,7 +74,7 @@ Stamps text across your pages, such as "Copy for Acme Bank only", so a copy of a
 
 The PDF's built-in font covers Latin letters, including accents (é, ß, å). Other letters, such as Ł or Cyrillic, can only be burned into image pages; Collated says so under the text.
 
-Like the title, the watermark's text and the pages it's on aren't remembered for next time; how it looks is.
+Like the title, author, subject and keywords, the watermark's text and the pages it's on aren't remembered for next time; how it looks is.
 
 ## PDF/A for archiving
 

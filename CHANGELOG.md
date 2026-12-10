@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Export options can give your PDF an author, subject and keywords, under Author, subject and keywords below the title. PDF readers show them in the document's properties. Left empty, the PDF says nothing, and they aren't kept for your next document (#211).
 - What's hidden in your files, in the More menu and on the Remove hidden data page, lists what each file you add carries besides what shows: the author, the software that made it, dates, comments, form fields, attached files, scripts, earlier saved versions, and a photo's camera, time and location. Next to each it says what the PDF you export has instead. It reads your files on your device and sends nothing (#210).
 - Check for hidden text, in the More menu and on a new redaction checker page, finds text your PDF pages still hold where nobody can see it: under a black box, in the page’s colour, or marked to redact but never removed. It lists what it found page by page, and Black out what was found removes it all from your PDF. It runs on your device and sends nothing (#209).
 - An accessibility statement says what Collated aims for (WCAG 2.2 AA), what is tested on every change, what still falls short, such as untagged PDFs, and how to report a problem. A Who makes Collated page says who is behind it, why and how to get in touch. Both are in the guide and the footer (#206).

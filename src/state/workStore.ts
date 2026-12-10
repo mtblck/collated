@@ -98,6 +98,9 @@ const mapAssets = (
       settings: {
         ...state.settings,
         bookmarkFiles: saved.bookmarkFiles ?? false,
+        author: saved.author ?? '',
+        subject: saved.subject ?? '',
+        keywords: saved.keywords ?? '',
         pdfa: saved.pdfa ?? false,
         ocrLanguage: saved.ocrLanguage ?? 'eng',
         watermark: saved.watermark ?? NO_WATERMARK,

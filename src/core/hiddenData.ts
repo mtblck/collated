@@ -17,6 +17,9 @@ export interface HiddenItem {
 }
 
 export const REMOVED = 'Left out'
+
+/** What the export has for a detail people can type in Export options (#211). */
+export const GIVEN = 'Only what you type in Export'
 const TOOL = 'Collated'
 const DAY = 'The day you export, without the time'
 
@@ -199,10 +202,10 @@ export const earlierVersions = (bytes: Uint8Array): number => {
 
 /** The document-information fields people recognise, in this order. */
 const INFO_FIELDS: readonly [key: string, label: string, after: string][] = [
-  ['Title', 'Title', 'Only a title you give in Export'],
-  ['Author', 'Author', REMOVED],
-  ['Subject', 'Subject', REMOVED],
-  ['Keywords', 'Keywords', REMOVED],
+  ['Title', 'Title', GIVEN],
+  ['Author', 'Author', GIVEN],
+  ['Subject', 'Subject', GIVEN],
+  ['Keywords', 'Keywords', GIVEN],
   ['Creator', 'Made with', TOOL],
   ['Producer', 'Saved as PDF by', TOOL],
   ['CreationDate', 'Created', DAY],
@@ -261,7 +264,8 @@ export const extraItems = (extras: PdfExtras): HiddenItem[] => {
     items.push({
       label: 'XMP metadata',
       value: '',
-      after: 'Left out (with PDF/A on, a new one with only the title, Collated and the day)',
+      after:
+        'Left out (with PDF/A on, a new one with only the details you type, Collated and the day)',
     })
   }
   if (extras.comments > 0) {
@@ -296,4 +300,51 @@ export const extraItems = (extras: PdfExtras): HiddenItem[] => {
     })
   }
   return items
+}
+
+const isSpace = (b: number | undefined) =>
+  b === 0x20 || b === 0x0a || b === 0x0d || b === 0x09 || b === 0x0c || b === 0x00
+
+/** Bytes that end a PDF name: whitespace or a delimiter. */
+const endsName = (b: number | undefined) =>
+  b === undefined || isSpace(b) || '()<>[]{}/%'.includes(String.fromCharCode(b))
+
+const HEX = /^[0-9a-f]{2}$/i
+
+/** The PDF name starting at `at` (a slash), with `#xx` escapes undone, and where it ends. */
+function nameAt(bytes: Uint8Array, at: number): { name: string; end: number } {
+  let name = ''
+  let i = at + 1
+  // Longer names than any this looks for are cut short; they never match.
+  while (!endsName(bytes[i]) && name.length <= 16) {
+    const b = bytes[i] ?? 0
+    const hex = b === 0x23 ? String.fromCharCode(bytes[i + 1] ?? 0, bytes[i + 2] ?? 0) : ''
+    if (HEX.test(hex)) {
+      name += String.fromCharCode(parseInt(hex, 16))
+      i += 3
+    } else {
+      name += String.fromCharCode(b)
+      i++
+    }
+  }
+  return { name, end: i }
+}
+
+/**
+ * Whether the file has an uncompressed `/S /JavaScript` action anywhere
+ * (escaped names such as `/J#61vaScript` too), read byte by byte without
+ * decoding the whole file. pdf.js doesn't report a link's script, so this
+ * catches what its document actions miss.
+ */
+export function hasJavaScriptAction(bytes: Uint8Array): boolean {
+  // Where the last `/S` name ended, while only whitespace has followed it.
+  let afterS = -1
+  for (let i = bytes.indexOf(0x2f); i !== -1; i = bytes.indexOf(0x2f, i + 1)) {
+    let j = i - 1
+    while (j > afterS && isSpace(bytes[j])) j--
+    const { name, end } = nameAt(bytes, i)
+    if (j === afterS && afterS !== -1 && name === 'JavaScript') return true
+    afterS = name === 'S' ? end - 1 : -1
+  }
+  return false
 }

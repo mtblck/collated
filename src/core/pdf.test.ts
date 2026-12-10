@@ -185,10 +185,24 @@ describe('buildPdf', () => {
     expect(pdf.getCreator()).toBe('Collated')
   })
 
+  it('writes the author, subject and keywords typed in Export, trimmed', async () => {
+    const { bytes } = await build(
+      settings({ author: ' Jordan Lee ', subject: 'Receipts for Q3', keywords: 'tax, 2026' }),
+      [{ file: 'quad-exif6.jpg' }],
+    )
+    const pdf = await PDFDocument.load(bytes, { updateMetadata: false })
+    expect(pdf.getAuthor()).toBe('Jordan Lee')
+    expect(pdf.getSubject()).toBe('Receipts for Q3')
+    expect(pdf.getKeywords()).toBe('tax, 2026')
+  })
+
   it('says only what the user chose: no default title, no URL, no time of day', async () => {
     const { bytes } = await build(settings(), [{ file: 'quad-exif6.jpg' }])
     const pdf = await PDFDocument.load(bytes, { updateMetadata: false })
     expect(pdf.getTitle()).toBeUndefined()
+    expect(pdf.getAuthor()).toBeUndefined()
+    expect(pdf.getSubject()).toBeUndefined()
+    expect(pdf.getKeywords()).toBeUndefined()
     expect(pdf.getProducer()).toBe('Collated')
     expect(pdf.getCreator()).toBe('Collated')
     expect(pdf.getCreationDate()?.toISOString()).toBe('2026-10-21T00:00:00.000Z')

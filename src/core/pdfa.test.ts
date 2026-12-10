@@ -147,6 +147,9 @@ const build = async (
 const archival = settings({
   pdfa: true,
   title: 'Records & <receipts> — 2026',
+  author: 'Jordan Lee',
+  subject: 'Receipts <Q3>',
+  keywords: 'tax, 2026',
   pageNumbers: { show: true, position: 'bottom-center', start: 1 },
   watermark: { ...NO_WATERMARK, show: true, text: 'Copy for Acme Bank', opacity: 0.3 },
 })
@@ -169,6 +172,13 @@ describe('PDF/A-2b export (#116)', () => {
       expect(xmp).toContain('<pdfaid:conformance>B</pdfaid:conformance>')
       expect(xmp).toContain('Records &amp; &lt;receipts&gt; — 2026')
       expect(xmp).toContain('<xmp:CreateDate>2026-10-21T00:00:00Z</xmp:CreateDate>')
+      // The same author, subject and keywords in both places (#211).
+      expect(doc.getAuthor()).toBe('Jordan Lee')
+      expect(doc.getSubject()).toBe('Receipts <Q3>')
+      expect(doc.getKeywords()).toBe('tax, 2026')
+      expect(xmp).toContain('<rdf:li>Jordan Lee</rdf:li>')
+      expect(xmp).toContain('>Receipts &lt;Q3&gt;<')
+      expect(xmp).toContain('<pdf:Keywords>tax, 2026</pdf:Keywords>')
       expect(doc.catalog.get(PDFName.of('OutputIntents'))).toBeDefined()
       expect(doc.context.trailerInfo.ID).toBeDefined()
       expect(doc.isEncrypted).toBe(false)
@@ -309,6 +319,27 @@ describe('PDF/A-2b export (#116)', () => {
     expect(new TextDecoder().decode(icc.slice(12, 20))).toBe('mntrRGB ')
     const xmp = xmpPacket({ title: '', tool: 'Collated', date: NOW })
     expect(xmp).not.toContain('dc:title')
+    expect(xmp).not.toContain('dc:creator')
+    expect(xmp).not.toContain('dc:description')
+    expect(xmp).not.toContain('pdf:Keywords')
     expect(xmp).toContain('<xmp:ModifyDate>2026-10-21T12:00:00Z</xmp:ModifyDate>')
+  })
+
+  it('puts the author, subject and keywords in the XMP', () => {
+    const xmp = xmpPacket({
+      title: 'Q3',
+      author: 'Jordan & Lee',
+      subject: 'Receipts',
+      keywords: 'tax, 2026',
+      tool: 'Collated',
+      date: NOW,
+    })
+    expect(xmp).toContain(
+      '<dc:creator><rdf:Seq><rdf:li>Jordan &amp; Lee</rdf:li></rdf:Seq></dc:creator>',
+    )
+    expect(xmp).toContain(
+      '<dc:description><rdf:Alt><rdf:li xml:lang="x-default">Receipts</rdf:li></rdf:Alt></dc:description>',
+    )
+    expect(xmp).toContain('<pdf:Keywords>tax, 2026</pdf:Keywords>')
   })
 })
