@@ -6045,6 +6045,74 @@ for (const [label, viewport] of [
   }
 }
 
+// 57. Site pages on a phone (#184), by touch at 375×812: every link and
+//     button on the docs, a guide page, a task page and the privacy notice
+//     is at least 24 px each way (WCAG 2.5.8), the docs' contents open from
+//     their fold above the page, and the home page's largest paint is the
+//     prerendered landing view, before the app starts, on a 4× slower CPU.
+{
+  const { context, page: p } = await open({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  for (const path of ['docs/', 'docs/exporting/', 'jpg-to-pdf/', 'privacy/', 'not-a-page/']) {
+    await p.goto(`${URL_ROOT}${path}`, { waitUntil: 'networkidle' })
+    const small = await p.evaluate(() =>
+      [...document.querySelectorAll('a, button, summary, input')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect()
+          const shown = r.width > 1 && r.height > 1 && getComputedStyle(el).visibility !== 'hidden'
+          return shown && (r.width < 24 || r.height < 24)
+        })
+        .map((el) => {
+          const r = el.getBoundingClientRect()
+          return `${(el.textContent ?? '').trim().slice(0, 30)} ${String(Math.round(r.width))}×${String(Math.round(r.height))}`
+        }),
+    )
+    check(small.length === 0, `every target on /${path} is at least 24 px, 375px`, small.join(', '))
+  }
+  await p.goto(`${URL_ROOT}docs/exporting/`, { waitUntil: 'networkidle' })
+  const h1 = await p.locator('main h1').boundingBox()
+  await p.locator('summary').filter({ hasText: 'Exporting' }).tap()
+  const menu = p.locator('details.doc-menu nav[aria-label="Docs"]')
+  check(
+    h1 !== null &&
+      h1.y + h1.height < 812 &&
+      (await menu.isVisible()) &&
+      (await menu.getByRole('link', { name: 'Keyboard' }).isVisible()),
+    'on a phone the docs page title is on the first screen, and its contents open by a tap',
+    JSON.stringify(h1),
+  )
+  await axe(p, 'docs contents open, 375px')
+  await context.close()
+
+  const slow = await open({ viewport: { width: 412, height: 823 }, isMobile: true })
+  const cdp = await slow.context.newCDPSession(slow.page)
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
+  await slow.page.addInitScript(() => {
+    window.__lcp = []
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) window.__lcp.push(e)
+    }).observe({ type: 'largest-contentful-paint', buffered: true })
+  })
+  await slow.page.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await slow.page.waitForSelector('.tipjar', { state: 'attached', timeout: 20_000 })
+  const lcp = await slow.page.evaluate(() =>
+    window.__lcp.map((e) => ({
+      t: Math.round(e.startTime),
+      // The landing view React drew would still be on the page.
+      prerendered: !e.element?.isConnected,
+    })),
+  )
+  check(
+    lcp.length > 0 && lcp.every((e) => e.prerendered),
+    'the home page’s largest paint is the prerendered page, before the app starts (4× CPU)',
+    JSON.stringify(lcp),
+  )
+  await slow.context.close()
+}
+
 checkSameOrigin()
 await browser.close()
 server.close()

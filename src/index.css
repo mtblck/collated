@@ -536,6 +536,9 @@
   color: var(--c-accent);
   text-decoration: underline;
   text-underline-offset: 0.18em;
+  /* At least 24 px to tap (WCAG 2.5.8, #184) without moving the text: an
+     inline box's padding grows its hit area, not its line. */
+  padding-block: 0.1875rem;
 }
 .doc a:hover {
   color: var(--c-ink);
@@ -565,6 +568,25 @@
 }
 .doc th {
   font-weight: 600;
+}
+/* The docs' contents on a phone (docs-site.ts, #184): folded above the page. */
+.doc-menu > summary {
+  list-style: none;
+}
+.doc-menu > summary::-webkit-details-marker {
+  display: none;
+}
+.doc-menu > summary::after {
+  content: '';
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  margin-left: 0.25rem;
+}
+.doc-menu[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
 }
 .doc-nav-link {
   display: block;
