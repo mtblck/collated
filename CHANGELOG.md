@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- An accessibility statement says what Collated aims for (WCAG 2.2 AA), what is tested on every change, what still falls short, such as untagged PDFs, and how to report a problem. A Who makes Collated page says who is behind it, why and how to get in touch. Both are in the guide and the footer (#206).
 - Tool pages for more picture types: PNG to PDF, TIFF to PDF (every page of a scan or fax), WebP to PDF, AVIF to PDF, and GIF and BMP to PDF, each saying what happens to that kind of file, such as an animated GIF giving its first frame (#204).
 - While you work, Collated shows what the page has sent since you added your first page: 0 bytes of your files, how many anonymous counts, and how many of Collated's own files it loaded. It's under **What this page has sent** in the More menu, and in a **Your files sent** badge at the top of a wide screen. A request it doesn't recognise is named, never counted as 0 bytes (#201).
 - A new guide page, Check it yourself, shows how to see in your own browser that your files never leave your device: the requests the page makes, its security policy, the offline test and the code to read. The privacy facts on the home and tool pages, the privacy notice and the footer link to it (#200).

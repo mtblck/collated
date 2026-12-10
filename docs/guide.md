@@ -17,3 +17,5 @@ Collated turns a stack of scanned pages or phone photos into one PDF. You add th
 - [Privacy and security](guide/privacy-and-security.md): what stays on your device, and what's in the PDF.
 - [Check it yourself](guide/check-it-yourself.md): see for yourself that your files never leave your device.
 - [Troubleshooting](guide/troubleshooting.md): when something doesn't look right.
+- [Accessibility](guide/accessibility.md): what we test, what falls short, and how to report a problem.
+- [Who makes Collated](guide/about.md): who's behind it, why, and how to get in touch.

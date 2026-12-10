@@ -30,6 +30,9 @@ export const CHECK_URL = `${DOCS_URL}check-it-yourself/`
 export const TERMS_URL = `${BASE}terms/`
 /** The privacy notice's section on counting (#199). */
 export const COUNTED_URL = `${PRIVACY_URL}#what-we-count-and-why`
+/** The accessibility statement and who makes Collated (#206). */
+export const ACCESSIBILITY_URL = `${DOCS_URL}accessibility/`
+export const ABOUT_URL = `${DOCS_URL}about/`
 
 export interface FooterLink {
   label: string
@@ -53,6 +56,7 @@ export const FOOTER: readonly { title: string; links: readonly FooterLink[] }[] 
     links: [
       { label: 'Open Collated', href: APP_URL },
       { label: 'Docs', href: DOCS_URL },
+      { label: 'Who makes Collated', href: ABOUT_URL },
       { label: 'Support Collated', href: SUPPORT_URL, external: true },
     ],
   },
@@ -69,6 +73,7 @@ export const FOOTER: readonly { title: string; links: readonly FooterLink[] }[] 
     links: [
       { label: 'Privacy', href: PRIVACY_URL },
       { label: 'Terms', href: TERMS_URL },
+      { label: 'Accessibility', href: ACCESSIBILITY_URL },
     ],
   },
 ]

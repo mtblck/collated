@@ -6627,6 +6627,54 @@ for (const [label, viewport] of [
   }
 }
 
+// 64. Who makes Collated and the accessibility statement (#206), by touch on
+//     a 375px and a 390px phone: the home page says who makes it, its footer
+//     leads to both pages, every link on them is at least 24 px each way
+//     (WCAG 2.5.8, as step 57) and axe finds nothing.
+for (const width of [375, 390]) {
+  const { context, page: p } = await open({
+    viewport: { width, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  check(
+    (await p.locator('main').innerText()).includes('made by Matt Black'),
+    `the home page says who makes Collated, ${width}px`,
+  )
+  for (const [name, heading] of [
+    ['Who makes Collated', 'Who makes Collated'],
+    ['Accessibility', 'Accessibility'],
+  ]) {
+    await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    const link = p.locator('footer').getByRole('link', { name, exact: true })
+    await link.scrollIntoViewIfNeeded()
+    await Promise.all([p.waitForURL(/\/docs\/(about|accessibility)\/$/), link.tap()])
+    await p.waitForLoadState('networkidle')
+    check(
+      (await p.getByRole('heading', { level: 1 }).innerText()) === heading,
+      `the footer's ${name} link opens that page by touch, ${width}px`,
+    )
+    const small = await p.evaluate(() =>
+      [...document.querySelectorAll('a, button, summary')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect()
+          return r.width > 1 && r.height > 1 && (r.width < 24 || r.height < 24)
+        })
+        .map((el) => (el.textContent ?? '').trim().slice(0, 30)),
+    )
+    check(
+      small.length === 0,
+      `every link and button on ${name} is at least 24 px each way (as step 57), ${width}px`,
+      JSON.stringify(small),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= width, `${name} doesn't scroll sideways, ${width}px`, String(wide))
+    await axe(p, `${name}, ${width}px`)
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()

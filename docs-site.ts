@@ -76,6 +76,8 @@ export const PAGES: readonly PageSpec[] = [
       ['privacy-and-security', 'Privacy and security'],
       ['check-it-yourself', 'Check it yourself'],
       ['troubleshooting', 'Troubleshooting'],
+      ['accessibility', 'Accessibility'],
+      ['about', 'Who makes Collated'],
     ] as const
   ).map(([slug, label]) => ({
     source: `guide/${slug}.md`,
