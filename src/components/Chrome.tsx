@@ -18,6 +18,22 @@ const ThemeToggle = () => {
   )
 }
 
+/**
+ * The theme switch as the prerendered home page carries it (#180): the build
+ * can't know the theme, so both icons are there and theme.js's data-theme
+ * shows one (index.css). Works once the app has replaced it.
+ */
+const PrerenderedThemeToggle = () => (
+  <IconButton label="Switch between light and dark">
+    <span className="theme-when-light">
+      <MoonIcon />
+    </span>
+    <span className="theme-when-dark">
+      <SunIcon />
+    </span>
+  </IconButton>
+)
+
 const NAV_LINK =
   'inline-flex items-center rounded-full px-3 py-1.5 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink pointer-coarse:min-h-11'
 
@@ -73,9 +89,12 @@ export const Header = ({
   children,
   onHome,
   inert = false,
+  prerendered = false,
 }: {
   children?: ReactNode
   onHome?: () => void
+  /** In index.html before the app runs (LandingShell). */
+  prerendered?: boolean
   /** Behind a sheet (the phone's inspector, App): out of reach until it closes. */
   inert?: boolean
 }) => {
@@ -129,7 +148,7 @@ export const Header = ({
             <a className={NAV_LINK} href={SOURCE_URL} rel="noopener noreferrer" target="_blank">
               Source<span className="sr-only"> code (opens in a new tab)</span>
             </a>
-            <ThemeToggle />
+            {prerendered ? <PrerenderedThemeToggle /> : <ThemeToggle />}
           </nav>
         </div>
       )}
@@ -583,7 +602,7 @@ export const LandingShell = () => (
     >
       Skip to content
     </a>
-    <Header />
+    <Header prerendered />
     <main id="main" className="flex min-h-0 flex-1 flex-col">
       <div className="scroll-pane lg:overflow-y-auto">
         <EmptyState dock="both" onChoose={noop} />

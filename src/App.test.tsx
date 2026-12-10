@@ -10,6 +10,7 @@ import type { OutlineItem } from './core/outline'
 import { TASKS } from './components/tasks'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { LandingShell } from './components/Chrome'
+import { PHONE } from './hooks/useMediaQuery'
 
 // Counts (lib/track) are checked by what the app asks to count; peepless itself sends nothing off the live site.
 const counted = vi.hoisted(() => ({ trackAll: vi.fn(), trackOnce: vi.fn() }))
@@ -127,6 +128,33 @@ describe('App', () => {
     const links = (root: ParentNode) =>
       [...root.querySelectorAll('header a, main a')].map((a) => a.getAttribute('href'))
     expect(links(shell)).toEqual(links(document))
+  })
+
+  it('carries the phone’s dock in the prerendered landing view, the same as App’s (#180)', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === PHONE,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }))
+    try {
+      setup()
+      const shell = document.createElement('div')
+      shell.innerHTML = renderToStaticMarkup(<LandingShell />)
+      const dock = (root: ParentNode) => {
+        const group = root.querySelector('[role="group"][aria-label="Add pages"]')
+        return {
+          text: group?.textContent,
+          links: [...(group?.querySelectorAll('a') ?? [])].map((a) => a.getAttribute('href')),
+          buttons: [...(group?.querySelectorAll('button') ?? [])].map(
+            (b) => b.getAttribute('aria-label') ?? b.textContent,
+          ),
+        }
+      }
+      expect(dock(document).text).toBeTruthy()
+      expect(dock(shell)).toEqual(dock(document))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('shows the advanced features on the landing view, each linked to its guide page', () => {

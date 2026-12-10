@@ -23,14 +23,18 @@ We render `LandingShell` (Chrome.tsx), the landing view's header, main and
 footer, to static markup at build time in `docs-site.ts` and put it in
 `#root`. React's `createRoot` replaces it on mount; there is no hydration.
 The width isn't known at build time, so the shell carries both the phone dock
-(`sm:hidden`) and the wide buttons (`max-sm:hidden`); touch-only buttons
-(Take photo, Scan) come in with the app.
+(`sm:hidden`) and the wide buttons (`max-sm:hidden`), and the dock's room
+at the page's end applies only below `sm`. The theme switch carries both
+icons and theme.js's `data-theme` shows one. Touch-only buttons (Take photo,
+Scan) come in with the app. `main.tsx` mounts synchronously and gives focus
+back to the control that had it.
 
 ## Consequences
 
 The home page reads in full without scripts. `LandingShell` must match App's
-landing tree: App.test.tsx compares their words and links, and verify step 56
-checks the page before JavaScript and that the swap shifts the layout by less
-than 0.1. A `?task=` visit or kept work still changes the view when the app
+landing tree: App.test.tsx compares their words and links, wide and on a
+phone, and verify step 56 holds the app's script back, checks the page, then
+checks that nothing moves and focus stays when the app takes over. The
+prerendered buttons do nothing until then. A `?task=` visit or kept work still changes the view when the app
 mounts. Moving to hydration would need App's first render to be the same on
 the server, which this leaves for later.

@@ -5932,59 +5932,97 @@ for (const [label, viewport] of [
   }
 }
 
-// 56. The home page before JavaScript (#180): without the app's script, it has the
-//     landing view's heading in a main landmark, its words, and links to
-//     the task pages and the guide, with axe clean; on a phone the dock is
-//     there and the wide buttons aren't. With scripts on, the app takes over
-//     without the page jumping (layout shift under 0.1, wide and on a phone).
+// 56. The home page before JavaScript (#180): while the app's script is held
+//     back, the page has the landing view's heading in a main landmark, its
+//     words, and links to the task pages and the guide, with axe clean; on a
+//     phone the dock is there and the wide buttons aren't. When the script
+//     arrives, the app takes over without anything moving, and a link that
+//     had focus keeps it.
 {
+  /** Where the page's landmarks sit, to compare before and after the app. */
+  const places = (p) =>
+    p.evaluate(() =>
+      ['header', 'main h1', 'main ol', '#advanced-heading', 'footer'].map((sel) => {
+        const r = document.querySelector(sel)?.getBoundingClientRect()
+        return r
+          ? [sel, Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)]
+          : [sel]
+      }),
+    )
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
   ]) {
     const size = `${String(viewport.width)}px`
-    // The app's script never arrives (axe needs scripts on to run at all).
-    const still = await open({ viewport })
-    await still.page.route(/\/assets\/index-[\w-]+\.js$/, (route) =>
-      route.fulfill({ contentType: 'text/javascript', body: '' }),
-    )
-    await still.page.goto(URL_ROOT, { waitUntil: 'networkidle' })
-    const seen = await still.page.evaluate(() => {
+    const { context, page: p } = await open({ viewport })
+    let held = 0
+    let release = () => {}
+    const arrived = new Promise((resolve) => {
+      release = resolve
+    })
+    await p.route(/\/assets\/index-[\w-]+\.js$/, async (route) => {
+      held++
+      await arrived
+      await route.continue()
+    })
+    // A held module script holds DOMContentLoaded back too.
+    await p.goto(URL_ROOT, { waitUntil: 'commit' })
+    await p.waitForSelector('main h1')
+    const seen = await p.evaluate(() => {
       const main = document.querySelector('main')
       return {
         h1: document.querySelector('main h1')?.textContent ?? '',
         words: (main?.innerText ?? '').split(/\s+/).filter(Boolean).length,
-        tasks: [...document.querySelectorAll('a[href]')].filter((a) =>
-          /^\/[a-z]+-to-pdf\/$|^\/[a-z]+-pdf\/$/.test(a.getAttribute('href') ?? ''),
+        tasks: [...document.querySelectorAll('footer a[href]')].filter((a) =>
+          /^\/[a-z]+-(to-)?pdf\/$/.test(a.getAttribute('href') ?? ''),
         ).length,
-        guide: document.querySelectorAll('a[href^="/docs/"]').length,
+        guide: document.querySelectorAll('main a[href^="/docs/"]').length,
+        // Only the app mounts tipjar's button.
+        app: document.querySelector('.tipjar') !== null,
       }
     })
     check(
-      seen.h1.startsWith('Many pages in.') && seen.words > 300 && seen.tasks >= 6 && seen.guide > 2,
-      `the home page has its heading, words and links before JavaScript, ${size}`,
-      JSON.stringify(seen),
+      held === 1 &&
+        !seen.app &&
+        seen.h1.startsWith('Many pages in.') &&
+        seen.words > 300 &&
+        seen.tasks >= 6 &&
+        seen.guide > 2,
+      `the home page has its heading, words and links before the app runs, ${size}`,
+      JSON.stringify({ held, ...seen }),
     )
-    const wide = await still.page.getByRole('button', { name: 'Choose files' }).count()
-    const dock = await still.page.getByRole('group', { name: 'Add pages' }).isVisible()
+    // The wide layout's buttons sit over "or paste them from the clipboard".
+    const wide = await p.getByText('or paste them from the clipboard').isVisible()
+    const dock = await p.getByRole('group', { name: 'Add pages' }).isVisible()
     check(
-      viewport.width < 640 ? dock && wide === 1 : !dock,
-      `before JavaScript, the ways in match the width (dock on a phone), ${size}`,
+      viewport.width < 640 ? dock && !wide : wide && !dock,
+      `before the app runs, the ways in match the width (dock on a phone), ${size}`,
+      JSON.stringify({ wide, dock }),
     )
-    await axe(still.page, `home page before JavaScript, ${size}`)
-    await still.context.close()
-
-    const { context, page: p } = await open({ viewport })
-    await p.addInitScript(() => {
-      window.__shift = 0
-      new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) if (!e.hadRecentInput) window.__shift += e.value
-      }).observe({ type: 'layout-shift', buffered: true })
-    })
-    await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
-    await p.waitForTimeout(500)
-    const shift = await p.evaluate(() => window.__shift)
-    check(shift < 0.1, `the app takes over the prerendered page without a jump, ${size}`, shift)
+    await axe(p, `home page before the app runs, ${size}`)
+    const before = await places(p)
+    const sideways = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    check(sideways <= 0, `the prerendered page doesn't scroll sideways, ${size}`)
+    for (let i = 0; i < 5; i++) {
+      await p.keyboard.press('Tab')
+      if ((await p.evaluate(() => document.activeElement?.textContent)) === 'Docs') break
+    }
+    const focused = await p.evaluate(() => document.activeElement?.textContent ?? '')
+    release()
+    await p.waitForSelector('.tipjar', { state: 'attached', timeout: 20_000 })
+    await p.waitForTimeout(300)
+    const after = await places(p)
+    check(
+      JSON.stringify(before) === JSON.stringify(after),
+      `the app takes over the prerendered page without anything moving, ${size}`,
+      `${JSON.stringify(before)}\n      ${JSON.stringify(after)}`,
+    )
+    const still = await p.evaluate(() => document.activeElement?.textContent ?? '')
+    check(
+      focused === 'Docs' && still === 'Docs',
+      `a link with focus before the app runs keeps it after, ${size}`,
+      `${focused} → ${still}`,
+    )
     await context.close()
   }
 }
