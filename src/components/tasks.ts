@@ -570,7 +570,7 @@ export const TASKS: readonly Task[] = [
     action: 'Choose a PDF to rotate',
     steps: [
       'Choose the PDF, or drop it on the page.',
-      'Select a page and choose Rotate in its panel. Select several first to turn them together.',
+      'Select a page and choose Left or Right under Rotate in its panel. Select several first to turn them together.',
       'Or, in the More menu, choose Rotate all pages, or Auto-rotate pages to turn the ones that are wrong by reading their text.',
       'Choose Export to save the PDF.',
     ],
@@ -605,7 +605,7 @@ export const TASKS: readonly Task[] = [
     action: 'Choose a PDF',
     steps: [
       'Choose the PDF, or drop it on the page. Add more PDFs or photos if they belong in it.',
-      'Drag pages by their handle to reorder them, or use Move earlier and Move later.',
+      'Drag pages by their handle to reorder them, or use Move page earlier and Move page later.',
       'Select a page and choose Remove to take it out. Select several to remove them together.',
       'Choose Export to save the new PDF.',
     ],
@@ -777,7 +777,7 @@ export const TASKS: readonly Task[] = [
     steps: [
       'Choose the PDF or photos, or drop them on the page.',
       'Check the pages: what you see is what will be saved.',
-      'Give the file a title in Page setup if you want one, or leave it empty.',
+      'Give the file a title under Title & filename in Export if you want one, or leave it empty.',
       'Choose Export to save the clean copy.',
     ],
     notes: [
@@ -880,9 +880,9 @@ export const TASKS: readonly Task[] = [
     action: 'Choose photos',
     steps: [
       'Choose your photos, or drop them on the page.',
-      'Select a page and choose Crop to the page…. Collated looks for the paper and puts the corners on it.',
+      'Select a page and choose Crop to the page… and Collated looks for the paper and puts the corners on it.',
       'Drag any corner that’s off onto the paper’s corner, and choose Apply crop.',
-      'Or choose Auto-crop all pages to crop every photo at once. Then choose Export.',
+      'With several photos, Auto-crop all pages crops them all at once. Then choose Export.',
     ],
     notes: [
       'Pinch with two fingers to zoom in and place a corner exactly.',
