@@ -43,7 +43,7 @@ the server, which this leaves for later.
 
 `src/boot.ts` is now index.html's only script: it brings the stylesheet and
 starts the app (`import('./main')`) only once Geist has loaded and two frames
-have painted, or after 600 ms at most, so the prerendered page is the largest
+have painted (where the browser reports it, once the first largest paint is in), at once in a background tab, or after 1.5 s at most, so the prerendered page is the largest
 paint on a phone. The app's chunk downloads after that, so the window in which
 the prerendered buttons do nothing is longer than when the app's script ran
 straight away: up to that wait plus the chunk's download. We accept it: a tap
