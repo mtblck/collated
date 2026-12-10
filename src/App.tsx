@@ -401,9 +401,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const rail = useRef<HTMLElement>(null)
   const { pages, assets, settings } = doc
   /** Read when files come in for a task (#120, #186), without remaking addFiles. */
-  const current = useRef(settings)
+  const settingsNow = useRef(settings)
   useEffect(() => {
-    current.current = settings
+    settingsNow.current = settings
   }, [settings])
   // Undo can remove selected pages; those simply drop out of the selection.
   const selection = useMemo(() => keepExisting(pages, rawSelection), [pages, rawSelection])
@@ -658,7 +658,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         const patch = ready && SETTINGS_READY[ready]
         if (
           patch &&
-          Object.entries(patch.patch).some(([k, v]) => current.current[k as keyof Settings] !== v)
+          Object.entries(patch.patch).some(
+            ([k, v]) => settingsNow.current[k as keyof Settings] !== v,
+          )
         ) {
           act({ type: 'setSettings', patch: patch.patch })
           notify(patch.note)
