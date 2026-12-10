@@ -8,7 +8,7 @@ import { DragDropProvider } from '@dnd-kit/react'
 import { isSortable, useSortable } from '@dnd-kit/react/sortable'
 import { memo, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react'
 import { layoutSheet } from '../core/geometry'
-import { numberMark } from '../core/pageNumbers'
+import { marginFacts, marginMarks, usesFoot } from '../core/margins'
 import { watermarkMark } from '../core/watermark'
 import { placedMarks } from '../core/marks'
 import { pageCovers } from '../core/redact'
@@ -37,6 +37,8 @@ interface CardProps {
   like: Page | undefined
   assets: Record<string, Asset>
   index: number
+  /** How many pages the document has, for a footer's `{pages}` (#212). */
+  count: number
   settings: Settings
   selected: boolean
   /** Select mode (#65): a tap toggles the page, shown with a checkbox. */
@@ -57,6 +59,7 @@ const PageCard = memo(function PageCard({
   like,
   assets,
   index,
+  count,
   settings,
   selected,
   selecting,
@@ -74,13 +77,19 @@ const PageCard = memo(function PageCard({
   )
   const covers = useMemo(() => pageCovers(page, assets), [page, assets])
   const marks = useMemo(() => placedMarks(page, sheet.page, assets), [page, sheet.page, assets])
-  const mark = numberMark(settings.pageNumbers, index, sheet.page, sheet.content.x)
+  const margins = marginMarks(
+    settings,
+    index,
+    marginFacts(settings.title, count),
+    sheet.page,
+    sheet.content.x,
+  )
   const watermark = watermarkMark(
     settings.watermark,
     page.id,
     sheet.page,
     sheet.content.x,
-    settings.pageNumbers,
+    usesFoot(margins, sheet.page),
   )
   const thumbUrls = usePageThumbs(
     picturesOf(page).flatMap((slot) => {
@@ -141,7 +150,7 @@ const PageCard = memo(function PageCard({
             covers={covers}
             marks={marks}
             selected={selected}
-            mark={mark}
+            margins={margins}
             watermark={watermark}
           />
         </button>
@@ -373,6 +382,7 @@ export const PageGrid = ({
               like={page.blank ? sizeModel(pages, index) : undefined}
               assets={assets}
               index={index}
+              count={pages.length}
               settings={settings}
               selected={selected.has(page.id)}
               selecting={selecting}

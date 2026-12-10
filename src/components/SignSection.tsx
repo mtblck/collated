@@ -22,7 +22,7 @@ export const SignSection = ({
   thumbUrls,
   covers,
   watermark,
-  numbers,
+  margins,
   assets,
   onMarks,
 }: {
@@ -33,7 +33,7 @@ export const SignSection = ({
   thumbUrls: readonly string[]
   covers?: readonly (readonly Quad[])[]
   watermark: WatermarkMark | null
-  numbers: NumberMark | null
+  margins: readonly NumberMark[]
   assets: Readonly<Record<string, Asset>>
   onMarks: (marks: Mark[], added: Asset[]) => void
 }) => {
@@ -96,7 +96,7 @@ export const SignSection = ({
           thumbUrls={thumbUrls}
           {...(covers ? { covers } : {})}
           watermark={watermark}
-          numbers={numbers}
+          margins={margins}
           initial={marks}
           start={editing}
           assets={assets}

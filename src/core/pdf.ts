@@ -63,7 +63,9 @@ import { GlyphlessFont } from './glyphless'
 import { visualOrder } from './scripts'
 import { embedArchiveFont, makeArchival, xmlSafe } from './pdfa'
 import { ocrLanguageInfo } from './ocrLanguages'
-import { NUMBER_GREY, numberMark } from './pageNumbers'
+import { NUMBER_GREY } from './pageNumbers'
+import { isoDay, marginMarks, usesFoot, type MarginFacts } from './margins'
+import { pdfFilename } from './filename'
 import {
   colourOf,
   textWidth,
@@ -93,6 +95,11 @@ export interface BuildInput {
    * layer): asset id → bytes id of a JPEG of the page as the preview shows it.
    */
   rendered?: Record<string, string>
+  /**
+   * The file's name, for a header or footer's `{file}` (#212): a split's
+   * part, say. Without it, the name the title gives.
+   */
+  fileName?: string
   /** Bookmarks, by page id (see core/outline.ts). Items for pages not in this file are left out. */
   outline?: OutlineItem[]
   /**
@@ -624,6 +631,11 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
   const day = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   doc.setCreationDate(day)
   doc.setModificationDate(day)
+  const facts: MarginFacts = {
+    count: pages.length,
+    file: (input.fileName ?? pdfFilename(settings.title, now)).replace(/\.pdf$/i, ''),
+    date: isoDay(now),
+  }
 
   // A duplicated page shares its content: embed each asset once, and parse
   // each source PDF once however many of its pages are used.
@@ -816,12 +828,13 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
       glyphless: () => (glyphless ??= new GlyphlessFont(doc)),
       keys: new Map(),
     }
+    const margins = marginMarks(settings, index, facts, sheet.page, sheet.content.x)
     const watermark = watermarkMark(
       settings.watermark,
       page.id,
       sheet.page,
       sheet.content.x,
-      settings.pageNumbers,
+      usesFoot(margins, sheet.page),
     )
     /** What a picture embeds: the asset, or its drawing, with the look and part that apply. */
     const prepared = pictures.flatMap((slot, i) => {
@@ -965,12 +978,22 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
       drawWatermark(pdfPage, font, watermark, sheet.page.height)
     }
 
-    const mark = numberMark(settings.pageNumbers, index, sheet.page, sheet.content.x)
-    if (mark) {
+    for (const mark of margins) {
+      const missing = unsupportedCharacters(mark.text)
+      if (missing.length) {
+        throw new Error(
+          `the header, footer or Bates text has ${missing.join(' ')}, which its font can’t write. Use Latin letters.`,
+        )
+      }
       font ??= await standardFont()
       const width = font.widthOfTextAtSize(mark.text, mark.size)
       pdfPage.drawText(mark.text, {
-        x: mark.align === 'center' ? mark.x - width / 2 : mark.x - width,
+        x:
+          mark.align === 'left'
+            ? mark.x
+            : mark.align === 'center'
+              ? mark.x - width / 2
+              : mark.x - width,
         y: sheet.page.height - mark.baseline,
         size: mark.size,
         font,

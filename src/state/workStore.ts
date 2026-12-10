@@ -1,6 +1,7 @@
 import type { History } from '../core/history'
 import { assetIdsOf } from '../core/marks'
 import type { Asset, DocState, Settings } from '../core/model'
+import { NO_BATES, NO_HEADER_FOOTER } from '../core/margins'
 import { NO_WATERMARK } from '../core/watermark'
 import { assetStore } from '../import/assetStore'
 
@@ -104,6 +105,8 @@ const mapAssets = (
         pdfa: saved.pdfa ?? false,
         ocrLanguage: saved.ocrLanguage ?? 'eng',
         watermark: saved.watermark ?? NO_WATERMARK,
+        headerFooter: saved.headerFooter ?? NO_HEADER_FOOTER,
+        bates: saved.bates ?? NO_BATES,
       },
       assets: Object.fromEntries(
         Object.entries(state.assets).map(([id, a]) => [id, { ...a, thumbUrl: thumbUrl(a) }]),

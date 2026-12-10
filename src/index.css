@@ -235,6 +235,9 @@
   [data-watermark]::before {
     content: attr(data-watermark);
   }
+  [data-margin-text]::before {
+    content: attr(data-margin-text);
+  }
 
   /* Native range, restyled: hairline track, ink thumb, accent when focused. */
   .range {

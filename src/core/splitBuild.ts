@@ -54,13 +54,18 @@ export const buildSplit = async (
     const settings = {
       ...input.settings,
       pageNumbers: { ...input.settings.pageNumbers, start: part.start },
+      // Bates numbers always count on from the file before (#212).
+      bates: { ...input.settings.bates, start: input.settings.bates.start + offset },
     }
     try {
       const { outline: _, ...shared } = input
       const own = part.outline?.length ? { outline: part.outline } : {}
-      const result = await build({ ...shared, ...own, settings, pages }, (done) => {
-        onProgress?.(offset + done, total)
-      })
+      const result = await build(
+        { ...shared, ...own, settings, pages, fileName: part.name },
+        (done) => {
+          onProgress?.(offset + done, total)
+        },
+      )
       files[part.name] = [result.pdf, { level: 0 }]
       fits &&= result.fits
       compression = smaller(compression, result.compression)

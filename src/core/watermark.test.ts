@@ -13,7 +13,7 @@ import {
 
 const letter = { width: 612, height: 792 }
 const on: Watermark = { ...NO_WATERMARK, show: true, text: 'Copy for Acme Bank only' }
-const noNumbers = { show: false, position: 'bottom-center' as const, start: 1 }
+const nothingBelow = false // nothing else along the foot
 
 describe('textWidth', () => {
   it('measures as the PDF’s Helvetica draws it (unkerned)', async () => {
@@ -67,14 +67,14 @@ describe('colourOf', () => {
 
 describe('watermarkMark', () => {
   it('is absent when off, empty or not on this page', () => {
-    expect(watermarkMark(NO_WATERMARK, 'p', letter, 0, noNumbers)).toBeNull()
-    expect(watermarkMark({ ...on, text: '  ' }, 'p', letter, 0, noNumbers)).toBeNull()
-    expect(watermarkMark({ ...on, pageIds: ['q'] }, 'p', letter, 0, noNumbers)).toBeNull()
+    expect(watermarkMark(NO_WATERMARK, 'p', letter, 0, nothingBelow)).toBeNull()
+    expect(watermarkMark({ ...on, text: '  ' }, 'p', letter, 0, nothingBelow)).toBeNull()
+    expect(watermarkMark({ ...on, pageIds: ['q'] }, 'p', letter, 0, nothingBelow)).toBeNull()
     expect(watermarks({ ...on, pageIds: ['q'] }, 'q')).toBe(true)
   })
 
   it('runs corner to corner with its capitals centred on the page', () => {
-    const mark = watermarkMark(on, 'p', letter, 0, noNumbers)
+    const mark = watermarkMark(on, 'p', letter, 0, nothingBelow)
     if (!mark) throw new Error('no mark')
     expect(mark.angle).toBeCloseTo((-Math.atan2(792, 612) * 180) / Math.PI, 6)
     expect(mark.size).toBeCloseTo(612 * 0.09, 6)
@@ -88,28 +88,24 @@ describe('watermarkMark', () => {
 
   it('shrinks text too long for the diagonal', () => {
     const long = { ...on, size: 'large' as const, text: 'Copy for Acme Bank only — '.repeat(3) }
-    const mark = watermarkMark(long, 'p', letter, 0, noNumbers)
+    const mark = watermarkMark(long, 'p', letter, 0, nothingBelow)
     if (!mark) throw new Error('no mark')
     expect(textWidth(mark.text, mark.size)).toBeCloseTo(Math.hypot(612, 792) * 0.8, 6)
   })
 
-  it('sits in the bottom band along the foot, a line above bottom page numbers', () => {
+  it('sits in the bottom band along the foot, a line above whatever else is there', () => {
     const foot = { ...on, position: 'footer' as const }
-    expect(watermarkMark(foot, 'p', letter, 72, noNumbers)).toMatchObject({
+    expect(watermarkMark(foot, 'p', letter, 72, nothingBelow)).toMatchObject({
       x: 306,
       baseline: 792 - 36 + 3,
       size: 9,
       angle: 0,
     })
-    const numbers = { ...noNumbers, show: true }
-    expect(watermarkMark(foot, 'p', letter, 72, numbers)?.baseline).toBeCloseTo(792 - 36 + 3 - 14.4)
-    expect(
-      watermarkMark(foot, 'p', letter, 72, { ...numbers, position: 'top-right' })?.baseline,
-    ).toBe(792 - 36 + 3)
+    expect(watermarkMark(foot, 'p', letter, 72, true)?.baseline).toBeCloseTo(792 - 36 + 3 - 14.4)
   })
 
   it('keeps opacity within range', () => {
-    expect(watermarkMark({ ...on, opacity: 0 }, 'p', letter, 0, noNumbers)?.opacity).toBe(0.1)
-    expect(watermarkMark({ ...on, opacity: 3 }, 'p', letter, 0, noNumbers)?.opacity).toBe(1)
+    expect(watermarkMark({ ...on, opacity: 0 }, 'p', letter, 0, nothingBelow)?.opacity).toBe(0.1)
+    expect(watermarkMark({ ...on, opacity: 3 }, 'p', letter, 0, nothingBelow)?.opacity).toBe(1)
   })
 })

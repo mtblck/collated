@@ -4,6 +4,7 @@ import { PDFDocument } from '@cantoo/pdf-lib'
 import { unzipSync } from 'fflate'
 import { describe, expect, it, vi } from 'vitest'
 import { asset, fixture, page, settings } from '../../tests/helpers'
+import { NO_BATES, NO_HEADER_FOOTER } from './margins'
 import { passthrough } from './imageInfo'
 import { buildPdf, type BuildInput } from './pdf'
 import { NeedsDrawing } from './pdfSanitize'
@@ -97,6 +98,37 @@ describe('split export (#66)', () => {
     expect(numbers(two)).toEqual(['3', '4', '5'])
     expect(numbers(three)).toEqual(['1', '2', '3'])
   })
+
+  it.skipIf(!hasPdftotext)(
+    'carries Bates numbers on across the parts, and names each part in {file} (#212)',
+    async () => {
+      const result = await buildSplit(
+        {
+          ...input,
+          settings: {
+            ...input.settings,
+            size: 'a4',
+            pageNumbers: { ...input.settings.pageNumbers, show: false },
+            headerFooter: {
+              ...NO_HEADER_FOOTER,
+              show: true,
+              text: { ...NO_HEADER_FOOTER.text, 'bottom-left': '{file} {page}/{pages}' },
+            },
+            bates: { ...NO_BATES, show: true, prefix: 'ABC', digits: 4, start: 10 },
+          },
+        },
+        [
+          { name: 'x-part-1.pdf', pageIds: ['p0', 'p1'], start: 1 },
+          { name: 'x-part-2.pdf', pageIds: ['p2'], start: 1 },
+        ],
+        buildOne,
+      )
+      const [one, two] = Object.values(unzipSync(result.pdf)) as [Uint8Array, Uint8Array]
+      const said = (pdf: Uint8Array) => numbers(pdf).map((t) => t.split(/\s+/).join(' '))
+      expect(said(one)).toEqual(['x-part-1 1/2 ABC0010', 'x-part-1 2/2 ABC0011'])
+      expect(said(two)).toEqual(['x-part-2 1/1 ABC0012'])
+    },
+  )
 
   it('gives every part the same settings, and reports the smallest step any needed', async () => {
     const build = vi.fn((one: BuildInput) =>

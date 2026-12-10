@@ -2,6 +2,7 @@ import type { Settings } from '../core/model'
 import { PAGE_NUMBER_START_MAX } from '../core/limits'
 import { defaultOcrLanguage, isOcrLanguage } from '../core/ocrLanguages'
 import { PAGE_SIZES, localeDefaults } from '../core/pageSizes'
+import { NO_BATES, NO_HEADER_FOOTER } from '../core/margins'
 import { NO_WATERMARK, WATERMARK_OPACITY_MIN } from '../core/watermark'
 
 const KEY = 'collated:settings'
@@ -27,6 +28,8 @@ export const defaultSettings = (locale: string): Settings => {
     maxBytes: null,
     imageDpi: 300,
     pageNumbers: { show: false, position: 'bottom-center', start: 1 },
+    headerFooter: NO_HEADER_FOOTER,
+    bates: NO_BATES,
     watermark: NO_WATERMARK,
     ocr: false,
     ocrLanguage: defaultOcrLanguage(locale),
@@ -44,8 +47,9 @@ const finite = (value: unknown, fallback: number) =>
 /**
  * Remembers page setup between visits — a convenience, so anything missing,
  * malformed or unreadable (private mode) falls back to the defaults. The
- * title, author, subject and keywords are per-document and never stored, nor is the watermark's text (it
- * names who a copy was for) or its pages: only how it looks, starting off.
+ * title, author, subject, keywords, header and footer and Bates numbers are
+ * per-document and never stored, nor is the watermark's text (it names who a
+ * copy was for) or its pages: only how it looks, starting off.
  */
 export const loadSettings = (
   storage: Pick<Storage, 'getItem'> | undefined,
@@ -79,6 +83,8 @@ export const loadSettings = (
       author: '',
       subject: '',
       keywords: '',
+      headerFooter: NO_HEADER_FOOTER,
+      bates: NO_BATES,
       quality:
         raw.quality === 'high' || raw.quality === 'balanced' || raw.quality === 'small'
           ? raw.quality
@@ -126,7 +132,7 @@ export const loadSettings = (
 
 export const saveSettings = (storage: Pick<Storage, 'setItem'> | undefined, settings: Settings) => {
   try {
-    const { title, author, subject, keywords, watermark, ...rest } = settings
+    const { title, author, subject, keywords, headerFooter, bates, watermark, ...rest } = settings
     const { show, text, pageIds, ...look } = watermark
     storage?.setItem(KEY, JSON.stringify({ ...rest, watermark: look }))
   } catch {
