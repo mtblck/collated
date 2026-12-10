@@ -6801,7 +6801,7 @@ for (const viewport of [
   const summary = check67.locator('[data-leak-summary]')
   await p.waitForFunction(
     () =>
-      /^(Safe|Hidden|The check)/.test(
+      /^(No hidden|Hidden|The check)/.test(
         document.querySelector('[data-leak-summary]')?.textContent ?? '',
       ),
     null,
@@ -6840,7 +6840,7 @@ for (const viewport of [
   await tap(check67.getByRole('button', { name: 'Black out what was found' }))
   check(
     (await summary.textContent()) ===
-      'Safe to send once you export: what was found is blacked out.' &&
+      'What was found is blacked out, so it’s removed when you export.' &&
       (await check67
         .getByText('Blacked out 6 places on 3 pages. Undo takes the boxes off.')
         .count()) === 1,

@@ -31,8 +31,8 @@ const MAX_SCALE = 3
 export const checkPdfLeaks = async (
   bytes: Uint8Array,
   pageIndexes: readonly number[],
-  /** After each page; false stops the check there (a newer one took over). */
-  onPage?: (pdfPage: number) => boolean,
+  /** Each page's findings as it's done, so a later failure loses none; false stops the check there (a newer one took over). */
+  onPage?: (page: PageLeaks) => boolean,
 ): Promise<PageLeaks[]> => {
   const pdfjs = await loadPdfJs()
   const task = pdfjs.getDocument({
@@ -107,7 +107,8 @@ export const checkPdfLeaks = async (
         canvas.height = 0
         page.cleanup()
       }
-      if (onPage?.(index) === false) break
+      const done = results.at(-1)
+      if (done && onPage?.(done) === false) break
     }
   } finally {
     void task.destroy()

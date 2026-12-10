@@ -88,9 +88,9 @@ export const LeakCheck = ({
         : targets.length === 0
           ? 'There are no PDF pages to check. Photos and scans hold only what you can see.'
           : found.length === 0
-            ? `Safe to send: no hidden text on ${known.length === 1 ? 'the PDF page' : `any of the ${String(known.length)} PDF pages`}.`
+            ? `No hidden text found on ${known.length === 1 ? 'the PDF page' : `any of the ${String(known.length)} PDF pages`}.`
             : open.length === 0
-              ? 'Safe to send once you export: what was found is blacked out.'
+              ? 'What was found is blacked out, so it’s removed when you export.'
               : `Hidden text on ${String(open.length)} of ${pagesWord(known.length)}. Anyone with the file could copy it out.`
 
   return (
@@ -142,6 +142,12 @@ export const LeakCheck = ({
           <p className="text-sm text-ink-muted">
             A page with a black-out box goes into your PDF as a picture, so none of its text can be
             copied. Turn on Make text searchable in Export options to keep the rest searchable.
+          </p>
+        )}
+        {!checking && targets.length > 0 && (
+          <p className="text-sm text-ink-muted">
+            It can’t see inside pictures, such as a box drawn over a scan, or text placed off the
+            page. To be sure, black out what matters yourself with Black out part of the page.
           </p>
         )}
         <p aria-live="polite" className="text-sm empty:hidden">

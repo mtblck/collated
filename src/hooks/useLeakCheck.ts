@@ -17,9 +17,9 @@ export interface LeakTarget {
 export type CheckLeaks = (
   bytesId: string,
   pdfPages: readonly number[],
-  /** After each page; false stops the check (a newer one took over). */
-  onPage: () => boolean,
-) => Promise<{ pdfPage: number; leaks: Leak[] }[]>
+  /** Each page's findings as it's done; false stops the check (a newer one took over). */
+  onPage: (page: { pdfPage: number; leaks: Leak[] }) => boolean,
+) => Promise<unknown>
 
 /** Every PDF picture in the document, in page order. */
 export const leakTargets = (
@@ -99,15 +99,14 @@ export const useLeakCheck = (check: CheckLeaks) => {
         let failed = false
         try {
           for (const [bytesId, list] of byFile) {
-            const pages = await check(bytesId, list, () => {
+            await check(bytesId, list, (page) => {
+              // Kept whatever happens next: a page's findings never change.
+              found.current.set(leakKey({ bytesId, pdfPage: page.pdfPage }), page.leaks)
               done += 1
               if (!current()) return false
               setState((s) => ({ ...s, progress: { done, total } }))
               return true
             })
-            for (const page of pages) {
-              found.current.set(leakKey({ bytesId, pdfPage: page.pdfPage }), page.leaks)
-            }
             if (!current()) return
           }
         } catch (error) {

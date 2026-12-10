@@ -59,12 +59,9 @@ const gated = () => {
   })
   const check = vi.fn<CheckLeaks>(async (_bytesId, pdfPages, onPage) => {
     await gate
-    const done: { pdfPage: number; leaks: Leak[] }[] = []
     for (const pdfPage of pdfPages) {
-      done.push({ pdfPage, leaks: [leak] })
-      if (!onPage()) break
+      if (!onPage({ pdfPage, leaks: [leak] })) break
     }
-    return done
   })
   return {
     check,
@@ -76,14 +73,10 @@ const gated = () => {
 
 describe('useLeakCheck', () => {
   it('checks each page once and keeps what it found', async () => {
-    const check = vi.fn<CheckLeaks>((_id, pdfPages, onPage) =>
-      Promise.resolve(
-        pdfPages.map((pdfPage) => {
-          onPage()
-          return { pdfPage, leaks: pdfPage === 1 ? [leak] : [] }
-        }),
-      ),
-    )
+    const check = vi.fn<CheckLeaks>((_id, pdfPages, onPage) => {
+      for (const pdfPage of pdfPages) onPage({ pdfPage, leaks: pdfPage === 1 ? [leak] : [] })
+      return Promise.resolve()
+    })
     const { result } = renderHook(() => useLeakCheck(check))
     act(() => {
       result.current.start(targetsOf(['f', 0], ['f', 1]))
@@ -130,17 +123,21 @@ describe('useLeakCheck', () => {
     expect(result.current.state.found.size).toBe(2)
   })
 
-  it('says the check failed when a page can’t be drawn', async () => {
+  it('says the check failed when a page can’t be drawn, keeping the pages done before it', async () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
-    const check = vi.fn<CheckLeaks>(() => Promise.reject(new Error('no canvas')))
+    const check = vi.fn<CheckLeaks>((_id, _pages, onPage) => {
+      onPage({ pdfPage: 0, leaks: [leak] })
+      return Promise.reject(new Error('no canvas'))
+    })
     const { result } = renderHook(() => useLeakCheck(check))
     act(() => {
-      result.current.start(targetsOf(['f', 0]))
+      result.current.start(targetsOf(['f', 0], ['f', 1]))
     })
     await waitFor(() => {
       expect(result.current.state.failed).toBe(true)
     })
     expect(result.current.state.progress).toBeNull()
+    expect(result.current.state.found.get(leakKey({ bytesId: 'f', pdfPage: 0 }))).toEqual([leak])
     error.mockRestore()
   })
 })
