@@ -39,6 +39,21 @@ describe('pageWords cache', () => {
     expect(recognizeWords).toHaveBeenCalledTimes(3)
   })
 
+  it('draws a picture-only PDF page only when its words aren’t known (#194)', async () => {
+    const a = asset('a', { format: 'pdf' })
+    assetStore.putBytes('a', new Uint8Array(1))
+    const drawing = new Uint8Array([0xff, 0xd8, 8])
+    const draw = vi.fn(() => Promise.resolve(drawing))
+    displayedToBlob.mockClear()
+    await pageWords(a, upright, 'eng', draw)
+    await pageWords(a, upright, 'eng', draw)
+    expect(draw).toHaveBeenCalledTimes(1)
+    expect(recognizeWords).toHaveBeenCalledTimes(1)
+    const [source, usedCorners] = displayedToBlob.mock.calls[0] ?? [new Blob(), undefined]
+    expect(new Uint8Array(await source.arrayBuffer())).toEqual(drawing)
+    expect(usedCorners).toBeNull()
+  })
+
   it('reads a drawn PDF page from its drawing, kept apart from the source', async () => {
     const a = asset('a', { format: 'pdf' })
     assetStore.putBytes('a', new Uint8Array(1))

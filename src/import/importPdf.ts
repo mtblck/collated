@@ -141,7 +141,17 @@ export const layeredPage = async (
     maxEdge = LAYERED_EDGE,
     draw = true,
     force = false,
-  }: { maxEdge?: number; draw?: boolean; force?: boolean } = {},
+    annotations = true,
+  }: {
+    maxEdge?: number
+    draw?: boolean
+    force?: boolean
+    /**
+     * Off to draw only the page's content: what the export copies of a page
+     * it embeds as vectors (#194), which leaves annotations and form fields out.
+     */
+    annotations?: boolean
+  } = {},
 ): Promise<{ hidden: boolean; jpeg: Uint8Array | null }> => {
   const pdfjs = await loadPdfJs()
   const task = pdfjs.getDocument({
@@ -161,7 +171,12 @@ export const layeredPage = async (
     canvas.width = Math.round(viewport.width)
     canvas.height = Math.round(viewport.height)
     try {
-      await page.render({ canvas, viewport, background: '#ffffff' }).promise
+      await page.render({
+        canvas,
+        viewport,
+        background: '#ffffff',
+        ...(annotations ? {} : { annotationMode: pdfjs.AnnotationMode.DISABLE }),
+      }).promise
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (b) => {
@@ -181,6 +196,33 @@ export const layeredPage = async (
       canvas.width = 0
       canvas.height = 0
     }
+  } finally {
+    void task.destroy()
+  }
+}
+
+/**
+ * Which pages of a PDF have any text of their own (#194), in one pass: a
+ * character pdf.js can extract, visible or not, so a scanner's invisible OCR
+ * layer counts. A page without any is a picture of a page, which OCR can read.
+ */
+export const pagesWithText = async (bytes: Uint8Array) => {
+  const pdfjs = await loadPdfJs()
+  const task = pdfjs.getDocument({
+    data: bytes.slice(),
+    verbosity: pdfjs.VerbosityLevel.ERRORS,
+    useSystemFonts: true,
+  })
+  const pdf = await task.promise
+  try {
+    const found: boolean[] = []
+    for (let index = 0; index < pdf.numPages; index++) {
+      const page = await pdf.getPage(index + 1)
+      const content = await page.getTextContent()
+      found.push(content.items.some((item) => 'str' in item && item.str.trim() !== ''))
+      page.cleanup()
+    }
+    return found
   } finally {
     void task.destroy()
   }

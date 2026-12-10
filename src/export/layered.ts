@@ -28,9 +28,51 @@ export const layeredImage = (asset: Pick<Asset, 'bytesId' | 'pdfPage'>, force = 
   return drawn
 }
 
+/** Which pages of each PDF have text of their own, by `bytesId`. */
+const hasText = new Map<string, Promise<boolean[]>>()
+
+/**
+ * For OCR (#194): a PDF page with no text of its own, such as a scanner's
+ * page with no text layer, as a function that draws it to be read (upright
+ * and uncropped, as `layeredImage` draws); null if it has text. The page
+ * still goes into the file as it is: only its words come from the drawing,
+ * which isn't kept (pageWords keeps the words).
+ */
+export const pictureOnlyPage = async (
+  asset: Pick<Asset, 'bytesId' | 'pdfPage'>,
+  maxEdge: number,
+): Promise<(() => Promise<Uint8Array>) | null> => {
+  const key = asset.bytesId
+  let known = hasText.get(key)
+  if (!known) {
+    known = import('../import/importPdf').then(({ pagesWithText }) =>
+      pagesWithText(assetStore.get(asset.bytesId)),
+    )
+    known.catch(() => hasText.delete(key))
+    hasText.set(key, known)
+  }
+  // A page that can't be checked keeps what it has, as before.
+  const found = await known.catch(() => null)
+  if (found?.[asset.pdfPage ?? 0] !== false) return null
+  return () =>
+    import('../import/importPdf')
+      .then(({ layeredPage }) =>
+        layeredPage(assetStore.get(asset.bytesId), asset.pdfPage ?? 0, {
+          force: true,
+          maxEdge,
+          annotations: false,
+        }),
+      )
+      .then(({ jpeg }) => {
+        if (!jpeg) throw new Error('A PDF page couldn’t be drawn to read its text.')
+        return jpeg
+      })
+}
+
 /** Forgets every drawn page (Start over). */
 export const forgetLayered = () => {
   cache.clear()
+  hasText.clear()
 }
 
 /**
