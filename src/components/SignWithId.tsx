@@ -6,6 +6,7 @@ export interface IdSummary {
   signer: string
   issuer: string
   selfMade: boolean
+  notBefore: Date
   notAfter: Date
 }
 
@@ -50,7 +51,9 @@ export const SignWithId = ({
   const fileInput = useRef<HTMLInputElement>(null)
   const [file, setFile] = useState<File | null>(null)
   const [password, setPassword] = useState('')
-  const expired = opened !== null && opened.notAfter < new Date()
+  const now = new Date()
+  const expired = opened !== null && opened.notAfter < now
+  const early = opened !== null && opened.notBefore > now
   const ready = file !== null && !opening
 
   return (
@@ -61,12 +64,20 @@ export const SignWithId = ({
       {opened ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm" data-sign-as>
-            Signs as <strong className="font-semibold break-words">{opened.signer}</strong>.{' '}
+            {opened.signer ? (
+              <>
+                Signs as <strong className="font-semibold break-words">{opened.signer}</strong>.
+              </>
+            ) : (
+              'Signs with an ID that gives no name.'
+            )}{' '}
             <span className="text-ink-muted">
               {opened.selfMade
                 ? 'A self-made ID: it shows only that whoever holds it signed, not who they are, since anyone can make one in any name.'
                 : `ID issued by ${opened.issuer}.`}
               {expired && ` It expired on ${day(opened.notAfter)}, so readers will say so.`}
+              {early &&
+                ` It isn’t valid until ${day(opened.notBefore)}, so readers will call signatures made before then invalid. Check this device’s clock.`}
             </span>
           </p>
           <div>

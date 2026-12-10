@@ -161,8 +161,17 @@ export const openDigitalId = async (bytes: Uint8Array, password: string): Promis
       'This file has no signing key and certificate together: export your ID with its private key.',
     )
   }
+  let unsupported: DigitalIdError | null = null
   for (const info of keys) {
-    const algorithm = algorithmOf(info)
+    let algorithm: ReturnType<typeof algorithmOf>
+    try {
+      algorithm = algorithmOf(info)
+    } catch (error) {
+      // Another key in the file may still be one we can sign with.
+      if (!(error instanceof DigitalIdError)) throw error
+      unsupported = error
+      continue
+    }
     let key: CryptoKey
     try {
       key = await crypto.subtle.importKey(
@@ -189,8 +198,11 @@ export const openDigitalId = async (bytes: Uint8Array, password: string): Promis
       }
     }
   }
-  throw new DigitalIdError(
-    'This ID’s key doesn’t match any certificate in the file: export it again with its certificate.',
+  throw (
+    unsupported ??
+    new DigitalIdError(
+      'This ID’s key doesn’t match any certificate in the file: export it again with its certificate.',
+    )
   )
 }
 

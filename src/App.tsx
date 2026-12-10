@@ -1009,7 +1009,13 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const [idError, setIdError] = useState<string | null>(null)
   const [signReason, setSignReason] = useState('')
   const [signPlace, setSignPlace] = useState('')
+  // Bumped by Remove ID and Start over, so an open still running then is dropped.
+  const idTicket = useRef(0)
   const openId = useCallback(async (file: File, secret: string) => {
+    idTicket.current += 1
+    const ticket = idTicket.current
+    const started = generation.current
+    const stale = () => idTicket.current !== ticket || generation.current !== started
     setIdOpening(true)
     setIdError(null)
     try {
@@ -1017,8 +1023,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       if (file.size > 1_000_000) throw new Error('That file is too big to be a digital ID.')
       const bytes = new Uint8Array(await file.arrayBuffer())
       const { openDigitalId } = await import('./core/digitalId')
-      setDigitalId(await openDigitalId(bytes, secret))
+      const opened = await openDigitalId(bytes, secret)
+      if (stale()) return
+      setDigitalId(opened)
     } catch (error) {
+      if (stale()) return
       setIdError(
         error instanceof Error && error.name === 'DigitalIdError'
           ? error.message
@@ -1027,18 +1036,21 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
             : 'That ID couldn’t be opened.',
       )
     } finally {
-      setIdOpening(false)
+      if (!stale()) setIdOpening(false)
     }
+  }, [])
+  const forgetId = useCallback(() => {
+    idTicket.current += 1
+    setDigitalId(null)
+    setIdOpening(false)
+    setIdError(null)
   }, [])
   const signing: SigningProps = {
     id: digitalId,
     opening: idOpening,
     error: idError,
     onOpen: (file, secret) => void openId(file, secret),
-    onRemove: () => {
-      setDigitalId(null)
-      setIdError(null)
-    },
+    onRemove: forgetId,
     reason: signReason,
     onReason: setSignReason,
     place: signPlace,
@@ -1410,7 +1422,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       const used = result.compression ? `${result.compression.dpi} dpi` : 'original images'
       setLastExport({ size, used, fits: result.fits })
       setStatus(
-        `Saved ${filename} (${parts ? `${String(parts.length)} PDFs, ` : ''}${print ? `as a ${print.kind}, ` : ''}${size}, ${used}${text ? ', searchable' : ''}${settings.pdfa ? ', PDF/A' : ''}${lockPassword ? ', password-protected' : ''}${digitalId ? `, signed as ${digitalId.signer}` : ''}).`,
+        `Saved ${filename} (${parts ? `${String(parts.length)} PDFs, ` : ''}${print ? `as a ${print.kind}, ` : ''}${size}, ${used}${text ? ', searchable' : ''}${settings.pdfa ? ', PDF/A' : ''}${lockPassword ? ', password-protected' : ''}${digitalId ? (digitalId.signer ? `, signed as ${digitalId.signer}` : ', signed with your digital ID') : ''}).`,
       )
       if (!result.fits && settings.maxBytes !== null) {
         notify(
@@ -2102,8 +2114,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     selectOnly(null)
     setSelecting(false)
     setPassword('')
-    setDigitalId(null)
-    setIdError(null)
+    forgetId()
+    setSignReason('')
+    setSignPlace('')
     setSplit(DEFAULT_SPLIT)
     setSavedImages(null)
     setLastExport(null)
@@ -2118,6 +2131,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     deps.locale,
     deps.storage,
     deps.work,
+    forgetId,
     pages.length,
     requestFocus,
     reset,

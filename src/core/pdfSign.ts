@@ -76,7 +76,12 @@ const cmsSignature = async (id: SigningId, data: Uint8Array, now: Date) => {
             }),
             new pkijs.Attribute({
               type: SIGNING_TIME,
-              values: [new asn1js.UTCTime({ valueDate: now })],
+              // RFC 5652: UTCTime until 2049, GeneralizedTime from 2050.
+              values: [
+                now.getUTCFullYear() < 2050
+                  ? new asn1js.UTCTime({ valueDate: now })
+                  : new asn1js.GeneralizedTime({ valueDate: now }),
+              ],
             }),
             new pkijs.Attribute({
               type: MESSAGE_DIGEST,

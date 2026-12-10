@@ -80,7 +80,7 @@ A drawn signature is a picture. A **digital signature** is different: made with 
 - **When:** from a timestamp service, if the signature has one; otherwise from the signer's own clock, which can be set to anything.
 - **The ID:** a self-made ID shows only that whoever holds it signed, since anyone can make one in any name. Collated doesn't look up whether an ID's issuer is trusted, because that would mean sending something; a full PDF reader such as Acrobat can.
 
-The check runs on your device. The PDF you export doesn't carry the signatures, because any change to a file breaks them: keep the original to show them.
+The check runs on your device. The PDF you export doesn't carry the signatures, because any change to a file breaks them: keep the original to show them. If you sign it with your own digital ID, it carries only your signature.
 
 ## Signing with a digital ID
 

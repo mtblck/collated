@@ -39,6 +39,26 @@ const pdfsig = (pdf: Uint8Array) => {
   }
 }
 
+/** veraPDF's PDF/A-2b report, or null without VERAPDF (see core/pdfa.test.ts). */
+const verapdf = (pdf: Uint8Array) => {
+  const tool = process.env.VERAPDF
+  if (!tool) return null
+  const dir = mkdtempSync(join(tmpdir(), 'collated-sign-'))
+  try {
+    writeFileSync(join(dir, 'in.pdf'), pdf)
+    try {
+      return execFileSync(tool, ['-f', '2b', '--format', 'text', '-v', join(dir, 'in.pdf')], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+    } catch (error) {
+      return String((error as { stdout?: string }).stdout ?? error)
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+}
+
 describe('opening a digital ID (#220)', () => {
   it('opens an RSA and an elliptic-curve ID, keeping the key unreadable', async () => {
     const rsa = await openDigitalId(fixture('id-rsa.p12'), 'collated')
@@ -112,5 +132,8 @@ describe('signing the export (#220)', () => {
       .getFields()
       .map((f) => f.getName())
     expect(names).toEqual(['Signature', 'Signature 2'])
-  })
+    // veraPDF (when VERAPDF is set, as in CI) still calls it PDF/A-2b.
+    const report = verapdf(twice)
+    if (report !== null) expect(report, report).toMatch(/^PASS /m)
+  }, 60_000)
 })
