@@ -60,7 +60,10 @@ export const TOOL_READY: Partial<Record<TaskReady, { button: string; status: str
   },
 }
 
-/** A check that opens by itself once the pages are in (#209), said in the status line too. */
-export const CHECK_READY: Partial<Record<TaskReady, { status: string }>> = {
-  check: { status: 'Checking the PDF pages for hidden text.' },
+/** A report that opens by itself once the pages are in (#209, #210), said in the status line too. */
+export const CHECK_READY: Partial<
+  Record<TaskReady, { status: string; report: 'leaks' | 'hidden' }>
+> = {
+  check: { status: 'Checking the PDF pages for hidden text.', report: 'leaks' },
+  hidden: { status: 'Reading what your files carry besides what shows.', report: 'hidden' },
 }

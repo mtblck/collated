@@ -92,6 +92,8 @@ import { listenForIncoming, type Incoming } from './lib/incoming'
 import { sentLog } from './lib/sentLog'
 import { SentDialog } from './components/SentReport'
 import { LeakCheck } from './components/LeakCheck'
+import { HiddenData } from './components/HiddenData'
+import { hiddenFiles, useHiddenData, type InspectPdf } from './hooks/useHiddenData'
 import { leakTargets, useLeakCheck, type CheckLeaks } from './hooks/useLeakCheck'
 import { assetStore } from './import/assetStore'
 import { ImportError, importFile, type ImportOptions, type Imported } from './import/importFile'
@@ -383,8 +385,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
    * into view once it's drawn.
    */
   const toolNext = useRef<string | null>(null)
-  /** The redaction-check task page: the check opens once its pages are in (#209). */
-  const checkNext = useRef(false)
+  /** A task page's report, opened once its pages are in (#209, #210). */
+  const reportNext = useRef<'leaks' | 'hidden' | null>(null)
   /**
    * Last visit's document, offered until it's restored or discarded; `pending`
    * until we've looked. Nothing is saved meanwhile, so the empty document
@@ -709,7 +711,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           const first = pageIds[0]
           return current.ids.length > 0 || !first ? current : { ids: [first], anchor: first }
         })
-        if (ready && CHECK_READY[ready]) checkNext.current = true
+        reportNext.current = (ready && CHECK_READY[ready]?.report) ?? null
         const tool = ready && TOOL_READY[ready]
         if (tool) {
           toolNext.current = tool.button
@@ -2001,11 +2003,27 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     checkPages()
     setLeakOpen(true)
   }, [checkPages])
+  // What the files carry besides what shows (#210): from the More menu, or
+  // the remove-metadata task page.
+  const [hiddenOpen, setHiddenOpen] = useState(false)
+  const inspectPdf = useCallback<InspectPdf>(async (bytesId) => {
+    const { inspectPdf: inspect } = await import('./import/hiddenData')
+    return inspect(assetStore.get(bytesId))
+  }, [])
+  const bytesOf = useCallback((bytesId: string) => assetStore.get(bytesId), [])
+  const hidden = useHiddenData(inspectPdf, bytesOf)
+  const startHidden = hidden.start
+  const showHidden = useCallback(() => {
+    startHidden(hiddenFiles(pages, assets))
+    setHiddenOpen(true)
+  }, [assets, pages, startHidden])
   useEffect(() => {
-    if (!checkNext.current || pages.length === 0) return
-    checkNext.current = false
-    showLeaks()
-  }, [pages, showLeaks])
+    const report = reportNext.current
+    if (!report || pages.length === 0) return
+    reportNext.current = null
+    if (report === 'leaks') showLeaks()
+    else showHidden()
+  }, [pages, showHidden, showLeaks])
 
   const workspace = pages.length > 0 || importing !== null
 
@@ -2041,6 +2059,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       onKeepWork={onKeepWork}
       onShowSent={showSent}
       onCheckLeaks={showLeaks}
+      onShowHidden={showHidden}
       busy={importing !== null || straightening || autoCropping || rotating}
       onAdd={chooseFiles}
       {...(touch && { onTakePhoto: takePhoto })}
@@ -2081,6 +2100,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       </Header>
       <LeaveConfirm dialog={leaveDialog} why={leaveWhy} onLeave={() => void leave()} />
       <SentDialog dialog={sentDialog} />
+      <HiddenData
+        open={hiddenOpen}
+        onClose={() => {
+          setHiddenOpen(false)
+        }}
+        state={hidden.state}
+        files={hiddenFiles(pages, assets)}
+      />
       <LeakCheck
         open={leakOpen}
         onClose={() => {

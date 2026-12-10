@@ -27,6 +27,8 @@ Only what you see on the pages, and what you chose to add:
 - **Bookmarks,** only if you add them: the section names you type and, with **Bookmark each imported file** on, your files' names.
 - **The title** you gave, "Collated" as the creating tool, and the date (without the time of day).
 
+To see what your own files carry, choose **What's hidden in your files** in the **More** menu. It reads each file on your device and lists what it found besides what shows, such as the author, the software that made it, comments, form fields, attached files, scripts, earlier saved versions, and a photo's camera, time and location, each with what the PDF you export has instead.
+
 ## Your work is kept on this device
 
 So that a reload, a crashed tab or a phone closing the page in the background doesn't lose your work, Collated keeps a copy of the document in your browser's storage on this device as you go: the files, the pages, your settings and the undo history. It never leaves the device, and the password is never part of it. Next time you open Collated it asks **Restore your last document?**: **Restore** brings it back, undo history and all; **Discard** deletes it. If you add files instead, they start a new document, which replaces the saved one.

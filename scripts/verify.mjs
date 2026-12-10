@@ -6877,6 +6877,113 @@ for (const viewport of [
   await context.close()
 }
 
+// 68. What's hidden in your files (#210): a PDF and a phone photo from the
+//     remove-metadata task page, on a 1280px screen, open the report by
+//     itself; it lists the PDF's author, attachment, script and earlier
+//     version and the photo's camera and location, each with what the PDF
+//     has instead, and axe is clean. The saved PDF really has none of them:
+//     no author or XMP, Collated as its maker, no names tree, form, comment,
+//     and no EXIF in the photo's JPEG. By touch on a 375px and a 390px phone
+//     the report opens from More, its Close is 44px tall and nothing scrolls
+//     sideways.
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(phone ? URL_ROOT : `${URL_ROOT}?task=remove-pdf-metadata`, {
+    waitUntil: 'networkidle',
+  })
+  await p.setInputFiles('[data-testid="file-input"]', [
+    join(fixtures, 'hidden.pdf'),
+    join(fixtures, 'photo-gps.jpg'),
+  ])
+  await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+  if (phone) {
+    await p.getByRole('button', { name: 'More' }).first().tap()
+    await p.getByRole('button', { name: 'What’s hidden in your files' }).tap()
+  }
+  const report = p.getByRole('dialog', { name: 'What’s hidden in your files' })
+  await report.waitFor({ timeout: 30_000 })
+  await p.waitForFunction(
+    () =>
+      /^(Nothing|Found|Some)/.test(
+        document.querySelector('[data-hidden-summary]')?.textContent ?? '',
+      ),
+    null,
+    { timeout: 60_000 },
+  )
+  const said = await report.innerText()
+  check(
+    said.includes('Found hidden details in 2 of 2 files.') &&
+      said.includes('Author: Jordan Rivera') &&
+      said.includes('Attached files: figures.csv') &&
+      said.includes('Scripts: JavaScript that runs in some viewers') &&
+      said.includes('Earlier versions: 1 saved edit') &&
+      said.includes('Comments and markups: 1 comment') &&
+      said.includes('Camera: Pixel 9 Pro') &&
+      said.includes('Location: 51.50128, -0.14189') &&
+      said.includes('In your PDF: Left out.'),
+    `the report lists what the PDF and the photo carry, ${size}`,
+    said,
+  )
+  if (phone) {
+    const close = await report
+      .getByRole('button', { name: 'Close' })
+      .evaluate((b) => Math.round(b.getBoundingClientRect().height))
+    check(close >= 44, `the report's Close is at least 44px tall by touch, ${size}`, String(close))
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `the report doesn't scroll sideways, ${size}`, String(wide))
+    await p.screenshot({ path: join(shots, `hidden-data-${size}.png`) })
+  }
+  await axe(p, `what's hidden in your files, ${size}`)
+  await tap(report.getByRole('button', { name: 'Close' }))
+  if (!phone) {
+    await tap(exportMenu(p))
+    const panel = p.getByRole('dialog', { name: 'Export options' })
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(panel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const saved = await PDFDocument.load(readFileSync(await download.path()), {
+      updateMetadata: false,
+    })
+    const jpegs = saved.context
+      .enumerateIndirectObjects()
+      .map(([, o]) => o)
+      .filter((o) => String(o.dict?.get(PDFName.of('Filter'))) === '/DCTDecode')
+    const exif = jpegs.some((o) => Buffer.from(o.contents).includes('Exif'))
+    // An empty Annots array is no comment.
+    const annots = saved
+      .getPages()
+      .some((pg) => (pg.node.lookup(PDFName.of('Annots'))?.size() ?? 0) > 0)
+    check(
+      saved.getAuthor() === undefined &&
+        saved.getSubject() === undefined &&
+        saved.getCreator() === 'Collated' &&
+        !saved.catalog.get(PDFName.of('Metadata')) &&
+        !saved.catalog.get(PDFName.of('Names')) &&
+        !saved.catalog.get(PDFName.of('AcroForm')) &&
+        !annots &&
+        jpegs.length === 1 &&
+        !exif,
+      'the saved PDF has no author, XMP, attachments, scripts, form, comments or photo EXIF',
+      JSON.stringify({
+        author: saved.getAuthor(),
+        creator: saved.getCreator(),
+        annots,
+        jpegs: jpegs.length,
+        exif,
+      }),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()

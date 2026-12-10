@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- What's hidden in your files, in the More menu and on the Remove hidden data page, lists what each file you add carries besides what shows: the author, the software that made it, dates, comments, form fields, attached files, scripts, earlier saved versions, and a photo's camera, time and location. Next to each it says what the PDF you export has instead. It reads your files on your device and sends nothing (#210).
 - Check for hidden text, in the More menu and on a new redaction checker page, finds text your PDF pages still hold where nobody can see it: under a black box, in the page’s colour, or marked to redact but never removed. It lists what it found page by page, and Black out what was found removes it all from your PDF. It runs on your device and sends nothing (#209).
 - An accessibility statement says what Collated aims for (WCAG 2.2 AA), what is tested on every change, what still falls short, such as untagged PDFs, and how to report a problem. A Who makes Collated page says who is behind it, why and how to get in touch. Both are in the guide and the footer (#206).
 - An llms.txt file tells AI search tools what Collated is: every tool with its page, the guide, and how your files stay on your device and what is counted. It's built from the tool pages and the guide, so it stays up to date (#207).
