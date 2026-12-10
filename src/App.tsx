@@ -67,6 +67,7 @@ import { ShareConfirm } from './components/ShareConfirm'
 import { ScanCamera } from './components/ScanCamera'
 import { canScan } from './lib/camera'
 import { taskFrom, type Task } from './components/tasks'
+import { EXPORT_READY, SETTINGS_READY, TOOL_READY } from './state/taskReady'
 import { APP_URL } from './components/links'
 import { SheetInspector, type SheetActions } from './components/SheetInspector'
 import { BlankInspector, type BlankActions } from './components/BlankInspector'
@@ -367,8 +368,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     setTask(null)
     deps.forgetTask()
   }, [deps])
-  /** Sign a PDF: bring the first page's Sign button into view once it's drawn. */
-  const signNext = useRef(false)
+  /**
+   * Sign or black out (#120, #186): the first page's button for it, brought
+   * into view once it's drawn.
+   */
+  const toolNext = useRef<string | null>(null)
   /**
    * Last visit's document, offered until it's restored or discarded; `pending`
    * until we've looked. Nothing is saved meanwhile, so the empty document
@@ -396,11 +400,13 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   // The inspector scrolls on its own; a newly selected page starts at its top.
   const rail = useRef<HTMLElement>(null)
   const { pages, assets, settings } = doc
-  /** Read when files come in for Compress a PDF (#120), without remaking addFiles. */
-  const quality = useRef(settings.quality)
+  /** Read when files come in for a task (#120, #186), without remaking addFiles. */
+  const settingsNow = useRef(settings)
+  /** Settings a task page set, with the value each had before (#186). */
+  const taskSet = useRef(new Map<string, { was: unknown; set: unknown }>())
   useEffect(() => {
-    quality.current = settings.quality
-  }, [settings.quality])
+    settingsNow.current = settings
+  }, [settings])
   // Undo can remove selected pages; those simply drop out of the selection.
   const selection = useMemo(() => keepExisting(pages, rawSelection), [pages, rawSelection])
   const group = selection.ids.length > 1
@@ -487,8 +493,15 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [sheet])
   const selected = pages[selectedIndex]
 
+  // A task page's settings (#186) are for this visit's work: what was stored
+  // before is what's remembered, until the person changes the setting.
   useEffect(() => {
-    saveSettings(deps.storage, settings)
+    const stored: Record<string, unknown> = { ...settings }
+    for (const [key, { was, set }] of taskSet.current) {
+      if (stored[key] === set) stored[key] = was
+      else taskSet.current.delete(key)
+    }
+    saveSettings(deps.storage, stored as unknown as Settings)
   }, [deps.storage, settings])
 
   // Once there's something to export, load the export code, so a deploy while
@@ -651,26 +664,42 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         // the add doesn't leave it half undone.
         ready = taskRef.current?.ready
         forgetTask()
-        if (ready === 'small' && quality.current !== 'small') {
-          act({ type: 'setSettings', patch: { quality: 'small' } })
-          notify(
-            'Image quality is set to Small, so the PDF comes out smaller. You can change it in Export options.',
+        const patch = ready && SETTINGS_READY[ready]
+        if (
+          patch &&
+          Object.entries(patch.patch).some(
+            ([k, v]) => settingsNow.current[k as keyof Settings] !== v,
           )
+        ) {
+          for (const [key, set] of Object.entries(patch.patch)) {
+            taskSet.current.set(key, {
+              was: taskSet.current.get(key)?.was ?? settingsNow.current[key as keyof Settings],
+              set,
+            })
+          }
+          act({ type: 'setSettings', patch: patch.patch })
+          notify(patch.note)
+        }
+        const exportPatch = ready && EXPORT_READY[ready]
+        if (exportPatch) {
+          setSplit((was) => exportPatch.patch(was))
+          notify(exportPatch.note)
         }
         act({ type: 'addPages', assets: tagged, pageIds, corners: cropped })
         setSelection((current) => {
           const first = pageIds[0]
           return current.ids.length > 0 || !first ? current : { ids: [first], anchor: first }
         })
-        if (ready === 'sign') {
-          signNext.current = true
+        const tool = ready && TOOL_READY[ready]
+        if (tool) {
+          toolNext.current = tool.button
           // Read now: the import may have taken a while (a turned tablet).
           if (
             pageIds[0] &&
             typeof window.matchMedia === 'function' &&
             window.matchMedia(NARROW).matches
           ) {
-            sheetFocus.current = '[data-sign-start]'
+            sheetFocus.current = tool.button
             setSheetFor(pageIds[0])
           }
         }
@@ -679,7 +708,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       setStatus(
         [
           added.length > 0 && `Added ${plural(added.length, 'page')}.`,
-          ready === 'sign' && 'Choose Sign this page to sign it, or select another page first.',
+          ready && TOOL_READY[ready]?.status,
           failed.length > 0 && `${plural(failed.length, 'file')} could not be added.`,
         ]
           .filter(Boolean)
@@ -1899,15 +1928,16 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     [act, announce, duplex, notify, orderScope],
   )
 
-  // Sign a PDF (#120): the first page is selected as it comes in; its Sign
-  // button is brought into view and focused (below lg, in the page tools'
-  // sheet, which opens for it as the pages come in).
+  // Sign or black out (#120, #186): the first page is selected as it comes
+  // in; its button for the tool is brought into view and focused (below lg,
+  // in the page tools' sheet, which opens for it as the pages come in).
   useEffect(() => {
-    // Once, with the pages just added: when the panel shows no Sign button
+    // Once, with the pages just added: when the panel shows no such button
     // (several pages selected), nothing moves.
-    if (!signNext.current) return
-    signNext.current = false
-    const button = rail.current?.querySelector<HTMLElement>('[data-sign-start]')
+    const selector = toolNext.current
+    if (!selector) return
+    toolNext.current = null
+    const button = rail.current?.querySelector<HTMLElement>(selector)
     if (!button) return
     button.scrollIntoView({ block: 'center' })
     button.focus({ preventScroll: true })

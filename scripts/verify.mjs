@@ -5036,7 +5036,7 @@ await context.close()
   await phone.close()
 }
 
-// 47. Task pages (#120), by touch on a 390px phone: six static pages, each
+// 47. Task pages (#120), by touch on a 390px phone: the static pages, each
 //     with its own title, canonical URL and one h1, fitting the screen, in the
 //     sitemap and the footer; their button picks files and opens the app on
 //     them with the task ready (#185): Sign a PDF focuses the Sign button,
@@ -6142,7 +6142,59 @@ for (const [label, viewport] of [
   await slow.context.close()
 }
 
+// 58. More task pages (#186), by touch on a 390px phone: each page's button
+//     picks a file and the app opens on it with its tool ready. Black out
+//     focuses the first page's Black out button; the others choose their
+//     export option and say so.
+{
+  const cases = [
+    ['redact-pdf', null, null],
+    ['pdf-to-jpg', 'radio', 'JPG'],
+    ['split-pdf', 'radio', 'Split by page ranges'],
+    ['pdf-booklet', 'radio', 'Booklet'],
+    ['ocr-pdf', 'checkbox', 'Make text searchable (OCR)'],
+    ['pdf-to-pdfa', 'checkbox', 'PDF/A, for archiving'],
+  ]
+  for (const [slug, role, name] of cases) {
+    const { context: phone, page: p } = await open({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    })
+    await p.goto(`${URL_ROOT}${slug}/`, { waitUntil: 'networkidle' })
+    const [chooser] = await Promise.all([
+      p.waitForEvent('filechooser'),
+      p.locator('[data-task-drop]').first().tap(),
+    ])
+    await chooser.setFiles([join(fixtures, 'quad-3pages.pdf')])
+    await p.waitForSelector('ol[aria-label="3 pages"]', { timeout: 20_000 })
+    if (role === null) {
+      await p.waitForFunction(() => document.activeElement?.hasAttribute('data-redact-start'))
+      const box = await p.locator('[data-redact-start]').boundingBox()
+      check(
+        box !== null && box.y >= 0 && box.y + box.height <= 844,
+        'Black out a PDF: the first page’s Black out button is focused and on screen',
+        JSON.stringify(box),
+      )
+      await p.locator('[data-redact-start]').tap()
+      await p.getByRole('dialog').first().waitFor()
+      ok('Black out part of the page opens by touch')
+    } else {
+      await p.getByRole('alert').first().waitFor()
+      await exportMenu(p).tap()
+      const option = p.getByRole('dialog', { name: 'Export options' }).getByRole(role, { name })
+      check(
+        await option.isChecked(),
+        `/${slug}/: ${name} is chosen in Export, and a notice says so`,
+      )
+      await p.keyboard.press('Escape')
+    }
+    await phone.close()
+  }
+}
+
 checkSameOrigin()
+
 await browser.close()
 server.close()
 

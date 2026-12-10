@@ -320,6 +320,7 @@ export const Inspector = ({
         <div className="flex flex-wrap gap-2" role="group" aria-labelledby={`${id}-redact`}>
           <Button
             ref={redactButton}
+            data-redact-start
             className="flex-1"
             onClick={() => {
               setRedacting(true)
