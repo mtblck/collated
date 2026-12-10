@@ -2547,6 +2547,90 @@ describe('App', () => {
     })
   })
 
+  describe('save the text (#214)', () => {
+    const textDeps = (words: string) => ({
+      pdfToText: vi.fn<AppDeps['pdfToText']>(() => Promise.resolve(words)),
+      canShare: vi.fn<AppDeps['canShare']>(() => true),
+      share: vi.fn<AppDeps['share']>(() => Promise.resolve()),
+    })
+
+    it('reads every picture page, leaves out what’s added to pages, and saves a .txt', async () => {
+      const text = textDeps('Hello\n')
+      const { user, deps, upload } = setup(text)
+      await upload('a.jpg', 'b.jpg')
+      await screen.findByRole('list', { name: '2 pages' })
+      await user.click(await findExportMenu())
+      await user.type(screen.getByLabelText('Title & filename'), 'Notes')
+      await user.click(screen.getByRole('radio', { name: 'TXT', hidden: true }))
+      // One file of words: no split, quality, page numbers, watermark, password or OCR switch.
+      expect(
+        screen.queryByRole('radio', { name: 'Split by page ranges', hidden: true }),
+      ).not.toBeInTheDocument()
+      expect(screen.queryByRole('radio', { name: /^Small/, hidden: true })).toBeNull()
+      expect(screen.queryByRole('checkbox', { name: 'Page numbers', hidden: true })).toBeNull()
+      expect(screen.queryByRole('checkbox', { name: 'Watermark', hidden: true })).toBeNull()
+      expect(screen.queryByLabelText('Password to open')).not.toBeInTheDocument()
+      expect(screen.queryByRole('checkbox', { name: /OCR/, hidden: true })).toBeNull()
+      expect(screen.getByLabelText('Language of the text')).toBeInTheDocument()
+      expect(exportMenu()).toHaveAccessibleName('Export · text file, options')
+      await user.click(screen.getByRole('button', { name: 'Export text', hidden: true }))
+      await waitFor(() => {
+        expect(deps.download).toHaveBeenCalledWith(expect.any(File), 'Notes.txt')
+      })
+      // Both pictures read, though the OCR switch is off.
+      expect(deps.recognizeText).toHaveBeenCalledTimes(2)
+      const [doc, , options] =
+        (deps.exportPdf ? vi.mocked(deps.exportPdf).mock.calls[0] : undefined) ?? []
+      expect(doc?.settings).toMatchObject({
+        ocr: true,
+        pdfa: false,
+        watermark: { show: false },
+        pageNumbers: { show: false },
+      })
+      expect(Object.keys(options?.text ?? {})).toHaveLength(2)
+      expect(text.pdfToText).toHaveBeenCalledOnce()
+      const [saved] = (deps.download ? vi.mocked(deps.download).mock.calls[0] : undefined) ?? []
+      expect(await saved?.text()).toBe('Hello\n')
+      expect(status()).toHaveTextContent('Saved Notes.txt (6 B).')
+    })
+
+    it('says so, and saves nothing, when there are no words', async () => {
+      const { user, deps, upload } = setup(textDeps(''))
+      await upload('a.jpg')
+      await screen.findByRole('list', { name: '1 page' })
+      await user.click(await findExportMenu())
+      await user.click(screen.getByRole('radio', { name: 'TXT', hidden: true }))
+      await user.click(screen.getByRole('button', { name: 'Export text', hidden: true }))
+      expect(await screen.findByText(/No text was found on this page/)).toBeInTheDocument()
+      expect(deps.download).not.toHaveBeenCalled()
+    })
+
+    it('on a phone, offers the share sheet for the text file', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(pointer: coarse)',
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }))
+      try {
+        const text = textDeps('Hi\n')
+        const { user, deps, upload } = setup(text)
+        await upload('a.jpg')
+        await screen.findByRole('list', { name: '1 page' })
+        await user.click(await findExportMenu())
+        await user.type(screen.getByLabelText('Title & filename'), 'Memo')
+        await user.click(screen.getByRole('radio', { name: 'TXT', hidden: true }))
+        await user.click(screen.getByRole('button', { name: 'Export text', hidden: true }))
+        const dialog = await screen.findByRole('dialog', { name: 'Text file ready' })
+        expect(dialog).toHaveAccessibleDescription(/save to Files/)
+        await user.click(within(dialog).getByRole('button', { name: 'Share…' }))
+        expect(text.share.mock.calls[0]?.[0].map((f) => f.name)).toEqual(['Memo.txt'])
+        expect(deps.download).not.toHaveBeenCalled()
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+  })
+
   describe('focus and announcements', () => {
     it('moves focus to the next page (else the previous) after removing one', async () => {
       const { user, upload } = setup()

@@ -4372,8 +4372,8 @@ await context.close()
     .locator('input[name$="-format"]')
     .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
   check(
-    targets.length === 3 && targets.every((h) => h >= 44),
-    'PDF / JPG / PNG are 44px touch targets on a phone',
+    targets.length === 4 && targets.every((h) => h >= 44),
+    'PDF / JPG / PNG / TXT are 44px touch targets on a phone',
     targets.join(', '),
   )
   check(
@@ -7238,6 +7238,98 @@ for (const viewport of [
       text.includes('PAID') && images >= 2,
       'the saved PDF has the stamp as text and the picture as an image',
       JSON.stringify({ text: text.trim().slice(0, 80), images }),
+    )
+  }
+  await context.close()
+}
+
+// 72. PDF to text (#214): by touch on a 375px and a 390px phone, and on a
+//     1280px screen, TXT in the export options makes one .txt of a PDF
+//     page's own words and a picture page read by OCR, in page order; the
+//     options hide what only a PDF has, every format is 44px by touch,
+//     nothing scrolls sideways and axe is clean. Phones get the share sheet.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.addInitScript(() => {
+    window.__sharedText = null
+    navigator.canShare = (data) => Array.isArray(data?.files)
+    navigator.share = async (data) => {
+      window.__sharedText = await Promise.all(
+        data.files.map(async (f) => ({ name: f.name, type: f.type, text: await f.text() })),
+      )
+    }
+  })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [
+    join(fixtures, 'hidden.pdf'),
+    join(fixtures, 'text-letter-cw0.png'),
+  ])
+  await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+  await tap(exportMenu(p))
+  const panel = p.getByRole('dialog', { name: 'Export options' })
+  await tap(panel.getByRole('radio', { name: 'TXT' }))
+  const shown = {
+    password: await panel.getByLabel('Password to open').count(),
+    numbers: await panel.getByRole('checkbox', { name: 'Page numbers' }).count(),
+    language: await panel.getByLabel('Language of the text').count(),
+  }
+  check(
+    shown.password === 0 && shown.numbers === 0 && shown.language === 1,
+    `TXT hides the PDF-only options and asks the OCR language, ${size}`,
+    JSON.stringify(shown),
+  )
+  if (phone) {
+    const targets = await panel
+      .locator('input[name$="-format"]')
+      .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
+    check(
+      targets.length === 4 && targets.every((h) => h >= 44),
+      `every export format is a 44px touch target, ${size}`,
+      targets.join(', '),
+    )
+  }
+  check(
+    await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    `nothing scrolls sideways with TXT chosen, ${size}`,
+  )
+  await p.screenshot({ path: join(shots, `text-options-${size}.png`) })
+  await axe(p, `export options set to TXT, ${size}`)
+  const wanted = (text) =>
+    /Quarterly report/.test(text) &&
+    /Thank you for your order/.test(text.replace(/\s+/g, ' ')) &&
+    text.indexOf('Quarterly') < text.indexOf('Thank')
+  if (phone) {
+    await tap(panel.getByRole('button', { name: 'Export text' }))
+    const ready = p.getByRole('dialog', { name: 'Text file ready' })
+    await ready.waitFor({ timeout: 120_000 })
+    await axe(p, `text file ready to share, ${size}`)
+    await tap(ready.getByRole('button', { name: 'Share…' }))
+    await p.waitForFunction(() => window.__sharedText !== null, null, { timeout: 10_000 })
+    const [shared] = await p.evaluate(() => window.__sharedText)
+    check(
+      /^scans-\d{4}-\d\d-\d\d\.txt$/.test(shared?.name ?? '') &&
+        shared?.type.startsWith('text/plain') &&
+        wanted(shared?.text ?? ''),
+      `the share sheet gets one .txt with the PDF's words and the OCR'd page, ${size}`,
+      JSON.stringify({ ...shared, text: shared?.text.slice(0, 120) }),
+    )
+  } else {
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 120_000 }),
+      tap(panel.getByRole('button', { name: 'Export text' })),
+    ])
+    const text = readFileSync(await download.path(), 'utf8')
+    check(
+      /\.txt$/.test(download.suggestedFilename()) && wanted(text),
+      'the download is one .txt with the PDF page’s words, then the picture page’s',
+      JSON.stringify(text.slice(0, 160)),
     )
   }
   await context.close()

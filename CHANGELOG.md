@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Export can save the words alone as a text file: choose TXT under Save as. Pages that are only pictures are read on your device, blacked-out text stays out, and on a phone you can share the file straight to another app (#214).
 - Fill and sign can stamp a page: Approved, Draft, Paid, Copy, Confidential or your own words, in a frame, with today's date if you like. It can also put any picture on a page, such as a logo, sized and turned like a signature. Only the picture's pixels are kept (#213).
 - Export options can add a header and footer: text at the top or bottom of every page, left, centre or right, with the page's number, the page count, the date or the file's name filled in. Bates numbers stamp every page with a prefix and a zero-padded number, such as ABC000001, and carry on across the files of a split. Neither is kept for your next document (#212).
 - Export options can give your PDF an author, subject and keywords, under Author, subject and keywords below the title. PDF readers show them in the document's properties. Left empty, the PDF says nothing, and they aren't kept for your next document (#211).

@@ -2,21 +2,24 @@ import { useEffect, useId, useRef } from 'react'
 import { Button } from './controls'
 
 /**
- * Offers a phone's share sheet for images just exported (#117), where
+ * Offers a phone's share sheet for images (#117) or text (#214) just exported, where
  * "Save to Photos" or a chat app is usually where they're going. The share
  * sheet only opens from a tap, and the export took longer than a tap lasts,
  * so this asks for one. Download stays for a file instead.
  */
 export const SaveImages = ({
   what,
+  text = false,
   downloadLabel,
   shareFailed,
   onShare,
   onDownload,
   onDismiss,
 }: {
-  /** "3 JPGs", "1 PNG". */
+  /** "3 JPGs", "1 PNG", "Text file". */
   what: string
+  /** One text file, not pictures: it goes to Files or a chat, not Photos. */
+  text?: boolean
   /** "Download ZIP", "Download". */
   downloadLabel: string
   /** Sharing didn't work: say so and offer only Download. */
@@ -55,9 +58,13 @@ export const SaveImages = ({
           {what} ready
         </h2>
         <p id={`${id}-help`} className="text-sm text-ink-muted">
-          {shareFailed
-            ? 'Sharing didn’t work on this device. Download them as a file instead.'
-            : 'Share them to save to your photos or send them on, or download them as a file.'}
+          {text
+            ? shareFailed
+              ? 'Sharing didn’t work on this device. Download it instead.'
+              : 'Share it to save to Files or send it on, or download it.'
+            : shareFailed
+              ? 'Sharing didn’t work on this device. Download them as a file instead.'
+              : 'Share them to save to your photos or send them on, or download them as a file.'}
         </p>
         <div className="flex flex-wrap justify-end gap-2">
           <Button
