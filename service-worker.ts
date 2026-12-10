@@ -19,12 +19,13 @@ const ON_DEMAND = [
   /^assets\/libheif-/,
   /^assets\/tiff\.worker-/,
 ]
-/** Neither: source maps, licence texts (linked, never needed offline), robots.txt, the sitemap, the share-preview picture (#181). */
+/** Neither: source maps, licence texts (linked, never needed offline), robots.txt, the sitemap, llms.txt (#207), the share-preview picture (#181). */
 const SKIP = [
   /\.map$/,
   /^licenses\//,
   /^robots\.txt$/,
   /^sitemap\.xml$/,
+  /^llms\.txt$/,
   /^sw\.js$/,
   /^og-image\.png$/,
 ]

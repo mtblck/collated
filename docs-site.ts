@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import type { Plugin } from 'vite'
 import {
   APP_URL,
+  CHECK_URL,
   DOCS_URL,
   FOOTER,
   ORIGIN,
@@ -221,12 +222,12 @@ const siteHeader = ({ docs = false, tools = false }: { docs?: boolean; tools?: b
     createElement(SiteRow, { static: true, home: false, docs, tools }),
   )}</header>`
 
-/** Renders one page's HTML; `css` is the app stylesheet's URL, `fonts` the faces to preload. */
-export const renderPage = (
-  spec: PageSpec,
-  css: string,
-  fonts: readonly string[] = [],
-): RenderedPage => {
+/**
+ * A docs page's Markdown, its title (its own `#` heading) and its first
+ * sentence-like paragraph as plain text: the page's description, and its line
+ * in llms.txt (#207).
+ */
+const pageText = (spec: PageSpec) => {
   const markdown = stripFrontmatter(readFileSync(join(ROOT, 'docs', spec.source), 'utf8'))
   const title = /^# (.+)$/m.exec(markdown)?.[1]?.trim() ?? spec.label
   const description =
@@ -240,6 +241,16 @@ export const renderPage = (
       ?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`]/g, '')
       .replace(/\s+/g, ' ') ?? `${spec.label}: Collated documentation.`
+  return { markdown, title, description }
+}
+
+/** Renders one page's HTML; `css` is the app stylesheet's URL, `fonts` the faces to preload. */
+export const renderPage = (
+  spec: PageSpec,
+  css: string,
+  fonts: readonly string[] = [],
+): RenderedPage => {
+  const { markdown, title, description } = pageText(spec)
 
   const usedIds = new Set(['main'])
   const marked = new Marked({
@@ -572,6 +583,64 @@ ${urls.map((url) => `  <url><loc>${ORIGIN}${url}</loc></url>`).join('\n')}
 }
 
 /**
+ * /llms.txt (#207, llmstxt.org): what Collated is and does, for AI search
+ * tools, built from TASKS and PAGES like the sitemap, never kept by hand.
+ * One line per tool under its All tools group, then the guide and the
+ * notices, each with its own page's first sentence.
+ */
+export const llmsTxt = () => {
+  // The guide's own contents list says what each guide page is for, better
+  // than a page's first sentence: "- [Keyboard](guide/keyboard.md): every shortcut."
+  const contents = new Map(
+    [
+      ...readFileSync(join(ROOT, 'docs', 'guide.md'), 'utf8').matchAll(
+        /^- \[[^\]]+\]\(([^)]+\.md)\): (.+)$/gm,
+      ),
+    ].map(([, source = '', about = '']) => [
+      source,
+      about.charAt(0).toUpperCase() + about.slice(1),
+    ]),
+  )
+  const line = (title: string, url: string, about: string) =>
+    `- [${title}](${ORIGIN}${url}): ${about}`
+  const tools = TOOL_GROUPS.map((group) =>
+    [
+      `## ${group.label}`,
+      '',
+      ...TASKS.filter((t) => t.group === group.id).map((t) =>
+        line(t.heading, taskUrl(t), t.summary),
+      ),
+    ].join('\n'),
+  )
+  const docs = (['Guide', 'Legal'] as const).map((group) =>
+    [
+      `## ${group === 'Guide' ? 'Guide' : 'Privacy and terms'}`,
+      '',
+      ...PAGES.filter((p) => p.group === group).map((p) => {
+        const { title, description } = pageText(p)
+        // Every guide page is in the guide's contents (and says what it's for there).
+        const about = contents.get(p.source)
+        if (group === 'Guide' && p.url !== DOCS_URL && !about) {
+          throw new Error(`docs-site: guide.md's contents have no line for ${p.source}`)
+        }
+        return line(title, p.url, about ?? clip(description))
+      }),
+    ].join('\n'),
+  )
+  return `# Collated
+
+> Collated is a free, open-source PDF tool that works in the web browser: it turns photos, scans and PDFs into one PDF, and converts, organises, scans, signs, blacks out, protects and prints them. Files are never uploaded.
+
+- **Files stay on the device.** Everything is done in the browser; nothing you add is uploaded, and the page may only connect to its own site. There is no account and no cookie, it costs nothing, and once loaded it works offline. [Check it yourself](${ORIGIN}${CHECK_URL}) shows how to see this in your own browser.
+- **What is counted, and why.** Page views and visits (Vercel Web Analytics records the page, the referring site, the browser, the device type and the city, with no cookie), and which features are used, by name only, such as "a PDF saved", to learn whether people use Collated and what to work on next. Never files, their names, the words in them, settings or anything typed. See [what we count, and why](${ORIGIN}${PRIVACY_URL}#what-we-count-and-why).
+- **Open source.** MIT licence, [source on GitHub](${SOURCE_URL}). Made by Matt Black.
+- **Use it:** [${ORIGIN}${APP_URL}](${ORIGIN}${APP_URL}), or [All tools](${ORIGIN}${TOOLS_URL}) to find a job.
+
+${[...tools, ...docs].join('\n\n')}
+`
+}
+
+/**
  * A static page's own script as one classic file, as service-worker.ts
  * builds sw.js: the task pages' drop zone (#185, src/taskDrop.ts, which shares
  * the inbox's names with the app, sw/routes.ts) and All tools' search (#203).
@@ -663,6 +732,11 @@ export const docsSite = (base: string): Plugin => {
           }, next)
           return
         }
+        if (path === `${base}llms.txt`) {
+          res.setHeader('Content-Type', 'text/plain; charset=utf-8')
+          res.end(llmsTxt())
+          return
+        }
         if (path === `${base}sitemap.xml`) {
           res.setHeader('Content-Type', 'application/xml; charset=utf-8')
           res.end(sitemap())
@@ -732,6 +806,7 @@ export const docsSite = (base: string): Plugin => {
       })
       this.emitFile({ type: 'asset', fileName: '404.html', source: renderNotFound(cssUrl, fonts) })
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() })
+      this.emitFile({ type: 'asset', fileName: 'llms.txt', source: llmsTxt() })
       this.emitFile({ type: 'asset', fileName: 'task-drop.js', source: await buildTaskDrop() })
       this.emitFile({ type: 'asset', fileName: 'tool-search.js', source: await buildToolSearch() })
       this.emitFile({ type: 'asset', fileName: 'peepless.js', source: readFileSync(PEEPLESS_JS) })
