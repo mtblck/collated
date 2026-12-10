@@ -354,14 +354,17 @@ const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidg
     const path = parts.slice(0, i + 1).join('.')
     let group = form.groups.get(path)
     if (!group) {
-      const dict = out.context.obj({ T: PDFString.of(parts[i] ?? ''), Kids: [] })
+      const dict = out.context.obj({ T: PDFHexString.fromText(parts[i] ?? ''), Kids: [] })
       group = { dict, ref: out.context.register(dict) }
       attach(dict, group.ref)
       form.groups.set(path, group)
     }
     parent = group
   }
-  const dict = out.context.obj({ T: PDFString.of(parts[parts.length - 1] ?? ''), Kids: [] })
+  const dict = out.context.obj({
+    T: PDFHexString.fromText(parts[parts.length - 1] ?? ''),
+    Kids: [],
+  })
   for (const key of FIELD_KEYS) {
     if (key === 'DA') continue
     const value = kept.field.get(key)
@@ -469,7 +472,7 @@ export const keepFields = (
     // Readers (pdf.js among them) take a field's description from its widget too.
     const tu = lookup(src, widget.field.get('TU'))
     if (tu instanceof PDFString || tu instanceof PDFHexString) {
-      dict.set(PDFName.of('TU'), PDFString.of(tu.decodeText()))
+      dict.set(PDFName.of('TU'), PDFHexString.fromText(tu.decodeText()))
     }
     const ref = out.context.register(dict)
     field.dict.lookup(PDFName.of('Kids'), PDFArray).push(ref)

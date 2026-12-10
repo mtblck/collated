@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber } from '@cantoo/pdf-lib'
+import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber } from '@cantoo/pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { buildPdf, type BuildInput } from '../core/pdf'
 import { freeName, scaledDA } from '../core/formKeep'
@@ -179,6 +179,30 @@ describe('keeping a PDF’s form fillable (#216)', () => {
     const kept = await build(bytes, { size: 'letter', keepForm: true }, pages)
     const flat = await build(bytes, { size: 'letter' }, pages)
     expect(difference(raster(kept), raster(flat))).toBeLessThan(0.005)
+  })
+
+  it('keeps names and descriptions in any script', async () => {
+    const made = await PDFDocument.create()
+    const p = made.addPage([300, 200])
+    const field = made.getForm().createTextField('Фамилия')
+    field.acroField.dict.set(PDFName.of('TU'), PDFHexString.fromText('Ваша фамилия 名前'))
+    field.setText('Ana')
+    field.addToPage(p, { x: 20, y: 20, width: 200, height: 24 })
+    const bytes = await made.save()
+    const kept = await buildPdf(
+      {
+        settings: settings({ size: 'image', keepForm: true }),
+        pages: [page('p1', 'a1')],
+        assets: {
+          a1: asset('a1', { format: 'pdf', bytesId: 'f', pdfPage: 0, width: 300, height: 200 }),
+        },
+      },
+      { getBytes: () => bytes },
+    )
+    const [read] = await fieldsOf(await open(kept))
+    expect(read?.name).toBe('Фамилия')
+    expect(read?.label).toBe('Ваша фамилия 名前')
+    expect(read?.value).toBe('Ana')
   })
 
   it('gives a field from another form a name of its own', () => {
