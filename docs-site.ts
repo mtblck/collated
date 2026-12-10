@@ -301,7 +301,12 @@ export const renderTaskPage = (
   const app = taskAppUrl(task)
   const list = (items: readonly string[]) =>
     items.map((item) => `<li>${escape(item)}</li>`).join('')
-  const others = TASKS.filter((t) => t !== task)
+  const others = task.related
+    .map((slug) => {
+      const other = TASKS.find((t) => t.slug === slug)
+      if (!other || other === task) throw new Error(`${task.slug}: no related task ${slug}`)
+      return other
+    })
     .map(
       (t) =>
         `<li><a class="inline-flex min-h-11 items-center rounded-full border border-rule px-4 text-sm text-ink hover:bg-ink/[0.06]" href="${taskUrl(t)}">${escape(t.heading)}</a></li>`,

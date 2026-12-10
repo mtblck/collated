@@ -15,6 +15,18 @@ export type TaskReady =
   | 'sign'
   /** Image quality goes to Small, which shrinks pictures in PDF pages too. */
   | 'small'
+  /** The first page's Black out button, like sign (#186). */
+  | 'redact'
+  /** Make text searchable goes on. */
+  | 'ocr'
+  /** PDF/A goes on. */
+  | 'pdfa'
+  /** Export saves JPGs. */
+  | 'images'
+  /** Export splits by page ranges. */
+  | 'split'
+  /** Export prints a booklet. */
+  | 'booklet'
 
 export interface Task {
   slug: string
@@ -37,6 +49,8 @@ export interface Task {
   /** The app's drop target while this task is open. */
   drop: string
   ready?: TaskReady
+  /** Slugs of the tasks linked under More tools, most related first. */
+  related: readonly string[]
 }
 
 export const TASKS: readonly Task[] = [
@@ -61,6 +75,7 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'adding-pages', label: 'Adding pages' },
     drop: 'Drop your images here',
+    related: ['heic-to-pdf', 'merge-pdf', 'compress-pdf'],
   },
   {
     slug: 'merge-pdf',
@@ -83,6 +98,7 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'arranging-pages', label: 'Arranging pages' },
     drop: 'Drop the PDFs to merge here',
+    related: ['split-pdf', 'compress-pdf', 'jpg-to-pdf'],
   },
   {
     slug: 'scan-to-pdf',
@@ -106,6 +122,7 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'adding-pages', label: 'Adding pages' },
     drop: 'Scan pages, or drop photos of them here',
     ready: 'scan',
+    related: ['ocr-pdf', 'jpg-to-pdf', 'compress-pdf'],
   },
   {
     slug: 'sign-pdf',
@@ -129,6 +146,7 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'signing', label: 'Filling in and signing a page' },
     drop: 'Drop the PDF to sign here',
     ready: 'sign',
+    related: ['redact-pdf', 'watermark-pdf', 'password-protect-pdf'],
   },
   {
     slug: 'compress-pdf',
@@ -151,6 +169,7 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'exporting', label: 'Exporting' },
     drop: 'Drop the PDF to compress here',
     ready: 'small',
+    related: ['merge-pdf', 'pdf-to-jpg', 'split-pdf'],
   },
   {
     slug: 'heic-to-pdf',
@@ -172,6 +191,196 @@ export const TASKS: readonly Task[] = [
     ],
     guide: { slug: 'adding-pages', label: 'Adding pages' },
     drop: 'Drop your HEIC photos here',
+    related: ['jpg-to-pdf', 'scan-to-pdf', 'compress-pdf'],
+  },
+  {
+    slug: 'pdf-to-jpg',
+    heading: 'PDF to JPG',
+    title: 'PDF to JPG: save PDF pages as images',
+    description:
+      'Turn each page of a PDF into a JPG or PNG image, for forms that won’t take a PDF. Pick the pages and save. In your browser: nothing is uploaded.',
+    lead: 'Save the pages of a PDF as pictures, for an upload form or an app that won’t take a PDF. Each image is the page exactly as the PDF shows it.',
+    action: 'Choose a PDF',
+    steps: [
+      'Choose the PDF, or drop it on the page. Export is set to save JPGs.',
+      'Remove the pages you don’t need, or select just the ones you want and choose Selected pages in Export.',
+      'Choose PNG instead if the pages are mostly text: it keeps every letter sharp, but the files are larger.',
+      'Choose Export. One page saves as a JPG; several come together in one ZIP.',
+    ],
+    notes: [
+      'Images are drawn at up to 300 dpi, set by the image quality in Export.',
+      'On a phone, Share… can put them straight into your photos or another app.',
+      'Photos, scans and other PDFs can go in too, and come out as matching images.',
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF to turn into images here',
+    ready: 'images',
+    related: ['jpg-to-pdf', 'split-pdf', 'compress-pdf'],
+  },
+  {
+    slug: 'split-pdf',
+    heading: 'Split a PDF',
+    title: 'Split a PDF into several files, or pull out pages',
+    description:
+      'Split a PDF by page ranges or every few pages, or save just the pages you pick as a new PDF. Free, in your browser, and nothing is uploaded.',
+    lead: 'Break a long PDF into smaller files, or take out the few pages you need, without uploading it anywhere.',
+    action: 'Choose a PDF to split',
+    steps: [
+      'Choose the PDF, or drop it on the page. Export is set to split by page ranges.',
+      'In Export, type the ranges you want, like 1-3, 4-10, 11-. The line under them says which files you’ll get.',
+      'Or choose Split every few pages for a new file every so many pages.',
+      'Choose Export. Several files come together in one ZIP.',
+    ],
+    notes: [
+      'For a few pages as one PDF, select them and choose Selected pages instead.',
+      'Ranges can overlap and come in any order: 11- runs to the last page.',
+      'Pages from a PDF stay as sharp as the original: their text stays text.',
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF to split here',
+    ready: 'split',
+    related: ['merge-pdf', 'pdf-to-jpg', 'compress-pdf'],
+  },
+  {
+    slug: 'redact-pdf',
+    heading: 'Black out (redact) a PDF',
+    title: 'Redact a PDF: black out text so it’s really gone',
+    description:
+      'Black out account numbers and other private details in a PDF or a scan. What’s under each box is removed, not just covered. Nothing is uploaded.',
+    lead: 'Hide an account number, an ID number or an address before you send a document. Collated removes what’s under each box, so it can’t be copied out from underneath.',
+    action: 'Choose a PDF to black out',
+    steps: [
+      'Choose the PDF, or a photo or scan of the page.',
+      'Select the page and choose Black out part of the page… in the panel.',
+      'Drag a box over each thing to hide. Pinch to zoom in on small print. Choose Apply.',
+      'Do the same on any other page that needs it, then choose Export.',
+    ],
+    notes: [
+      'On a PDF page with a box, the page goes in as a picture, so none of its text can be copied. Turn on Make text searchable to keep the rest searchable.',
+      'Only what’s under a box is removed. A number that appears again elsewhere needs its own box.',
+      'The file you started from isn’t changed.',
+    ],
+    guide: { slug: 'arranging-pages', label: 'Arranging pages' },
+    drop: 'Drop the PDF to black out here',
+    ready: 'redact',
+    related: ['watermark-pdf', 'password-protect-pdf', 'sign-pdf'],
+  },
+  {
+    slug: 'ocr-pdf',
+    heading: 'Make scans searchable (OCR)',
+    title: 'OCR: turn scans and photos into a searchable PDF',
+    description:
+      'Turn photos and scans of documents into a PDF you can search and copy text from. Read on your device, in English and 30 other languages. Nothing is uploaded.',
+    lead: 'Turn photos and scans of letters, receipts and forms into a PDF whose text you can search and copy. The text is read on your device, not on a server.',
+    action: 'Choose scans or photos',
+    steps: [
+      'Choose your scans or photos, or drop them on the page. Make text searchable is turned on.',
+      'Crop each photo to the paper and turn any sideways page the right way up.',
+      'In Export, pick the language the text is written in.',
+      'Choose Export. Each page is read, a few seconds a page, and the text goes into the PDF invisibly, under the picture.',
+    ],
+    notes: [
+      'The first time, it downloads the language’s recognition data, about 2–5 MB, from Collated’s own site.',
+      'Pages from a PDF that already has text keep their own. A PDF that holds only pictures of pages isn’t read yet.',
+      'Recognised text can have mistakes, and anyone with the file can search and copy it.',
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop your scans or photos here',
+    ready: 'ocr',
+    related: ['scan-to-pdf', 'pdf-to-pdfa', 'jpg-to-pdf'],
+  },
+  {
+    slug: 'password-protect-pdf',
+    heading: 'Password-protect a PDF',
+    title: 'Password-protect a PDF: lock it with a password',
+    description:
+      'Lock a PDF with a password, with AES-256 encryption, so only people you tell can open it. In your browser: your files and password aren’t uploaded.',
+    lead: 'Lock a PDF so it opens only with a password, before you email a bank statement or a copy of your passport.',
+    action: 'Choose a PDF to lock',
+    steps: [
+      'Choose the PDF, or the photos and scans to put in it.',
+      'Open Export and type a password under Password to open. Show reveals what you typed.',
+      'Choose Export locked PDF.',
+      'Send the password separately, not in the same email as the file.',
+    ],
+    notes: [
+      'The PDF is encrypted with AES-256, and opens in any PDF reader once the password is given.',
+      'The password isn’t saved anywhere. If you lose it, the file can’t be opened.',
+      'The file’s name and how many pages it has aren’t hidden.',
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF to lock here',
+    related: ['redact-pdf', 'watermark-pdf', 'sign-pdf'],
+  },
+  {
+    slug: 'watermark-pdf',
+    heading: 'Watermark a PDF',
+    title: 'Watermark a PDF or a copy of your ID',
+    description:
+      'Stamp text such as “Copy for Acme Bank only” across a PDF, an ID or a bill, so the copy can’t be reused. Free, in your browser, nothing uploaded.',
+    lead: 'Stamp who a copy is for across your passport, a bill or a payslip, so it can’t be passed off for something else.',
+    action: 'Choose a PDF or photos',
+    steps: [
+      'Choose the PDF, or photos of the document.',
+      'Open Export and type the watermark, like Copy for Acme Bank only. Add date puts today’s date after it.',
+      'Choose where it goes, its size, colour and opacity. The pages show it as it will print.',
+      'Choose Export.',
+    ],
+    notes: [
+      'Burn into image pages draws it into photos and scans, so there’s no clean copy underneath.',
+      'It can go on every page, or only the pages you select.',
+      'Its font covers Latin letters, accents included. Others, such as Cyrillic, can only be burned into image pages.',
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF or photos to watermark here',
+    related: ['redact-pdf', 'password-protect-pdf', 'sign-pdf'],
+  },
+  {
+    slug: 'pdf-booklet',
+    heading: 'Print a PDF as a booklet',
+    title: 'Print a PDF as a booklet you fold and staple',
+    description:
+      'Put a PDF’s pages in booklet order, two to a side, ready to print double-sided, fold and staple. Posters too. In your browser: nothing is uploaded.',
+    lead: 'Turn a PDF into a booklet: pages two to a side, in the order that comes out right when you print both sides, fold the sheets and staple them.',
+    action: 'Choose a PDF',
+    steps: [
+      'Choose the PDF, or drop it on the page. Export is set to print a booklet.',
+      'In Export, under Print as, pick the Paper you’ll print on.',
+      'Choose Export, and print the PDF on both sides, flipping on the short edge.',
+      'Stack the sheets, fold them in half and staple along the fold.',
+    ],
+    notes: [
+      'Blank pages are added at the end to make a multiple of four.',
+      'Each page is shrunk to fit half a sheet: A4 pages on A4 paper come out A5.',
+      'Poster, under Print as, enlarges a page across several sheets instead.',
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF to print as a booklet here',
+    ready: 'booklet',
+    related: ['merge-pdf', 'split-pdf', 'compress-pdf'],
+  },
+  {
+    slug: 'pdf-to-pdfa',
+    heading: 'Convert to PDF/A',
+    title: 'Convert to PDF/A for archiving and court filing',
+    description:
+      'Save PDFs, scans and photos as PDF/A, the archive format courts and records offices ask for. Free, in your browser, and nothing is uploaded.',
+    lead: 'Save documents as PDF/A, the kind of PDF that courts, governments and records offices ask for. It opens and prints the same in any reader, for decades.',
+    action: 'Choose files',
+    steps: [
+      'Choose the PDFs, scans or photos, or drop them on the page. PDF/A is turned on.',
+      'In Export, turn on Make text searchable to keep the words searchable.',
+      'Choose Export PDF/A.',
+    ],
+    notes: [
+      'It makes PDF/A-2b, which is accepted wherever PDF/A is asked for.',
+      'Pages from PDFs you add become pictures of themselves, drawn at about 300 dpi.',
+      'A PDF/A file can’t have a password, because an archive must open without one.',
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the files to convert here',
+    ready: 'pdfa',
+    related: ['ocr-pdf', 'merge-pdf', 'compress-pdf'],
   },
 ]
 

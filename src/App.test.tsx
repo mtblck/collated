@@ -273,6 +273,55 @@ describe('App', () => {
       })
     })
 
+    it('Black out a PDF focuses the first page’s Black out button (#186)', async () => {
+      const { upload } = setup({ task: task('redact-pdf'), forgetTask: vi.fn() })
+      await upload('statement.pdf')
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Black out part of the page…' })).toHaveFocus()
+      })
+      expect(status()).toHaveTextContent('Choose Black out part of the page to hide something')
+    })
+
+    it.each([
+      ['ocr-pdf', 'Make text searchable is on', { ocr: true }],
+      ['pdf-to-pdfa', 'PDF/A is on', { pdfa: true }],
+    ])('%s turns its setting on, and says so (#186)', async (slug, note, saved) => {
+      const { upload, store } = setup({ task: task(slug), forgetTask: vi.fn() })
+      await upload('a.jpg')
+      expect(await screen.findByRole('list', { name: '1 page' })).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(note)
+      await waitFor(() => {
+        expect(JSON.parse(store.get('collated:settings') ?? '{}')).toMatchObject(saved)
+      })
+    })
+
+    it.each([
+      ['pdf-to-jpg', 'JPG', 'Export saves each page as a JPG'],
+      ['split-pdf', 'Split by page ranges', 'Export splits by page ranges'],
+      ['pdf-booklet', 'Booklet', 'Export prints the pages as a booklet'],
+    ])('%s chooses %s in Export, and says so (#186)', async (slug, radio, note) => {
+      const { user, upload } = setup({ task: task(slug), forgetTask: vi.fn() })
+      await upload('a.pdf')
+      expect(await screen.findByRole('list', { name: '3 pages' })).toBeInTheDocument()
+      expect(screen.getByRole('alert')).toHaveTextContent(note)
+      await user.click(await findExportMenu())
+      expect(screen.getByRole('radio', { name: radio, hidden: true })).toBeChecked()
+    })
+
+    it('every related task exists, and none is the task itself (#186)', () => {
+      for (const t of TASKS) {
+        expect(t.related.length, t.slug).toBeGreaterThan(0)
+        expect(new Set(t.related).size).toBe(t.related.length)
+        for (const slug of t.related) {
+          expect(slug).not.toBe(t.slug)
+          expect(
+            TASKS.some((other) => other.slug === slug),
+            `${t.slug} → ${slug}`,
+          ).toBe(true)
+        }
+      }
+    })
+
     it('Scan to PDF puts Scan pages first where it can open, and explains where it can’t', () => {
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: query === '(pointer: coarse)',
