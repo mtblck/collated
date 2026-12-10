@@ -31,3 +31,13 @@ export const HEADER_RULE = 'shadow-[0_1px_0_var(--c-rule)]'
  */
 export const HEADER_STICKY =
   'sticky top-0 z-20 bg-ground pt-[env(safe-area-inset-top)] [&_*]:scroll-mt-[-100dvh]'
+
+/**
+ * The browser's bar colour (`theme-color`, the manifest's too): the header's
+ * --c-ground (index.css) in hex, light and dark, so the bar and the header
+ * meet without a seam (#184). Keep in step with index.css.
+ */
+export const THEME_COLOR = { light: '#e8e9ec', dark: '#121417' } as const
+
+/** The wordmark as a link home on the docs and task pages: a 44 px tap target (#184). */
+export const WORDMARK_LINK = `${WORDMARK} inline-flex min-h-11 items-center`

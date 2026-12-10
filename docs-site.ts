@@ -14,7 +14,13 @@ import {
   SOURCE_URL,
   TERMS_URL,
 } from './src/components/links'
-import { HEADER_ROW, HEADER_RULE, HEADER_STICKY, WORDMARK } from './src/components/brand'
+import {
+  HEADER_ROW,
+  HEADER_RULE,
+  HEADER_STICKY,
+  THEME_COLOR,
+  WORDMARK_LINK,
+} from './src/components/brand'
 import { LandingShell } from './src/components/Chrome'
 import { TASKS, taskAppUrl, taskUrl, type Task } from './src/components/tasks'
 import { appData, jsonLd, jsonText, taskData } from './src/components/structuredData'
@@ -141,6 +147,22 @@ const BUTTON =
 
 const stripFrontmatter = (markdown: string) => markdown.replace(/^---\n[\s\S]*?\n---\n/, '')
 
+/**
+ * A meta description short enough that search results show it whole (#184):
+ * whole sentences up to `max` characters, else the first one cut at a word.
+ */
+export const clip = (text: string, max = 160) => {
+  if (text.length <= max) return text
+  let out = ''
+  for (const sentence of text.match(/[^.!?]+[.!?]+(\s|$)/g) ?? []) {
+    if ((out + sentence).trimEnd().length > max) break
+    out += sentence
+  }
+  if (out.trim()) return out.trim()
+  const cut = text.slice(0, max - 1)
+  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`
+}
+
 /** A docs-relative link target → its site URL, or the file on GitHub. */
 const resolveLink = (from: string, href: string) => {
   if (/^[a-z]+:|^#|^\//i.test(href)) return href
@@ -189,7 +211,7 @@ export const renderPage = (
       )
       ?.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/[*_`]/g, '')
-      .slice(0, 200) ?? `${spec.label}: Collated documentation.`
+      .replace(/\s+/g, ' ') ?? `${spec.label}: Collated documentation.`
 
   const marked = new Marked({
     gfm: true,
@@ -208,6 +230,7 @@ export const renderPage = (
     },
   })
   const body = marked.parse(markdown, { async: false })
+  const summary = clip(description)
 
   const nav = (['Guide', 'Legal'] as const)
     .map((group) => {
@@ -226,11 +249,13 @@ export const renderPage = (
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="${THEME_COLOR.light}" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="${THEME_COLOR.dark}" media="(prefers-color-scheme: dark)" />
     <title>${escape(title)} · Collated</title>
-    <meta name="description" content="${escape(description)}" />
+    <meta name="description" content="${escape(summary)}" />
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
     <link rel="canonical" href="${ORIGIN}${spec.url}" />
-    ${shareTags({ title: `${title} · Collated`, description, url: spec.url })}
+    ${shareTags({ title: `${title} · Collated`, description: summary, url: spec.url })}
     <script src="${APP_URL}theme.js"></script>
     ${COUNTER_SCRIPT}
     ${fontPreloads(fonts)}
@@ -240,13 +265,17 @@ export const renderPage = (
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
     <header class="${HEADER_STICKY} ${HEADER_RULE}">
       <div class="mx-auto flex max-w-6xl ${HEADER_ROW}">
-        <a href="${APP_URL}" class="${WORDMARK}">Collated</a>
+        <a href="${APP_URL}" class="${WORDMARK_LINK}">Collated</a>
         <span class="label text-ink-faint">Docs</span>
         <a href="${APP_URL}" class="ml-auto h-9 px-4 text-sm ${BUTTON}">Open Collated</a>
       </div>
     </header>
     <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-14">
-      <nav aria-label="Docs" class="mb-10 lg:mb-0">${nav}</nav>
+      <details class="doc-menu mb-8 lg:hidden">
+        <summary class="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-rule px-4 text-sm text-ink hover:bg-ink/[0.06]"><span class="label text-ink-faint">Docs</span>${escape(spec.label)}</summary>
+        <nav aria-label="Docs" class="mt-6">${nav}</nav>
+      </details>
+      <nav aria-label="Docs" class="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">${nav}</nav>
       <main id="main" class="doc min-w-0">${body}</main>
     </div>
     <footer class="border-t border-rule">
@@ -283,6 +312,8 @@ export const renderTaskPage = (
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="${THEME_COLOR.light}" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="${THEME_COLOR.dark}" media="(prefers-color-scheme: dark)" />
     <title>${escape(task.title)} · Collated</title>
     <meta name="description" content="${escape(task.description)}" />
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
@@ -299,7 +330,7 @@ export const renderTaskPage = (
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
     <header class="${HEADER_STICKY} ${HEADER_RULE}">
       <div class="mx-auto flex max-w-6xl ${HEADER_ROW}">
-        <a href="${APP_URL}" class="${WORDMARK}">Collated</a>
+        <a href="${APP_URL}" class="${WORDMARK_LINK}">Collated</a>
         <a href="${DOCS_URL}" class="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink">Docs</a>
       </div>
     </header>
@@ -321,7 +352,7 @@ export const renderTaskPage = (
       </section>
       <section aria-labelledby="private" class="rounded-[1.125rem] bg-paper p-6 shadow-panel">
         <h2 id="private" class="text-lg font-semibold tracking-tight text-ink">Your files stay on this device</h2>
-        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only daily totals of visits and a few things done here, such as saving a PDF, with nothing about you. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check. <a class="underline" href="${PRIVACY_URL}">Privacy notice</a></p>
+        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only daily totals of visits and a few things done here, such as saving a PDF, with nothing about you. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check. <a class="py-[0.1875rem] underline" href="${PRIVACY_URL}">Privacy notice</a></p>
       </section>
       <nav aria-labelledby="more">
         <h2 id="more" class="label mb-3 text-ink-faint">More with Collated</h2>
@@ -352,6 +383,8 @@ export const renderNotFound = (css: string, fonts: readonly string[] = []): stri
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="${THEME_COLOR.light}" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="${THEME_COLOR.dark}" media="(prefers-color-scheme: dark)" />
     <title>Page not found · Collated</title>
     <meta name="robots" content="noindex" />
     <link rel="icon" href="${APP_URL}favicon.svg" type="image/svg+xml" />
@@ -363,7 +396,7 @@ export const renderNotFound = (css: string, fonts: readonly string[] = []): stri
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
     <header class="${HEADER_STICKY} ${HEADER_RULE}">
       <div class="mx-auto flex max-w-6xl ${HEADER_ROW}">
-        <a href="${APP_URL}" class="${WORDMARK}">Collated</a>
+        <a href="${APP_URL}" class="${WORDMARK_LINK}">Collated</a>
         <a href="${DOCS_URL}" class="ml-auto inline-flex min-h-11 items-center rounded-full px-3 text-sm text-ink-muted hover:bg-ink/[0.06] hover:text-ink">Docs</a>
       </div>
     </header>
@@ -378,7 +411,7 @@ export const renderNotFound = (css: string, fonts: readonly string[] = []): stri
         <h2 id="tools" class="label mb-3 text-ink-faint">Or go straight to a tool</h2>
         <ul class="flex flex-wrap gap-2">${tasks}</ul>
       </nav>
-      <p class="text-ink-muted">How everything works is in the <a class="underline" href="${DOCS_URL}">guide</a>.</p>
+      <p class="text-ink-muted">How everything works is in the <a class="py-[0.1875rem] underline" href="${DOCS_URL}">guide</a>.</p>
     </main>
     <footer class="border-t border-rule">
       <div class="${FOOTER_GRID}">${footerHtml()}</div>
@@ -482,11 +515,13 @@ export const docsSite = (base: string): Plugin => {
       }),
     },
     generateBundle(_options, bundle) {
-      const css = Object.values(bundle).find(
-        (file) => file.type === 'asset' && file.fileName.endsWith('.css'),
-      )
-      if (!css) this.error('docs-site: no stylesheet in the bundle')
-      cssUrl = `${base}${css.fileName}`
+      // The site's stylesheet is the one index.html's own script brings
+      // (src/boot.ts, #184); the app's chunk adds only tipjar's.
+      const entry = Object.values(bundle).find((file) => file.type === 'chunk' && file.isEntry)
+      const [css, ...more] =
+        entry?.type === 'chunk' ? [...(entry.viteMetadata?.importedCss ?? [])] : []
+      if (!css || more.length) this.error('docs-site: expected one stylesheet with the page script')
+      cssUrl = `${base}${css}`
       const fonts = fontsIn(bundle)
       if (fonts.length !== 2)
         this.error(`docs-site: expected Geist and Geist Mono, found ${fonts.length}`)

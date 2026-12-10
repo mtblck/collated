@@ -38,3 +38,14 @@ checks that nothing moves and focus stays when the app takes over. The
 prerendered buttons do nothing until then. A `?task=` visit or kept work still changes the view when the app
 mounts. Moving to hydration would need App's first render to be the same on
 the server, which this leaves for later.
+
+## Amendment (#184)
+
+`src/boot.ts` is now index.html's only script: it brings the stylesheet and
+starts the app (`import('./main')`) only once Geist has loaded and two frames
+have painted (where the browser reports it, once the first largest paint is in), at once in a background tab, or after 1.5 s at most, so the prerendered page is the largest
+paint on a phone. The app's chunk downloads after that, so the window in which
+the prerendered buttons do nothing is longer than when the app's script ran
+straight away: up to that wait plus the chunk's download. We accept it: a tap
+in that window is lost, not misread, and the page then works as usual. If it
+proves a problem, the boot script can fetch the chunk while it waits.

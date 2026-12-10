@@ -2,8 +2,16 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { PAGES, homeData, renderNotFound, renderPage, renderTaskPage, sitemap } from '../docs-site'
-import { HEADER_ROW, WORDMARK } from '../src/components/brand'
+import {
+  PAGES,
+  clip,
+  homeData,
+  renderNotFound,
+  renderPage,
+  renderTaskPage,
+  sitemap,
+} from '../docs-site'
+import { HEADER_ROW, THEME_COLOR, WORDMARK, WORDMARK_LINK } from '../src/components/brand'
 import { FOOTER, ORIGIN, SHARE_IMAGE, SOURCE_URL } from '../src/components/links'
 import { TASKS, taskAppUrl, taskFrom, taskUrl } from '../src/components/tasks'
 
@@ -50,7 +58,10 @@ describe('docs site', () => {
     for (const { html } of pages) {
       const header = html.slice(html.indexOf('<header'), html.indexOf('</header>'))
       expect(header).toContain(`class="mx-auto flex max-w-6xl ${HEADER_ROW}"`)
-      expect(header).toContain(`class="${WORDMARK}">Collated</a>`)
+      // The same name, as a 44 px link home (#184).
+      expect(header).toContain(`class="${WORDMARK_LINK}">Collated</a>`)
+      expect(WORDMARK_LINK).toContain(WORDMARK)
+      expect(WORDMARK_LINK).toContain('min-h-11')
       for (const href of fonts) {
         expect(html).toContain(
           `<link rel="preload" href="${href}" as="font" type="font/woff2" crossorigin />`,
@@ -270,5 +281,51 @@ describe('not-found page (#183)', () => {
     expect(html.match(/<h1\b/g)).toHaveLength(1)
     expect(html).toContain('>Open Collated</a>')
     for (const task of TASKS) expect(html).toContain(`href="${taskUrl(task)}"`)
+  })
+})
+
+describe('site pages on phones (#184)', () => {
+  const pages = [
+    ...PAGES.map((page) => ({ name: page.source, html: renderPage(page, '/assets/x.css').html })),
+    ...TASKS.map((task) => ({ name: task.slug, html: renderTaskPage(task, '/assets/x.css').html })),
+  ]
+
+  it('colour the browser bar as the header, light and dark, as the app does', () => {
+    const index = readFileSync(join(docs, '..', 'index.html'), 'utf8')
+    for (const { name, html } of [...pages, { name: 'index.html', html: index }]) {
+      expect(html, name).toContain(
+        `content="${THEME_COLOR.light}" media="(prefers-color-scheme: light)"`,
+      )
+      expect(html, name).toContain(
+        `content="${THEME_COLOR.dark}" media="(prefers-color-scheme: dark)"`,
+      )
+    }
+    const css = readFileSync(join(docs, '..', 'src', 'index.css'), 'utf8')
+    // The hex values are --c-ground's: check they're still the colours set there.
+    expect(css).toContain('--c-ground: oklch(0.935 0.004 265);')
+    expect(css).toContain('--c-ground: oklch(0.19 0.006 265);')
+  })
+
+  it('fold the docs contents above the page, and give every docs page a short description', () => {
+    for (const { page, html } of PAGES.map((p) => ({ page: p, ...renderPage(p, '/x.css') }))) {
+      expect(html, page.source).toContain('<details class="doc-menu mb-8 lg:hidden">')
+      expect(html.match(/<nav aria-label="Docs"/g), page.source).toHaveLength(2)
+      const description = /<meta name="description" content="([^"]+)"/.exec(html)?.[1] ?? ''
+      const text = description
+        .replace(/&#39;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&amp;/g, '&')
+      expect(text.length, page.source).toBeLessThanOrEqual(160)
+    }
+  })
+
+  it('clips descriptions at a sentence, or a word', () => {
+    expect(clip('Short.')).toBe('Short.')
+    const two = `${'a'.repeat(100)}. ${'b'.repeat(80)}.`
+    expect(clip(two)).toBe(`${'a'.repeat(100)}.`)
+    const long = `${'word '.repeat(50)}end.`
+    const cut = clip(long)
+    expect(cut.length).toBeLessThanOrEqual(160)
+    expect(cut).toMatch(/word…$/)
   })
 })
