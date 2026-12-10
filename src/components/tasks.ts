@@ -119,7 +119,7 @@ export const TASKS: readonly Task[] = [
           'Not at Original image quality: a JPEG you don’t crop, filter or mark goes into the PDF as it is. A page you change is drawn again, and a smaller image quality shrinks it.',
       },
     ],
-    related: ['heic-to-pdf', 'merge-pdf', 'compress-pdf'],
+    related: ['png-to-pdf', 'heic-to-pdf', 'merge-pdf'],
   },
   {
     slug: 'merge-pdf',
@@ -198,7 +198,7 @@ export const TASKS: readonly Task[] = [
           'Yes. Turn on Make text searchable, and the text is read on this device, so you can search and copy it.',
       },
     ],
-    related: ['ocr-pdf', 'jpg-to-pdf', 'compress-pdf'],
+    related: ['ocr-pdf', 'tiff-to-pdf', 'jpg-to-pdf'],
   },
   {
     slug: 'sign-pdf',
@@ -308,7 +308,7 @@ export const TASKS: readonly Task[] = [
         answer: 'Yes. Export can save each page as a JPG.',
       },
     ],
-    related: ['jpg-to-pdf', 'scan-to-pdf', 'compress-pdf'],
+    related: ['jpg-to-pdf', 'avif-to-pdf', 'compress-pdf'],
   },
   {
     slug: 'pdf-to-jpg',
@@ -967,6 +967,185 @@ export const TASKS: readonly Task[] = [
     guide: { slug: 'arranging-pages', label: 'Arranging pages' },
     drop: 'Drop your photos here',
     related: ['scan-to-pdf', 'jpg-to-pdf', 'rotate-pdf'],
+  },
+  {
+    slug: 'png-to-pdf',
+    group: 'convert',
+    summary: 'Turn PNG screenshots and images into a PDF.',
+    heading: 'PNG to PDF',
+    title: 'PNG to PDF: turn screenshots and images into one PDF',
+    description:
+      'Turn PNG screenshots and images into one PDF in your browser, without losing quality. Put them in order and save. Nothing is uploaded, no account, free.',
+    lead: 'Turn screenshots, diagrams and other PNG images into a single PDF, sharp as they are, without uploading them anywhere.',
+    action: 'Choose PNGs',
+    steps: [
+      'Choose your PNG images, or drop them on the page. JPEGs, PDFs and other pictures can go in alongside.',
+      'Drag the pages into order, and crop any screenshot down to the part you need.',
+      'Pick the paper size in Page setup, or keep each page the size of its image.',
+      'Choose Export to save one PDF.',
+    ],
+    notes: [
+      'Most PNGs go into the PDF as they are, so text in a screenshot stays crisp.',
+      'Transparent areas come out white, like the paper.',
+      '16-bit and interlaced PNGs are converted once.',
+    ],
+    guide: { slug: 'adding-pages', label: 'Adding pages' },
+    drop: 'Drop your PNG images here',
+    questions: [
+      {
+        question: 'Do my screenshots lose quality?',
+        answer:
+          'Not at Original image quality: a PNG you don’t crop, filter or mark goes into the PDF as it is, so text in it stays sharp. A smaller image quality shrinks it.',
+      },
+      {
+        question: 'Can I put several screenshots on one page?',
+        answer:
+          'Yes. Select them and, under Combine, choose 2 per page or 4 per page. Each gets an equal share of the page.',
+      },
+    ],
+    related: ['jpg-to-pdf', 'webp-to-pdf', 'gif-to-pdf'],
+  },
+  {
+    slug: 'tiff-to-pdf',
+    group: 'convert',
+    summary: 'Turn scanner and fax TIFFs into a PDF.',
+    heading: 'TIFF to PDF',
+    title: 'TIFF to PDF: convert multi-page scans and faxes to PDF',
+    description:
+      'Convert multi-page TIFF scans and faxes to one PDF in your browser. Every page comes in, in order, and black-and-white pages stay small. Nothing is uploaded.',
+    lead: 'Scanners, copiers and fax machines often save TIFFs, which many people can’t open. Turn them into a PDF that anyone can, with every page in order.',
+    action: 'Choose TIFFs',
+    steps: [
+      'Choose your TIFF files, or drop them on the page. Each page of a multi-page TIFF becomes a page.',
+      'Move, rotate or remove pages, and add other scans or PDFs if you need to.',
+      'Choose Export to save one PDF.',
+    ],
+    notes: [
+      'Black-and-white pages, such as faxes, stay black and white, so the PDF stays small.',
+      'With Match image in Page setup, each page comes out the size of the paper that was scanned.',
+      'Up to 500 pages a file. Greyscale and colour pages are converted once.',
+    ],
+    guide: { slug: 'adding-pages', label: 'Adding pages' },
+    drop: 'Drop your TIFF files here',
+    questions: [
+      {
+        question: 'Does it read every page of a multi-page TIFF?',
+        answer:
+          'Yes, in order, up to 500 pages a file. That works in every browser, Safari included, which on its own shows only the first page.',
+      },
+      {
+        question: 'Can I make the scanned text searchable?',
+        answer:
+          'Yes. Turn on Make text searchable in Export options, and the words on each page are read on your device and saved in the PDF.',
+      },
+    ],
+    related: ['scan-to-pdf', 'ocr-pdf', 'compress-pdf'],
+  },
+  {
+    slug: 'webp-to-pdf',
+    group: 'convert',
+    summary: 'Turn WebP images from the web into a PDF.',
+    heading: 'WebP to PDF',
+    title: 'WebP to PDF: convert WebP images to one PDF',
+    description:
+      'Convert WebP images, the kind many websites save, to one PDF in your browser. Put them in order and save. Nothing is uploaded, no account, free.',
+    lead: 'Pictures saved from websites are often WebP, which many forms and printers won’t take. Turn them into one PDF, in the order you want.',
+    action: 'Choose WebP images',
+    steps: [
+      'Choose your WebP images, or drop them on the page. Other pictures and PDFs can go in alongside.',
+      'Drag the pages into order, and crop or rotate any of them.',
+      'Choose Export to save one PDF.',
+    ],
+    notes: [
+      'PDF can’t hold WebP, so each image is converted once, at high quality.',
+      'Transparent areas come out white, like the paper.',
+      'An animated WebP gives its first frame.',
+    ],
+    guide: { slug: 'adding-pages', label: 'Adding pages' },
+    drop: 'Drop your WebP images here',
+    questions: [
+      {
+        question: 'Why is my WebP converted?',
+        answer:
+          'A PDF can’t hold WebP pictures, so each one is converted once, as it comes in. You won’t see a difference at normal sizes.',
+      },
+      {
+        question: 'Can I get PNGs or JPGs instead of a PDF?',
+        answer: 'Yes. Export can save each page as a JPG or a PNG.',
+      },
+    ],
+    related: ['png-to-pdf', 'avif-to-pdf', 'jpg-to-pdf'],
+  },
+  {
+    slug: 'avif-to-pdf',
+    group: 'convert',
+    summary: 'Turn AVIF images into a PDF.',
+    heading: 'AVIF to PDF',
+    title: 'AVIF to PDF: convert AVIF images to one PDF',
+    description:
+      'Convert AVIF images to one PDF in your browser. Put them in order, pick the paper size and save. Nothing is uploaded, no account, free.',
+    lead: 'AVIF is a newer picture format from phones, cameras and websites that most forms won’t take. Turn your AVIF images into one PDF that anyone can open.',
+    action: 'Choose AVIF images',
+    steps: [
+      'Choose your AVIF images, or drop them on the page. Other pictures and PDFs can go in alongside.',
+      'Drag the pages into order, and crop or rotate any of them.',
+      'Choose Export to save one PDF.',
+    ],
+    notes: [
+      'Your browser reads the AVIF, so use a current one: Chrome, Edge, Firefox or Safari 16.4 or later.',
+      'PDF can’t hold AVIF, so each image is converted once, at high quality.',
+      'Transparent areas come out white, like the paper.',
+    ],
+    guide: { slug: 'adding-pages', label: 'Adding pages' },
+    drop: 'Drop your AVIF images here',
+    questions: [
+      {
+        question: 'My AVIF won’t open. Why?',
+        answer:
+          'Collated uses your browser to read AVIF, and older browsers can’t. Update your browser, or try another one; the file never leaves your device either way.',
+      },
+      {
+        question: 'Can I get JPGs instead of a PDF?',
+        answer: 'Yes. Export can save each page as a JPG or a PNG.',
+      },
+    ],
+    related: ['webp-to-pdf', 'heic-to-pdf', 'jpg-to-pdf'],
+  },
+  {
+    slug: 'gif-to-pdf',
+    group: 'convert',
+    summary: 'Turn GIF and BMP images into a PDF.',
+    heading: 'GIF and BMP to PDF',
+    title: 'GIF to PDF and BMP to PDF: convert images to one PDF',
+    description:
+      'Convert GIF and BMP images to one PDF in your browser. Put them in order and save. Animated GIFs give their first frame. Nothing is uploaded, free.',
+    lead: 'Older pictures, clip art and drawings are often GIF or BMP. Turn them into one PDF, in the order you want, without uploading them anywhere.',
+    action: 'Choose images',
+    steps: [
+      'Choose your GIF or BMP images, or drop them on the page. Other pictures and PDFs can go in alongside.',
+      'Drag the pages into order, and crop or rotate any of them.',
+      'Choose Export to save one PDF.',
+    ],
+    notes: [
+      'An animated GIF gives its first frame, as one page.',
+      'PDF can’t hold GIF or BMP, so each image is converted once.',
+      'Each picture is enlarged to fill the page. For small ones, choose Match image in Page setup.',
+    ],
+    guide: { slug: 'adding-pages', label: 'Adding pages' },
+    drop: 'Drop your GIF or BMP images here',
+    questions: [
+      {
+        question: 'What happens to an animated GIF?',
+        answer:
+          'Its first frame becomes the page. A PDF page can’t move, so the rest of the animation isn’t kept.',
+      },
+      {
+        question: 'Will a small image look blurry?',
+        answer:
+          'A tiny image stretched across a whole page can. With Match image in Page setup, each page is the size of its image at the resolution you choose instead.',
+      },
+    ],
+    related: ['png-to-pdf', 'jpg-to-pdf', 'merge-pdf'],
   },
 ]
 

@@ -29,7 +29,16 @@ export const sniff = (bytes: Uint8Array): SniffedType => {
   // ISO-BMFF: ....ftyp<brand>. HEIC/HEIF brands; AVIF is decoded by browsers.
   if (ascii(bytes, 4, 8) === 'ftyp') {
     const brand = ascii(bytes, 8, 12)
-    if (['heic', 'heix', 'hevc', 'heim', 'heis', 'mif1', 'msf1'].includes(brand)) return 'heic'
+    if (['heic', 'heix', 'hevc', 'heim', 'heis'].includes(brand)) return 'heic'
+    // The generic HEIF brands are AVIF's too: an AVIF says so among its
+    // compatible brands, after the minor version, and is the browser's.
+    if (['mif1', 'msf1'].includes(brand)) {
+      const size = Math.min(new DataView(bytes.buffer, bytes.byteOffset).getUint32(0), bytes.length)
+      for (let at = 16; at + 4 <= size; at += 4) {
+        if (['avif', 'avis'].includes(ascii(bytes, at, at + 4))) return 'other'
+      }
+      return 'heic'
+    }
   }
   return 'other'
 }

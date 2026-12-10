@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Tool pages for more picture types: PNG to PDF, TIFF to PDF (every page of a scan or fax), WebP to PDF, AVIF to PDF, and GIF and BMP to PDF, each saying what happens to that kind of file, such as an animated GIF giving its first frame (#204).
 - A new guide page, Check it yourself, shows how to see in your own browser that your files never leave your device: the requests the page makes, its security policy, the offline test and the code to read. The privacy facts on the home and tool pages, the privacy notice and the footer link to it (#200).
 - An All tools page lists every tool, grouped by job (convert, organise pages, scan, sign and fill, protect, print and archive), with a search that narrows them as you type; press / to jump to it. It's in the header of every page and the footer (#203).
 - The privacy notice opens with what Collated counts and why: visits and which features are used, to learn whether people use it and what to work on, never your files or anything you type, and the privacy facts on the home and tool pages link to it. Headings in the guide and the notice can now be linked to directly (#199).
@@ -43,6 +44,7 @@ it (ADR 0031).
 
 ### Fixed
 
+- Some AVIF pictures, the ones that call themselves HEIF, were sent to the HEIC reader and refused with a HEIC message; they now open through the browser like other AVIFs (#204).
 - A mistyped Collated address now says the page wasn't found and links to the app and its tools, instead of quietly showing the home page (#183).
 - On iPhones with a notch, the app fills the whole screen and keeps clear of the notch and the home bar: the header sits below the status bar, the dock above the home bar, and full-screen editors inside both, upright or on its side (#121).
 - On tablets, the toolbar no longer covers the Collated name in the app: the page setup summary shortens instead (#157).
