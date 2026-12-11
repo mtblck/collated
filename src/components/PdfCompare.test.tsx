@@ -298,4 +298,48 @@ describe('Compare two PDFs (#217)', () => {
     await user.selectOptions(screen.getByLabelText('Newer version'), 'a')
     expect(screen.queryByRole('button', { name: 'Save marked-up copy' })).toBeNull()
   })
+
+  it('compares a scan as pictures until Words is chosen, and each new pair afresh', async () => {
+    const { user } = setup([file('a', 'v1.pdf'), file('scan', 'scan.pdf'), file('b', 'v2.pdf')])
+    await user.selectOptions(screen.getByLabelText('Newer version'), 'scan')
+    await waitFor(() => {
+      expect(summary()).toMatch(/^scan\.pdf has no words to compare, like a scan, so the pages/)
+    })
+    // Swapped, the note stays.
+    await user.click(screen.getByRole('button', { name: 'Swap' }))
+    await waitFor(() => {
+      expect(summary()).toMatch(/^scan\.pdf has no words to compare, like a scan, so the pages/)
+    })
+    await user.click(screen.getByRole('radio', { name: 'Words' }))
+    expect(screen.getByRole('radio', { name: 'Words' })).toBeChecked()
+    expect(summary()).toBe(
+      'scan.pdf has no words to compare, like a scan. Compare the pages as pictures instead.',
+    )
+    // Two PDFs with words: word by word again.
+    await user.selectOptions(screen.getByLabelText('Older version'), 'a')
+    await user.selectOptions(screen.getByLabelText('Newer version'), 'b')
+    await waitFor(() => {
+      expect(summary()).toBe('2 changes on 2 pages of the newer version.')
+    })
+    expect(screen.getByRole('radio', { name: 'Words' })).toBeChecked()
+  })
+
+  it('says when a page can’t be drawn', async () => {
+    vi.spyOn(console, 'error').mockImplementation(vi.fn())
+    const more = extra()
+    render(
+      <PdfCompare
+        open
+        onClose={vi.fn()}
+        files={[file('a', 'v1.pdf'), file('b', 'v2.pdf')]}
+        readWords={(id) => Promise.resolve({ pages: 2, words: words(TEXT[id] ?? '') })}
+        drawPage={() => Promise.reject(new Error('too big'))}
+        onAddFiles={vi.fn()}
+        {...more}
+      />,
+    )
+    await waitFor(() => {
+      expect(screen.getAllByText('This page couldn’t be drawn.')).toHaveLength(2)
+    })
+  })
 })

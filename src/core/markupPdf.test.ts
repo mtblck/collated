@@ -150,6 +150,17 @@ describe('The marked-up copy of a comparison (#217)', () => {
     expect(second.get(PDFName.of('Subtype'))).toEqual(PDFName.of('Square'))
   })
 
+  it('marks up a file locked only against editing', async () => {
+    const locked = readFileSync(
+      join(import.meta.dirname, '../../tests/fixtures/quad-owner-locked.pdf'),
+    )
+    const out = await markUpPdf(new Uint8Array(locked), [
+      { page: 0, kind: 'differs', boxes: [{ x0: 0.1, y0: 0.1, x1: 0.2, y1: 0.2 }], text: 'x' },
+    ])
+    const read = await PDFDocument.load(out)
+    expect(read.getPages()[0]?.node.Annots()?.size()).toBe(1)
+  })
+
   it.skipIf(!hasPdftoppm)('marks the place as shown, on turned and cropped pages too', async () => {
     for (const turn of [0, 90, 180, 270]) {
       const doc = await PDFDocument.create()

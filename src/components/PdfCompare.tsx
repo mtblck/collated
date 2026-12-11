@@ -97,33 +97,37 @@ const Sheet = ({
   alt,
   children,
 }: {
-  drawn: Picture | null
+  /** The picture, null while it's drawn, or 'failed'. */
+  drawn: Picture | 'failed' | null
   band: Band | null
   alt: string
   children: ReactNode
 }) => {
+  const picture = drawn === 'failed' ? null : drawn
   const top = band?.top ?? 0
   const span = band ? band.bottom - band.top : 1
   // Before the page is drawn, a Letter page's shape holds its place.
-  const width = drawn?.width ?? 612
-  const height = (drawn?.height ?? 792) * span
+  const width = picture?.width ?? 612
+  const height = (picture?.height ?? 792) * span
   const pc = (n: number) => `${String(n * 100)}%`
   return (
     <div
       className="relative w-full overflow-hidden rounded-lg border border-rule bg-sheet"
       style={{ aspectRatio: `${String(width)} / ${String(height)}` }}
     >
-      {drawn ? (
+      {picture ? (
         <img
-          src={drawn.url}
+          src={picture.url}
           alt={alt}
           className="absolute left-0 block w-full max-w-none"
           style={{ top: pc(-top / span), height: pc(1 / span) }}
         />
       ) : (
-        <p className="p-4 text-sm text-ink-muted">Drawing the page…</p>
+        <p className="p-4 text-sm text-ink-muted">
+          {drawn === 'failed' ? 'This page couldn’t be drawn.' : 'Drawing the page…'}
+        </p>
       )}
-      {drawn && children}
+      {picture && children}
     </div>
   )
 }
@@ -144,7 +148,7 @@ const Marked = ({
   /** Every changed word on this page; `chosen` are the selected change's. */
   words: readonly DiffWord[]
   chosen: readonly DiffWord[]
-  drawn: Picture | null
+  drawn: Picture | 'failed' | null
   /** The strip shown; null for the whole page. */
   band: Band | null
 }) => (
@@ -228,38 +232,48 @@ export const PdfCompare = ({
   useEffect(() => {
     for (const bytesId of read.current.keys())
       if (!files.some((f) => f.bytesId === bytesId)) read.current.delete(bytesId)
+    setResults((r) => {
+      const kept = Object.entries(r).filter(([k]) =>
+        k
+          .split('|')
+          .slice(0, 2)
+          .every((id) => files.some((f) => f.bytesId === id)),
+      )
+      return kept.length === Object.keys(r).length ? r : Object.fromEntries(kept)
+    })
   }, [files])
 
-  // Words, or pages as pictures (for scans, or when the look matters).
-  const [mode, setMode] = useState<Mode>('words')
-  /** Files found to have no words: compared as pictures instead, and said so. */
-  const [noText, setNoText] = useState<{ pair: string; names: string[] } | null>(null)
-  const [result, setResult] = useState<{ key: string; result: Result } | null>(null)
-  const [chosen, setChosen] = useState(0)
+  // Each comparison found, by pair and way: going back to one shows it again at once.
+  const [results, setResults] = useState<Record<string, Result>>({})
   const pair = `${older}|${newer}`
+  const wordsFound = results[`${pair}|words`]
+  // Words, or pages as pictures: as chosen for this pair, else pictures when a file has no words (a scan).
+  const [asked, setAsked] = useState<{ pair: string; mode: Mode } | null>(null)
+  const mode: Mode =
+    asked?.pair === pair ? asked.mode : wordsFound?.kind === 'no-text' ? 'pictures' : 'words'
   const key = `${pair}|${mode}`
+  const [chosen, setChosen] = useState(0)
   const ready = shown && older !== '' && newer !== '' && older !== newer
   useEffect(() => {
     if (!ready) return
     // A finished result stands; one that failed or was cut off by closing is tried again.
-    if (
-      result?.key === key &&
-      result.result.kind !== 'failed' &&
-      result.result.kind !== 'comparing'
-    )
-      return
+    const known = results[key]
+    if (known && known.kind !== 'failed' && known.kind !== 'comparing') return
     let live = true
-    setResult({ key, result: { kind: 'comparing' } })
+    const set = (result: Result) => {
+      setResults((r) => ({ ...r, [key]: result }))
+    }
+    set({ kind: 'comparing' })
     setChosen(0)
     const failed = (error: unknown) => {
       console.error(error)
-      if (live) setResult({ key, result: { kind: 'failed' } })
+      if (live) set({ kind: 'failed' })
     }
     if (mode === 'pictures')
       void comparePictures(older, newer, (done, total) => {
-        if (live) setResult({ key, result: { kind: 'comparing', done, total } })
+        if (live) set({ kind: 'comparing', done, total })
       }).then(({ pages, cut }) => {
-        if (live) setResult({ key, result: { kind: 'pictures', pages, cut } })
+        if (live) set({ kind: 'pictures', pages, cut })
       }, failed)
     else
       void Promise.all([wordsOf(older), wordsOf(newer)]).then(([a, b]) => {
@@ -268,18 +282,13 @@ export const PdfCompare = ({
           ...(a.words.length === 0 ? [nameOf(older)] : []),
           ...(b.words.length === 0 ? [nameOf(newer)] : []),
         ]
+        // With no words (a scan), the pages are compared as pictures instead, unless Words was chosen.
         if (blank.length > 0) {
-          // A scan has no words: its pages are compared as pictures instead.
-          setResult({ key, result: { kind: 'no-text', names: blank } })
-          setNoText({ pair, names: blank })
-          setMode('pictures')
+          set({ kind: 'no-text', names: blank })
           return
         }
         const changes = compareWords(a.words, b.words)
-        setResult({
-          key,
-          result: changes ? { kind: 'done', changes } : { kind: 'too-different' },
-        })
+        set(changes ? { kind: 'done', changes } : { kind: 'too-different' })
       }, failed)
     return () => {
       live = false
@@ -288,18 +297,22 @@ export const PdfCompare = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, key])
 
-  const current = result?.key === key ? result.result : null
+  const current = results[key] ?? null
   const changes = current?.kind === 'done' ? current.changes : []
   const change = changes[Math.min(chosen, changes.length - 1)]
   const listed = current?.kind === 'pictures' ? pictureChanges(current.pages) : []
   const picture = listed[Math.min(chosen, listed.length - 1)]
-  const scanNames = noText?.pair === pair ? noText.names : null
+  // Said when pictures were chosen for a pair because a file has no words.
+  const scanNames =
+    mode === 'pictures' && asked?.pair !== pair && wordsFound?.kind === 'no-text'
+      ? wordsFound.names
+      : null
 
   // The chosen change's pages, drawn; the pictures are let go when they change.
   const [drawn, setDrawn] = useState<{
     key: string
-    older: { url: string; width: number; height: number } | null
-    newer: { url: string; width: number; height: number } | null
+    older: Picture | 'failed' | null
+    newer: Picture | 'failed' | null
   } | null>(null)
   const drawKey = change ? `${key}|${String(change.olderPage)}|${String(change.newerPage)}` : ''
   useEffect(() => {
@@ -316,6 +329,7 @@ export const PdfCompare = ({
         },
         (error: unknown) => {
           console.error(error)
+          if (live) setDrawn((d) => (d?.key === drawKey ? { ...d, [side]: 'failed' } : d))
         },
       )
     setDrawn({ key: drawKey, older: null, newer: null })
@@ -331,7 +345,7 @@ export const PdfCompare = ({
   const pictures = drawn?.key === drawKey ? drawn : null
 
   // The chosen page of a comparison by pictures, the versions laid over each other.
-  const [laid, setLaid] = useState<{ key: string; picture: Picture | null } | null>(null)
+  const [laid, setLaid] = useState<{ key: string; picture: Picture | 'failed' | null } | null>(null)
   const laidKey = picture ? `${key}|${String(picture.older)}|${String(picture.newer)}` : ''
   useEffect(() => {
     if (!shown || !picture) return
@@ -346,6 +360,7 @@ export const PdfCompare = ({
       },
       (error: unknown) => {
         console.error(error)
+        if (live) setLaid({ key: laidKey, picture: 'failed' })
       },
     )
     return () => {
@@ -493,7 +508,7 @@ export const PdfCompare = ({
               { value: 'pictures', label: 'Pictures' },
             ]}
             onChange={(next) => {
-              setMode(next)
+              setAsked({ pair, mode: next })
               setChosen(0)
             }}
           />

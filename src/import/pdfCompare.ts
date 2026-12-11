@@ -1,7 +1,8 @@
 import { joinHyphens, type DiffWord } from '../core/pdfDiff'
 import { runBox, toFractions, wordsOf } from '../core/leaks'
 import type { PicturePage } from '../core/markupNotes'
-import { bestShift, changedAreas, greyOf, overlay, type Grey } from '../core/pictureDiff'
+import { greyOf, type Grey } from '../core/pictureDiff'
+import { pictureJobs } from './pictureJobs'
 import { loadPdfJs } from './importPdf'
 
 /** What comparing needs from one file (#217): its words in reading order, and how many pages. */
@@ -186,6 +187,7 @@ export const comparePdfPictures = async (
   newer: Uint8Array,
   onPage?: (done: number, total: number) => void,
 ): Promise<PictureCompare> => {
+  const jobs = pictureJobs()
   const a = await open(older)
   try {
     const b = await open(newer)
@@ -198,12 +200,14 @@ export const comparePdfPictures = async (
         const olderPage = i < a.pdf.numPages ? i : null
         const newerPage = i < b.pdf.numPages ? i : null
         const pair = await greyPair(a.pdf, b.pdf, olderPage, newerPage)
-        const both = olderPage !== null && newerPage !== null
-        const shift = both ? bestShift(pair.a, pair.b, 30) : { dx: 0, dy: 0 }
+        const { shift, areas } =
+          olderPage !== null && newerPage !== null
+            ? await jobs.diff(pair.a, pair.b, 30)
+            : { shift: { dx: 0, dy: 0 }, areas: [] }
         pages.push({
           older: olderPage,
           newer: newerPage,
-          areas: both ? changedAreas(pair.a, pair.b, shift) : [],
+          areas,
           shift,
           width: pair.a.width,
           height: pair.a.height,
@@ -215,6 +219,7 @@ export const comparePdfPictures = async (
     }
   } finally {
     void a.task.destroy()
+    jobs.close()
   }
 }
 
@@ -227,22 +232,20 @@ export const drawPictureOverlay = async (
   newer: Uint8Array,
   page: PicturePage,
 ): Promise<DrawnPage> => {
+  const jobs = pictureJobs()
   const a = await open(older)
   try {
     const b = await open(newer)
     try {
       const pair = await greyPair(a.pdf, b.pdf, page.older, page.newer)
+      const rgba = await jobs.overlay(pair.a, pair.b, page.shift)
       const canvas = document.createElement('canvas')
       canvas.width = pair.a.width
       canvas.height = pair.a.height
       try {
         const context = canvas.getContext('2d')
         if (!context) throw new Error('The browser could not draw this PDF page.')
-        context.putImageData(
-          new ImageData(overlay(pair.a, pair.b, page.shift), canvas.width, canvas.height),
-          0,
-          0,
-        )
+        context.putImageData(new ImageData(rgba, canvas.width, canvas.height), 0, 0)
         const blob = await new Promise<Blob | null>((resolve) => {
           canvas.toBlob(resolve, 'image/png')
         })
@@ -257,5 +260,6 @@ export const drawPictureOverlay = async (
     }
   } finally {
     void a.task.destroy()
+    jobs.close()
   }
 }

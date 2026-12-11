@@ -45,7 +45,8 @@ export const markUpPdf = async (
   notes: readonly MarkupNote[],
   now = new Date(),
 ): Promise<Uint8Array> => {
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false })
+  // A file locked only against editing opens with no password, as the export opens it (core/pdf.ts).
+  const doc = await PDFDocument.load(bytes, { password: '', updateMetadata: false })
   const pages = doc.getPages()
   notes.forEach((note, n) => {
     const page = pages[note.page]

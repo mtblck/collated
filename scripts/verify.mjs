@@ -8037,8 +8037,8 @@ for (const viewport of [
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   /** Each page's comments in a saved PDF: kind, words, and rectangle in PDF points. */
   const comments = async (path) => {
-    const doc = await getDocument({ data: new Uint8Array(readFileSync(path)), verbosity: 0 })
-      .promise
+    const task = getDocument({ data: new Uint8Array(readFileSync(path)), verbosity: 0 })
+    const doc = await task.promise
     const out = []
     for (let n = 1; n <= doc.numPages; n += 1) {
       const page = await doc.getPage(n)
@@ -8052,7 +8052,7 @@ for (const viewport of [
         words: text.items.map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5] })),
       })
     }
-    await doc.destroy()
+    await task.destroy()
     return out
   }
   const save = async (p, dialog, tap) => {
@@ -8232,7 +8232,7 @@ for (const viewport of [
     )
     if (!phone) {
       // Back to words: these scans have none, and it says so.
-      await tap(dialog.getByRole('radio', { name: 'Words' }))
+      await dialog.getByRole('radio', { name: 'Words' }).check({ force: true })
       await settledSummary(p)
       const said = await dialog.locator('[data-compare-summary]').innerText()
       check(

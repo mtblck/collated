@@ -19,10 +19,12 @@ export interface MarkupNote {
 }
 
 /** Where a change with nothing put in is marked: just after the kept word before it, or the page's top corner. */
-const gapAfter = (near: Redaction | undefined): Redaction =>
-  near
-    ? { x0: near.x1, y0: near.y0, x1: Math.min(1, near.x1 + 0.015), y1: near.y1 }
-    : { x0: 0.02, y0: 0.02, x1: 0.05, y1: 0.05 }
+const gapAfter = (near: Redaction | undefined): Redaction => {
+  if (!near) return { x0: 0.02, y0: 0.02, x1: 0.05, y1: 0.05 }
+  // At the page's right edge, just inside it instead.
+  const x0 = Math.min(near.x1, 0.985)
+  return { x0, y0: near.y0, x1: x0 + 0.015, y1: near.y1 }
+}
 
 /** The notes for a word-by-word comparison. */
 export const changeNotes = (changes: readonly Change[]): MarkupNote[] =>
