@@ -11,6 +11,7 @@ import {
 } from './core/model'
 import {
   imageFilename,
+  markupFilename,
   partFilename,
   pdfFilename,
   textFilename,
@@ -94,7 +95,13 @@ import { DEFAULT_SPLIT, pagesUsed, planExport, type SplitOptions } from './core/
 import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages'
 import { pdfToText } from './export/exportText'
 import { NO_BATES, NO_HEADER_FOOTER } from './core/margins'
-import { download as saveFile, exportPdf, prepareExport, type Exported } from './export/exportPdf'
+import {
+  download as saveFile,
+  exportPdf,
+  markUpPdf,
+  prepareExport,
+  type Exported,
+} from './export/exportPdf'
 import { madeWith, trackAll, trackOnce, type Action } from './lib/track'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
 import { listenForIncoming, type Incoming } from './lib/incoming'
@@ -103,7 +110,14 @@ import { SentDialog } from './components/SentReport'
 import { LeakCheck } from './components/LeakCheck'
 import { HiddenData } from './components/HiddenData'
 import { SignatureCheck } from './components/SignatureCheck'
-import { PdfCompare, type DrawPage, type ReadWords } from './components/PdfCompare'
+import {
+  PdfCompare,
+  type ComparePictures,
+  type DrawOverlay,
+  type DrawPage,
+  type ReadWords,
+  type SaveMarkup,
+} from './components/PdfCompare'
 import type { SigningProps } from './components/SignWithId'
 import type { DigitalId } from './core/digitalId'
 import { FormFill } from './components/FormFill'
@@ -2376,6 +2390,24 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     const { drawPdfPage } = await import('./import/pdfCompare')
     return drawPdfPage(assetStore.get(bytesId), page, 1200)
   }, [])
+  const comparePictures = useCallback<ComparePictures>(async (older, newer, onPage) => {
+    const { comparePdfPictures } = await import('./import/pdfCompare')
+    return comparePdfPictures(assetStore.get(older), assetStore.get(newer), onPage)
+  }, [])
+  const drawOverlay = useCallback<DrawOverlay>(async (older, newer, page) => {
+    const { drawPictureOverlay } = await import('./import/pdfCompare')
+    return drawPictureOverlay(assetStore.get(older), assetStore.get(newer), page)
+  }, [])
+  const saveMarkup = useCallback<SaveMarkup>(
+    async (bytesId, notes, name) => {
+      const file = await markUpPdf(assetStore.get(bytesId), notes)
+      deps.download(
+        new Blob([file as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
+        markupFilename(name),
+      )
+    },
+    [deps],
+  )
   const showCompare = useCallback(() => {
     setCompareOpen(true)
   }, [])
@@ -2503,6 +2535,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         files={signatureFiles(pages, assets)}
         readWords={readWords}
         drawPage={drawComparePage}
+        comparePictures={comparePictures}
+        drawOverlay={drawOverlay}
+        onSaveMarkup={saveMarkup}
         onAddFiles={chooseFiles}
       />
       <LeakCheck

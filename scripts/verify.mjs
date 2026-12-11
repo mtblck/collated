@@ -8024,6 +8024,228 @@ for (const viewport of [
   await context.close()
 }
 
+// 81. Compare two PDFs, part 2 (#217): Save marked-up copy saves the newer
+//     lease with each change as a PDF comment (highlights on "fifteen" and
+//     "not" saying what they were, a red box where the parking sentence was
+//     taken out). The same leases as scans have no words, so they're compared
+//     as pictures by themselves: lined up although v2 was fed in crooked, two
+//     lines differ on each page and lines that didn't change aren't marked;
+//     their marked-up copy boxes those places. By touch on a 375px and a 390px
+//     phone from More: Words and Pictures, Save and each page are 44px tall,
+//     nothing scrolls sideways; axe at all.
+{
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  /** Each page's comments in a saved PDF: kind, words, and rectangle in PDF points. */
+  const comments = async (path) => {
+    const task = getDocument({ data: new Uint8Array(readFileSync(path)), verbosity: 0 })
+    const doc = await task.promise
+    const out = []
+    for (let n = 1; n <= doc.numPages; n += 1) {
+      const page = await doc.getPage(n)
+      const text = await page.getTextContent()
+      out.push({
+        notes: (await page.getAnnotations()).map((a) => ({
+          kind: a.subtype,
+          says: a.contentsObj?.str ?? '',
+          rect: a.rect,
+        })),
+        words: text.items.map((i) => ({ str: i.str, x: i.transform[4], y: i.transform[5] })),
+      })
+    }
+    await task.destroy()
+    return out
+  }
+  const save = async (p, dialog, tap) => {
+    const [dl] = await Promise.all([
+      p.waitForEvent('download'),
+      tap(dialog.locator('[data-compare-save]')),
+    ])
+    const path = join(mkdtempSync(join(tmpdir(), 'collated-verify-')), dl.suggestedFilename())
+    await dl.saveAs(path)
+    return { name: dl.suggestedFilename(), path }
+  }
+  const settledSummary = (p) =>
+    p.waitForFunction(
+      () => {
+        const said = document.querySelector('[data-compare-summary]')?.textContent ?? ''
+        return said !== '' && !said.startsWith('Comparing')
+      },
+      null,
+      { timeout: 90_000 },
+    )
+
+  // The marked-up copy of a word-by-word comparison.
+  {
+    const { context, page: p } = await open({ viewport: { width: 1280, height: 800 } })
+    await p.goto(`${URL_ROOT}?task=compare-pdf`, { waitUntil: 'networkidle' })
+    await p.setInputFiles('[data-testid="file-input"]', [
+      join(fixtures, 'lease-v1.pdf'),
+      join(fixtures, 'lease-v2.pdf'),
+    ])
+    const dialog = p.getByRole('dialog', { name: 'Compare two PDFs' })
+    await dialog.waitFor({ timeout: 30_000 })
+    await settledSummary(p)
+    const saved = await save(p, dialog, (l) => l.click())
+    const [first, second] = await comments(saved.path)
+    const fifteen = first?.words.find((w) => w.str.startsWith('fifteen'))
+    const was = first?.notes[0]
+    check(
+      saved.name === 'lease-v2-changes.pdf' &&
+        JSON.stringify(first?.notes.map((n) => [n.kind, n.says])) ===
+          JSON.stringify([
+            ['Highlight', 'Was: twelve'],
+            ['Highlight', 'Put in: not'],
+          ]) &&
+        JSON.stringify(second?.notes.map((n) => [n.kind, n.says])) ===
+          JSON.stringify([['Square', 'Taken out: The tenant may use parking space 4.']]) &&
+        fifteen !== undefined &&
+        was !== undefined &&
+        was.rect[0] <= fifteen.x + 2 &&
+        was.rect[2] > fifteen.x + 30 &&
+        was.rect[1] <= fifteen.y + 2 &&
+        was.rect[3] >= fifteen.y + 8,
+      'Save marked-up copy saves the newer lease with each change as a comment where it is',
+      `${saved.name}\n${JSON.stringify([first?.notes, second?.notes, fifteen])}`,
+    )
+    await context.close()
+  }
+
+  // Scans, compared as pictures by themselves.
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+    { width: 390, height: 844 },
+  ]) {
+    const phone = viewport.width < 640
+    const size = `${String(viewport.width)}px`
+    const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+    const tap = (locator) => (phone ? locator.tap() : locator.click())
+    await p.goto(phone ? URL_ROOT : `${URL_ROOT}?task=compare-pdf`, { waitUntil: 'networkidle' })
+    await p.setInputFiles('[data-testid="file-input"]', [
+      join(fixtures, 'lease-scan-v1.pdf'),
+      join(fixtures, 'lease-scan-v2.pdf'),
+    ])
+    await p.waitForSelector('ol[aria-label="4 pages"]', { timeout: 30_000 })
+    if (phone) {
+      await tap(p.getByRole('button', { name: 'More' }).first())
+      await tap(p.getByRole('button', { name: 'Compare two PDFs' }))
+    }
+    const dialog = p.getByRole('dialog', { name: 'Compare two PDFs' })
+    await dialog.waitFor({ timeout: 30_000 })
+    await settledSummary(p)
+    const summary = await dialog.locator('[data-compare-summary]').innerText()
+    const listed = await dialog
+      .locator('[data-compare-change]')
+      .evaluateAll((els) => els.map((e) => e.innerText.trim()))
+    check(
+      summary ===
+        'lease-scan-v1 and lease-scan-v2 have no words to compare, like a scan, so the pages are compared as pictures. 4 places differ on 2 pages.' &&
+        JSON.stringify(listed) ===
+          JSON.stringify(['Page 1: 2 places differ.', 'Page 2: 2 places differ.']) &&
+        (await dialog.getByRole('radio', { name: 'Pictures' }).isChecked()),
+      `scans are compared as pictures by themselves, two places on each page, ${size}`,
+      `${summary}\n${listed.join('\n')}`,
+    )
+    await p.waitForFunction(
+      () => {
+        const img = document.querySelector('[data-compare-figure="overlay"] img')
+        return img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0
+      },
+      null,
+      { timeout: 60_000 },
+    )
+    check(
+      (await dialog.locator('[data-compare-figure="overlay"] [data-compare-mark]').count()) === 2,
+      `page 1 is shown laid over, its two places boxed, ${size}`,
+      String(await dialog.locator('[data-compare-figure="overlay"] [data-compare-mark]').count()),
+    )
+    // Lined up: where the scans didn't change, the overlay is black, not red and blue.
+    const lined = await dialog.locator('[data-compare-figure="overlay"] img').evaluate(
+      (img) =>
+        new Promise((resolve) => {
+          const c = document.createElement('canvas')
+          c.width = img.naturalWidth
+          c.height = img.naturalHeight
+          const g = c.getContext('2d')
+          g.drawImage(img, 0, 0)
+          // "Residential lease", line 1 of page 1 (y 700 pt of 792), 72 pt in.
+          const y0 = Math.round(((792 - 700 - 12) / 792) * c.height)
+          const y1 = Math.round(((792 - 700 + 2) / 792) * c.height)
+          const { data } = g.getImageData(0, y0, c.width, y1 - y0)
+          let ink = 0
+          let colour = 0
+          for (let i = 0; i < data.length; i += 4) {
+            const [r, gr, b] = [data[i], data[i + 1], data[i + 2]]
+            if (Math.min(r, gr, b) < 128) ink += 1
+            if (Math.abs(r - b) > 100) colour += 1
+          }
+          resolve({ ink, colour })
+        }),
+    )
+    check(
+      lined.ink > 200 && lined.colour < lined.ink * 0.1,
+      `the crooked scan is lined up: an unchanged line is black in the overlay, ${size}`,
+      JSON.stringify(lined),
+    )
+    if (phone) {
+      const heights = await dialog
+        .locator(
+          '[data-compare-change], [data-compare-save], fieldset label, button:has-text("Close")',
+        )
+        .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+      check(
+        heights.every((h) => h >= 44),
+        `each page, Words, Pictures, Save and Close are at least 44px tall by touch, ${size}`,
+        JSON.stringify(heights),
+      )
+      const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+      check(
+        wide <= viewport.width,
+        `comparing pictures doesn't scroll sideways, ${size}`,
+        String(wide),
+      )
+    }
+    await p.screenshot({ path: join(shots, `compare-scans-${size}.png`) })
+    await axe(p, `compare two scans as pictures, ${size}`)
+    const saved = await save(p, dialog, tap)
+    const pages = await comments(saved.path)
+    // Lines 3 and 5 of page 1 changed (y 644 and 588 pt); lines 1 and 2 (700, 672) didn't.
+    const rects = pages[0]?.notes.map((n) => n.rect) ?? []
+    const covers = (y) => rects.some(([, b, , t]) => b <= y && t >= y)
+    check(
+      saved.name === 'lease-scan-v2-changes.pdf' &&
+        pages.every(
+          (pg, i) =>
+            pg.notes.length === 2 &&
+            pg.notes.every(
+              (n) =>
+                n.kind === 'Square' &&
+                n.says === `Differs from page ${String(i + 1)} of the older version.`,
+            ),
+        ) &&
+        covers(648) &&
+        covers(592) &&
+        !covers(704) &&
+        !covers(676),
+      `the scans' marked-up copy boxes the places that differ, and no others, ${size}`,
+      `${saved.name}\n${JSON.stringify(pages.map((pg) => pg.notes))}`,
+    )
+    if (!phone) {
+      // Back to words: these scans have none, and it says so.
+      await dialog.getByRole('radio', { name: 'Words' }).check({ force: true })
+      await settledSummary(p)
+      const said = await dialog.locator('[data-compare-summary]').innerText()
+      check(
+        said ===
+          'lease-scan-v1 and lease-scan-v2 have no words to compare, like a scan. Compare the pages as pictures instead.',
+        'Words on scans says there are none, and to compare pictures',
+        said,
+      )
+    }
+    await context.close()
+  }
+}
+
 checkSameOrigin()
 
 await browser.close()
