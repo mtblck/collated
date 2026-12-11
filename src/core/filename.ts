@@ -73,3 +73,10 @@ export const WORD_TYPE = 'application/vnd.openxmlformats-officedocument.wordproc
 /** The marked-up copy a comparison saves (#217): "lease-v2-changes.pdf", from the newer file's name. */
 export const markupFilename = (name: string, now = new Date()) =>
   `${baseName(name, now)}-changes.pdf`
+
+/** "Lease.xlsx", like the PDF's name (#221). */
+export const excelFilename = (title: string, now = new Date()) =>
+  pdfFilename(title, now).replace(/\.pdf$/, '.xlsx')
+
+/** An Excel workbook's type. */
+export const EXCEL_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'

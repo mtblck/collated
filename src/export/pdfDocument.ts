@@ -139,7 +139,10 @@ export const pagePictures = async (
 }
 
 export interface ReadOptions {
-  /** Draws the page and cuts each picture out of it; left out, no pictures are read. */
+  /**
+   * Draws the page and cuts each picture out of it; left out, pictures are
+   * only found (so text inside one isn't read as the page's), not drawn.
+   */
   drawPictures?: (
     page: PDFPageProxy,
     viewport: PageViewport,
@@ -160,7 +163,7 @@ export const readLayoutPages = async (doc: PDFDocumentProxy, options: ReadOption
       const viewport = page.getViewport({ scale: 1 })
       const runs = await pageRuns(page, viewport)
       let boxes: PictureBox[] = []
-      if (options.drawPictures && options.ops) {
+      if (options.ops) {
         const found = await pagePictures(page, viewport, options.ops)
         // A picture over most of the page is the page itself (a scan): not cut out.
         boxes = found.filter(
@@ -169,7 +172,7 @@ export const readLayoutPages = async (doc: PDFDocumentProxy, options: ReadOption
             b.height >= 16 &&
             b.width * b.height < 0.8 * viewport.width * viewport.height,
         )
-        if (boxes.length) {
+        if (boxes.length && options.drawPictures) {
           for (const [id, picture] of await options.drawPictures(page, viewport, boxes))
             pictures.set(id, picture)
         }
@@ -178,7 +181,7 @@ export const readLayoutPages = async (doc: PDFDocumentProxy, options: ReadOption
         width: viewport.width,
         height: viewport.height,
         runs,
-        pictures: boxes.filter((b) => pictures.has(b.id)),
+        pictures: options.drawPictures ? boxes.filter((b) => pictures.has(b.id)) : boxes,
       })
     } finally {
       page.cleanup()

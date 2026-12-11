@@ -17,13 +17,15 @@ Images take **All pages** or **Selected pages**, one image each. One page downlo
 
 **Word** saves the pages as one Word document (`Lease.docx`) you can edit, from **All pages** or **Selected pages**. Collated works out the headings, paragraphs, bulleted and numbered lists, tables and pictures from where the words sit on each page and how big and bold they are, and leaves out headers and page numbers that repeat on every page. Pages that are only pictures are read by OCR on your device first, as for TXT, and anything you blacked out is removed before any reading. Each PDF page starts a new page in Word. It's a best guess, as with any converter, so check the layout before you send it on. On a phone, **Share…** sends it to Word, Files or another app, and **Download** saves it.
 
+**Excel** saves the tables on the pages as one Excel workbook (`Lease.xlsx`), a sheet per table. A table that carries on at the top of the next page with the same columns stays one sheet, and its header row repeated there is left out. Figures such as `1,350.50`, `$1,200`, `(45)` and `12%` become numbers you can add up, shown with the same decimals, commas and currency sign; codes with a leading zero, plain numbers of 12 digits or more (such as account numbers) and dates stay as text. If the pages have no tables, every line becomes a row, with its columns in cells. Pages that are only pictures are read by OCR first, and anything you blacked out is removed before any reading. Check the figures before you rely on them. On a phone, **Share…** sends it to Excel, Numbers, Files or another app, and **Download** saves it.
+
 ## Title and filename
 
 The title is stored in the PDF (readers show it in their title bar) and names the file. Leave it empty for a dated name.
 
 ## Author, subject and keywords
 
-Under the title, **Author, subject and keywords** opens three more fields that PDF readers show in the document's properties. Each is optional: one left empty isn't in the PDF at all, and Collated never fills one in for you. With PDF/A on, they're written in the archive's own metadata too. Images and text files can't carry them, so they're hidden while JPG, PNG, TXT or Word is chosen.
+Under the title, **Author, subject and keywords** opens three more fields that PDF readers show in the document's properties. Each is optional: one left empty isn't in the PDF at all, and Collated never fills one in for you. With PDF/A on, they're written in the archive's own metadata too. Images and text files can't carry them, so they're hidden while JPG, PNG, TXT, Word or Excel is chosen.
 
 ## Pages
 

@@ -17,6 +17,8 @@ import {
   textFilename,
   wordFilename,
   WORD_TYPE,
+  excelFilename,
+  EXCEL_TYPE,
   timeLabel,
   zipFilename,
 } from './core/filename'
@@ -24,7 +26,10 @@ import {
   IMAGE_TYPES,
   imageCompression,
   imagesWord,
+  DOCUMENT_WORDS,
+  isDocumentFormat,
   isImageFormat,
+  type DocumentFormat,
   type ImageFormat,
 } from './core/imageExport'
 import { compressionFor, estimateBytes } from './core/compression'
@@ -97,6 +102,7 @@ import { DEFAULT_SPLIT, pagesUsed, planExport, type SplitOptions } from './core/
 import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages'
 import { pdfToText } from './export/exportText'
 import { pdfToWord } from './export/exportWord'
+import { pdfToExcel } from './export/exportExcel'
 import { NO_BATES, NO_HEADER_FOOTER } from './core/margins'
 import {
   download as saveFile,
@@ -183,6 +189,12 @@ export interface AppDeps {
     title: string,
     onProgress: (done: number, total: number) => void,
   ) => Promise<Blob | null>
+  /** A built PDF's tables as an Excel workbook (#221), or null with no words. */
+  pdfToExcel: (
+    pdf: Blob,
+    title: string,
+    onProgress: (done: number, total: number) => void,
+  ) => Promise<Blob | null>
   /** Whether the share sheet takes these files (Web Share Level 2). */
   canShare: (files: File[]) => boolean
   /** Opens the share sheet; rejects with AbortError when it's closed unshared. */
@@ -263,6 +275,7 @@ const defaultDeps = (): AppDeps => ({
   zipImages,
   pdfToText,
   pdfToWord,
+  pdfToExcel,
   canShare: (files) =>
     typeof navigator.canShare === 'function' &&
     typeof navigator.share === 'function' &&
@@ -390,7 +403,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   /** Images (#117) or text (#214) exported on a phone, waiting for a tap to share or download them. */
   const [savedImages, setSavedImages] = useState<{
     files: File[]
-    format: ImageFormat | 'txt' | 'docx'
+    format: ImageFormat | DocumentFormat
     /** The ZIP to download instead, when there are several. */
     zip: { blob: Blob; name: string } | null
     /** Sharing failed once: offer Download, with a fresh tap (a late download may be blocked). */
@@ -1269,7 +1282,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
    * so nothing under one reaches the file.
    */
   const onExportText = useCallback(
-    async (kind: 'txt' | 'docx') => {
+    async (kind: DocumentFormat) => {
       if ('error' in plan) return
       const [part] = plan.parts
       if (!part) return
@@ -1318,7 +1331,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         const words =
           kind === 'docx'
             ? await deps.pdfToWord(pdf.blob, settings.title, progress)
-            : await deps.pdfToText(pdf.blob, progress)
+            : kind === 'xlsx'
+              ? await deps.pdfToExcel(pdf.blob, settings.title, progress)
+              : await deps.pdfToText(pdf.blob, progress)
         // Started over meanwhile: these pages are gone, so is their text.
         if (generation.current !== started) return
         if (!words) {
@@ -1331,15 +1346,17 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         const file =
           kind === 'docx'
             ? new File([words], wordFilename(settings.title), { type: WORD_TYPE })
-            : new File([words], textFilename(settings.title), { type: 'text/plain;charset=utf-8' })
+            : kind === 'xlsx'
+              ? new File([words], excelFilename(settings.title), { type: EXCEL_TYPE })
+              : new File([words], textFilename(settings.title), {
+                  type: 'text/plain;charset=utf-8',
+                })
         const size = formatBytes(file.size)
-        setLastExport({ size, used: kind === 'docx' ? 'Word' : 'text', fits: true })
+        setLastExport({ size, used: DOCUMENT_WORDS[kind].used, fits: true })
         if (touch && deps.canShare([file])) {
           // The share sheet needs a fresh tap: ask for one.
           setSavedImages({ files: [file], format: kind, zip: null, counts: [] })
-          setStatus(
-            `${kind === 'docx' ? 'Word document' : 'Text file'} ready to share or download.`,
-          )
+          setStatus(`${DOCUMENT_WORDS[kind].what} ready to share or download.`)
         } else {
           deps.download(file, file.name)
           setStatus(`Saved ${file.name} (${size}).`)
@@ -1348,7 +1365,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         notify(
           isStaleBuild(error)
             ? STALE_BUILD_MESSAGE
-            : `The ${kind === 'docx' ? 'Word document couldn’t be made' : 'text couldn’t be read'}: ${error instanceof Error ? error.message : String(error)}`,
+            : `${DOCUMENT_WORDS[kind].failed}: ${error instanceof Error ? error.message : String(error)}`,
         )
         setStatus('Export failed.')
       } finally {
@@ -1359,7 +1376,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   )
 
   const onExport = useCallback(async () => {
-    if (split.format === 'txt' || split.format === 'docx') {
+    if (isDocumentFormat(split.format)) {
       await onExportText(split.format)
       return
     }
@@ -2841,13 +2858,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         <SaveImages
           key={savedImages.shareFailed ? 'retry' : 'first'}
           what={
-            savedImages.format === 'txt'
-              ? 'Text file'
-              : savedImages.format === 'docx'
-                ? 'Word document'
-                : imagesWord(savedImages.files.length, savedImages.format)
+            isDocumentFormat(savedImages.format)
+              ? DOCUMENT_WORDS[savedImages.format].what
+              : imagesWord(savedImages.files.length, savedImages.format)
           }
-          text={savedImages.format === 'txt' || savedImages.format === 'docx'}
+          text={isDocumentFormat(savedImages.format)}
           downloadLabel={savedImages.zip ? 'Download ZIP' : 'Download'}
           shareFailed={savedImages.shareFailed ?? false}
           onShare={() => {
@@ -2875,11 +2890,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           onDismiss={() => {
             setSavedImages(null)
             announce(
-              savedImages.format === 'txt'
-                ? 'The text file was not saved.'
-                : savedImages.format === 'docx'
-                  ? 'The Word document was not saved.'
-                  : 'The images were not saved.',
+              isDocumentFormat(savedImages.format)
+                ? DOCUMENT_WORDS[savedImages.format].dismissed
+                : 'The images were not saved.',
             )
           }}
         />

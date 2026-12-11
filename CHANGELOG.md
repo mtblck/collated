@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- PDF to Excel: choose Excel in Export to save the tables on the pages as an Excel workbook, a sheet per table, with figures as numbers you can add up. A table that runs over several pages stays one sheet (#221).
 - PDF to Word: choose Word in Export to save the pages as one Word document you can edit, with their headings, paragraphs, lists, tables and pictures worked out on your device. Pages that are pictures are read by OCR first (#221).
 - Export can keep a PDF's own comments: tick Keep comments in Export and its highlights, notes, drawings and replies stay comments, with what they say and who wrote them, placed wherever the page went. Off, as before, they're drawn onto the pages (#218).
 - Comments and highlights: in Fill and sign, Highlight, Note and Pen mark up any page by touch, mouse or keyboard (the pen by touch or mouse). They're saved as PDF comments that every PDF reader lists and shows, with what you typed in them; PDF/A files, booklets and posters have them drawn on (#218).
