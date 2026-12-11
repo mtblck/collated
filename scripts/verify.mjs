@@ -4372,8 +4372,8 @@ await context.close()
     .locator('input[name$="-format"]')
     .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
   check(
-    targets.length === 4 && targets.every((h) => h >= 44),
-    'PDF / JPG / PNG / TXT are 44px touch targets on a phone',
+    targets.length === 5 && targets.every((h) => h >= 44),
+    'PDF / JPG / PNG / TXT / Word are 44px touch targets on a phone',
     targets.join(', '),
   )
   check(
@@ -7292,7 +7292,7 @@ for (const viewport of [
       .locator('input[name$="-format"]')
       .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
     check(
-      targets.length === 4 && targets.every((h) => h >= 44),
+      targets.length === 5 && targets.every((h) => h >= 44),
       `every export format is a 44px touch target, ${size}`,
       targets.join(', '),
     )
@@ -8441,6 +8441,129 @@ for (const viewport of [
       JSON.stringify(pages),
     )
   }
+  await context.close()
+}
+
+// 84. PDF to Word (#221): by touch on a 375px and a 390px phone, and on a
+//     1280px screen, Word in the export options makes one .docx of a
+//     report PDF and a picture page read by OCR: the report's headings are
+//     Heading styles, its bullets and steps are list paragraphs, its table is
+//     a Word table and its chart a picture, then the OCR'd words. Every
+//     format is 44px by touch, nothing scrolls sideways and axe is clean.
+//     Phones get the share sheet.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.addInitScript(() => {
+    window.__sharedWord = null
+    navigator.canShare = (data) => Array.isArray(data?.files)
+    navigator.share = async (data) => {
+      window.__sharedWord = await Promise.all(
+        data.files.map(async (f) => ({
+          name: f.name,
+          type: f.type,
+          bytes: [...new Uint8Array(await f.arrayBuffer())],
+        })),
+      )
+    }
+  })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [
+    join(fixtures, 'report.pdf'),
+    join(fixtures, 'text-letter-cw0.png'),
+  ])
+  await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+  await tap(exportMenu(p))
+  const panel = p.getByRole('dialog', { name: 'Export options' })
+  await tap(panel.getByRole('radio', { name: 'Word' }))
+  check(
+    (await panel.getByLabel('Password to open').count()) === 0 &&
+      (await panel.getByLabel('Language of the text').count()) === 1,
+    `Word hides the password and asks the OCR language, ${size}`,
+  )
+  if (phone) {
+    const targets = await panel
+      .locator('input[name$="-format"]')
+      .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
+    check(
+      targets.length === 5 && targets.every((h) => h >= 44),
+      `every export format is a 44px touch target with Word chosen, ${size}`,
+      targets.join(', '),
+    )
+  }
+  check(
+    await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    `nothing scrolls sideways with Word chosen, ${size}`,
+  )
+  await p.screenshot({ path: join(shots, `word-options-${size}.png`) })
+  await axe(p, `export options set to Word, ${size}`)
+  const read = (bytes) => {
+    const files = unzipSync(bytes)
+    const xml = new TextDecoder().decode(files['word/document.xml'] ?? new Uint8Array())
+    const words = (part) =>
+      [...part.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join(' ')
+    const paragraphs = [...xml.matchAll(/<w:p>([\s\S]*?)<\/w:p>/g)].map((m) => m[1])
+    const styled = (style) =>
+      paragraphs.filter((x) => x.includes(`<w:pStyle w:val="${style}"/>`)).map(words)
+    const table = xml.match(/<w:tbl>([\s\S]*?)<\/w:tbl>/)?.[1] ?? ''
+    return {
+      h1: styled('Heading1'),
+      h2: styled('Heading2'),
+      items: paragraphs.filter((x) => x.includes('<w:numPr>')).length,
+      cells: [...table.matchAll(/<w:tc>([\s\S]*?)<\/w:tc>/g)].map((m) => words(m[1])),
+      pictures: Object.keys(files).filter((n) => n.startsWith('word/media/')).length,
+      text: words(xml).replace(/\s+/g, ' '),
+    }
+  }
+  const wanted = (doc) =>
+    doc.h1.join() === 'Quarterly report' &&
+    doc.h2.join('|') === 'Highlights|Steps for next quarter|Sales by region' &&
+    doc.items === 5 &&
+    doc.cells.length === 12 &&
+    doc.cells.includes('1,350.50') &&
+    doc.pictures >= 1 &&
+    doc.text.indexOf('Quarterly') < doc.text.indexOf('Thank you for your order')
+  let bytes, name
+  if (phone) {
+    await tap(panel.getByRole('button', { name: 'Export Word document' }))
+    const ready = p.getByRole('dialog', { name: 'Word document ready' })
+    await ready.waitFor({ timeout: 120_000 })
+    await axe(p, `Word document ready to share, ${size}`)
+    await tap(ready.getByRole('button', { name: 'Share…' }))
+    await p.waitForFunction(() => window.__sharedWord !== null, null, { timeout: 10_000 })
+    const [shared] = await p.evaluate(() => window.__sharedWord)
+    bytes = new Uint8Array(shared?.bytes ?? [])
+    name = shared?.name ?? ''
+    check(
+      shared?.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      `the share sheet gets a Word document, ${size}`,
+      shared?.type,
+    )
+  } else {
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 120_000 }),
+      tap(panel.getByRole('button', { name: 'Export Word document' })),
+    ])
+    bytes = new Uint8Array(readFileSync(await download.path()))
+    name = download.suggestedFilename()
+  }
+  let doc = null
+  try {
+    doc = read(bytes)
+  } catch {
+    // Not a zip: fails below.
+  }
+  check(
+    /\.docx$/.test(name) && doc !== null && wanted(doc),
+    `the .docx has the report's headings, lists, table and chart, then the OCR'd page, ${size}`,
+    JSON.stringify({ name, ...doc, text: doc?.text.slice(0, 200) }),
+  )
   await context.close()
 }
 

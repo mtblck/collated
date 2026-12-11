@@ -15,13 +15,15 @@ Images take **All pages** or **Selected pages**, one image each. One page downlo
 
 **TXT** saves the words alone, as one plain text file (`Lease.txt`), from **All pages** or **Selected pages** in page order, with a blank line between pages. A PDF page you added gives its own text. A photo, scan or PDF page that is only a picture is read by [OCR](#searchable-text-ocr) on your device, whether or not searchable text is on; choose its **Language of the text** under TXT. Right-to-left, Chinese and Japanese lines that OCR reads come out in reading order. Anything you blacked out is removed first, so it never reaches the file, and text you added with Fill and sign is included. The watermark, page numbers, header, footer and Bates numbers are left out, since they're added to the pages rather than part of their words. If no page has any words, it says so and saves nothing. On a phone, **Share…** sends the file to Files or another app, and **Download** saves it.
 
+**Word** saves the pages as one Word document (`Lease.docx`) you can edit, from **All pages** or **Selected pages**. Collated works out the headings, paragraphs, bulleted and numbered lists, tables and pictures from where the words sit on each page and how big and bold they are, and leaves out headers and page numbers that repeat on every page. Pages that are only pictures are read by OCR on your device first, as for TXT, and anything you blacked out is removed before any reading. Each PDF page starts a new page in Word. It's a best guess, as with any converter, so check the layout before you send it on. On a phone, **Share…** sends it to Word, Files or another app, and **Download** saves it.
+
 ## Title and filename
 
 The title is stored in the PDF (readers show it in their title bar) and names the file. Leave it empty for a dated name.
 
 ## Author, subject and keywords
 
-Under the title, **Author, subject and keywords** opens three more fields that PDF readers show in the document's properties. Each is optional: one left empty isn't in the PDF at all, and Collated never fills one in for you. With PDF/A on, they're written in the archive's own metadata too. Images and text files can't carry them, so they're hidden while JPG, PNG or TXT is chosen.
+Under the title, **Author, subject and keywords** opens three more fields that PDF readers show in the document's properties. Each is optional: one left empty isn't in the PDF at all, and Collated never fills one in for you. With PDF/A on, they're written in the archive's own metadata too. Images and text files can't carry them, so they're hidden while JPG, PNG, TXT or Word is chosen.
 
 ## Pages
 

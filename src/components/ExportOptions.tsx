@@ -48,6 +48,7 @@ const FORMATS: readonly { value: ExportFormat; label: string }[] = [
   { value: 'jpg', label: 'JPG' },
   { value: 'png', label: 'PNG' },
   { value: 'txt', label: 'TXT' },
+  { value: 'docx', label: 'Word' },
 ]
 
 /** Images are one file per page and text one file in all, so only these choose their pages. */
@@ -221,8 +222,10 @@ export const ExportOptions = ({
   const planError = 'error' in plan ? plan.error : null
   const format = split.format
   const images = isImageFormat(format)
-  /** The words alone, as one text file (#214). */
-  const text = format === 'txt'
+  /** The pages as a Word document (#221). */
+  const word = format === 'docx'
+  /** The words alone, as one text file (#214) or Word document (#221). */
+  const text = format === 'txt' || word
   /** Not a PDF: no split, print layout, size limit, PDF/A or password. */
   const paged = takesPageChoice(format)
   const summary = describePlan(plan, split.mode, format)
@@ -254,13 +257,15 @@ export const ExportOptions = ({
           : `${id}-mode-${split.mode}`,
     )
 
-  const what = text
-    ? 'text file'
-    : images
-      ? imagesWord(imageCount, format)
-      : files > 1
-        ? `${String(files)} files`
-        : pages(only?.pageIds.length ?? pageCount)
+  const what = word
+    ? 'Word document'
+    : text
+      ? 'text file'
+      : images
+        ? imagesWord(imageCount, format)
+        : files > 1
+          ? `${String(files)} files`
+          : pages(only?.pageIds.length ?? pageCount)
 
   return (
     <>
@@ -417,11 +422,13 @@ export const ExportOptions = ({
                 ))}
               </div>
               <p className="mt-1.5 text-xs text-ink-muted">
-                {text
-                  ? 'The words of the pages as one plain text file. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out.'
-                  : images
-                    ? `Each page as its own ${IMAGE_TYPES[format].label} image, as the PDF would show it${format === 'png' ? ' (PNG: sharp text, larger files)' : ''}. Several come in one ZIP.`
-                    : 'One document, the usual choice.'}
+                {word
+                  ? 'The pages as one Word document: headings, paragraphs, lists, tables and pictures, worked out from where the words sit. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out. Check the layout before you send it on.'
+                  : text
+                    ? 'The words of the pages as one plain text file. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out.'
+                    : images
+                      ? `Each page as its own ${IMAGE_TYPES[format].label} image, as the PDF would show it${format === 'png' ? ' (PNG: sharp text, larger files)' : ''}. Several come in one ZIP.`
+                      : 'One document, the usual choice.'}
               </p>
             </fieldset>
 
@@ -1199,17 +1206,19 @@ export const ExportOptions = ({
               ) : (
                 <DownloadIcon width={16} height={16} />
               )}
-              {text
-                ? 'Export text'
-                : images
-                  ? `Export ${imageCount === 1 ? IMAGE_TYPES[format].label : imagesWord(imageCount, format)}`
-                  : files > 1
-                    ? `Export ${String(files)} ${locked ? 'locked PDFs' : archive ? 'PDF/A files' : 'PDFs'}`
-                    : locked
-                      ? 'Export locked PDF'
-                      : archive
-                        ? 'Export PDF/A'
-                        : 'Export PDF'}
+              {word
+                ? 'Export Word document'
+                : text
+                  ? 'Export text'
+                  : images
+                    ? `Export ${imageCount === 1 ? IMAGE_TYPES[format].label : imagesWord(imageCount, format)}`
+                    : files > 1
+                      ? `Export ${String(files)} ${locked ? 'locked PDFs' : archive ? 'PDF/A files' : 'PDFs'}`
+                      : locked
+                        ? 'Export locked PDF'
+                        : archive
+                          ? 'Export PDF/A'
+                          : 'Export PDF'}
             </Button>
           </div>
         </div>

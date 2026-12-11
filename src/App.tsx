@@ -15,6 +15,8 @@ import {
   partFilename,
   pdfFilename,
   textFilename,
+  wordFilename,
+  WORD_TYPE,
   timeLabel,
   zipFilename,
 } from './core/filename'
@@ -94,6 +96,7 @@ import { localeDefaults } from './core/pageSizes'
 import { DEFAULT_SPLIT, pagesUsed, planExport, type SplitOptions } from './core/split'
 import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages'
 import { pdfToText } from './export/exportText'
+import { pdfToWord } from './export/exportWord'
 import { NO_BATES, NO_HEADER_FOOTER } from './core/margins'
 import {
   download as saveFile,
@@ -174,6 +177,12 @@ export interface AppDeps {
   zipImages: (files: readonly { name: string; blob: Blob }[]) => Promise<Blob>
   /** An exported PDF's words as plain text (#214). */
   pdfToText: (pdf: Blob, onProgress: (done: number, total: number) => void) => Promise<string>
+  /** A built PDF as a Word document (#221), or null with no words or pictures. */
+  pdfToWord: (
+    pdf: Blob,
+    title: string,
+    onProgress: (done: number, total: number) => void,
+  ) => Promise<Blob | null>
   /** Whether the share sheet takes these files (Web Share Level 2). */
   canShare: (files: File[]) => boolean
   /** Opens the share sheet; rejects with AbortError when it's closed unshared. */
@@ -253,6 +262,7 @@ const defaultDeps = (): AppDeps => ({
   pdfToImages,
   zipImages,
   pdfToText,
+  pdfToWord,
   canShare: (files) =>
     typeof navigator.canShare === 'function' &&
     typeof navigator.share === 'function' &&
@@ -380,7 +390,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   /** Images (#117) or text (#214) exported on a phone, waiting for a tap to share or download them. */
   const [savedImages, setSavedImages] = useState<{
     files: File[]
-    format: ImageFormat | 'txt'
+    format: ImageFormat | 'txt' | 'docx'
     /** The ZIP to download instead, when there are several. */
     zip: { blob: Blob; name: string } | null
     /** Sharing failed once: offer Download, with a fresh tap (a late download may be blocked). */
@@ -1258,89 +1268,99 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
    * text is read back with pdf.js. Black-outs are removed by the build first,
    * so nothing under one reaches the file.
    */
-  const onExportText = useCallback(async () => {
-    if ('error' in plan) return
-    const [part] = plan.parts
-    if (!part) return
-    const byId = new Map(pages.map((p) => [p.id, p]))
-    const chosen = part.pageIds.flatMap((id) => byId.get(id) ?? [])
-    const total = chosen.length
-    const started = generation.current
-    setExporting({ busy: true, done: 0, total })
-    setStatus('Getting the text…')
-    setSupportNote(false)
-    try {
-      const { text, readDrawn } = await readPages(
-        chosen,
-        settings.ocrLanguage,
-        false,
-        total,
-        'Getting the text…',
-      )
+  const onExportText = useCallback(
+    async (kind: 'txt' | 'docx') => {
+      if ('error' in plan) return
+      const [part] = plan.parts
+      if (!part) return
+      const byId = new Map(pages.map((p) => [p.id, p]))
+      const chosen = part.pageIds.flatMap((id) => byId.get(id) ?? [])
+      const total = chosen.length
+      const started = generation.current
+      setExporting({ busy: true, done: 0, total })
       setStatus('Getting the text…')
-      const pdf = await deps.exportPdf(
-        {
-          ...doc,
-          pages: chosen,
-          settings: {
-            ...settings,
-            quality: 'original',
-            maxBytes: null,
-            pdfa: false,
-            keepForm: false,
-            keepComments: false,
-            ocr: true,
-            watermark: { ...settings.watermark, show: false },
-            pageNumbers: { ...settings.pageNumbers, show: false },
-            headerFooter: NO_HEADER_FOOTER,
-            bates: NO_BATES,
-          },
-        },
-        (done, total) => {
-          setExporting({ busy: true, done, total })
-        },
-        { text, readDrawn },
-      )
-      const words = await deps.pdfToText(pdf.blob, (done, total) => {
-        setExporting({ busy: true, done, total })
-      })
-      // Started over meanwhile: these pages are gone, so is their text.
-      if (generation.current !== started) return
-      if (!words) {
-        notify(
-          `No text was found on ${total === 1 ? 'this page' : `these ${String(total)} pages`}, so no file was saved. If the words are in another language, choose it under Language of the text.`,
+      setSupportNote(false)
+      try {
+        const { text, readDrawn } = await readPages(
+          chosen,
+          settings.ocrLanguage,
+          false,
+          total,
+          'Getting the text…',
         )
-        setStatus('No text found.')
-        return
+        setStatus('Getting the text…')
+        const pdf = await deps.exportPdf(
+          {
+            ...doc,
+            pages: chosen,
+            settings: {
+              ...settings,
+              quality: 'original',
+              maxBytes: null,
+              pdfa: false,
+              keepForm: false,
+              keepComments: false,
+              ocr: true,
+              watermark: { ...settings.watermark, show: false },
+              pageNumbers: { ...settings.pageNumbers, show: false },
+              headerFooter: NO_HEADER_FOOTER,
+              bates: NO_BATES,
+            },
+          },
+          (done, total) => {
+            setExporting({ busy: true, done, total })
+          },
+          { text, readDrawn },
+        )
+        const progress = (done: number, total: number) => {
+          setExporting({ busy: true, done, total })
+        }
+        const words =
+          kind === 'docx'
+            ? await deps.pdfToWord(pdf.blob, settings.title, progress)
+            : await deps.pdfToText(pdf.blob, progress)
+        // Started over meanwhile: these pages are gone, so is their text.
+        if (generation.current !== started) return
+        if (!words) {
+          notify(
+            `No text was found on ${total === 1 ? 'this page' : `these ${String(total)} pages`}, so no file was saved. If the words are in another language, choose it under Language of the text.`,
+          )
+          setStatus('No text found.')
+          return
+        }
+        const file =
+          kind === 'docx'
+            ? new File([words], wordFilename(settings.title), { type: WORD_TYPE })
+            : new File([words], textFilename(settings.title), { type: 'text/plain;charset=utf-8' })
+        const size = formatBytes(file.size)
+        setLastExport({ size, used: kind === 'docx' ? 'Word' : 'text', fits: true })
+        if (touch && deps.canShare([file])) {
+          // The share sheet needs a fresh tap: ask for one.
+          setSavedImages({ files: [file], format: kind, zip: null, counts: [] })
+          setStatus(
+            `${kind === 'docx' ? 'Word document' : 'Text file'} ready to share or download.`,
+          )
+        } else {
+          deps.download(file, file.name)
+          setStatus(`Saved ${file.name} (${size}).`)
+        }
+      } catch (error) {
+        notify(
+          isStaleBuild(error)
+            ? STALE_BUILD_MESSAGE
+            : `The ${kind === 'docx' ? 'Word document couldn’t be made' : 'text couldn’t be read'}: ${error instanceof Error ? error.message : String(error)}`,
+        )
+        setStatus('Export failed.')
+      } finally {
+        setExporting({ busy: false, done: 0, total: 0 })
       }
-      const file = new File([words], textFilename(settings.title), {
-        type: 'text/plain;charset=utf-8',
-      })
-      const size = formatBytes(file.size)
-      setLastExport({ size, used: 'text', fits: true })
-      if (touch && deps.canShare([file])) {
-        // The share sheet needs a fresh tap: ask for one.
-        setSavedImages({ files: [file], format: 'txt', zip: null, counts: [] })
-        setStatus('Text file ready to share or download.')
-      } else {
-        deps.download(file, file.name)
-        setStatus(`Saved ${file.name} (${size}).`)
-      }
-    } catch (error) {
-      notify(
-        isStaleBuild(error)
-          ? STALE_BUILD_MESSAGE
-          : `The text couldn’t be read: ${error instanceof Error ? error.message : String(error)}`,
-      )
-      setStatus('Export failed.')
-    } finally {
-      setExporting({ busy: false, done: 0, total: 0 })
-    }
-  }, [deps, doc, notify, pages, plan, readPages, settings, touch])
+    },
+    [deps, doc, notify, pages, plan, readPages, settings, touch],
+  )
 
   const onExport = useCallback(async () => {
-    if (split.format === 'txt') {
-      await onExportText()
+    if (split.format === 'txt' || split.format === 'docx') {
+      await onExportText(split.format)
       return
     }
     if (isImageFormat(split.format)) {
@@ -2823,9 +2843,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           what={
             savedImages.format === 'txt'
               ? 'Text file'
-              : imagesWord(savedImages.files.length, savedImages.format)
+              : savedImages.format === 'docx'
+                ? 'Word document'
+                : imagesWord(savedImages.files.length, savedImages.format)
           }
-          text={savedImages.format === 'txt'}
+          text={savedImages.format === 'txt' || savedImages.format === 'docx'}
           downloadLabel={savedImages.zip ? 'Download ZIP' : 'Download'}
           shareFailed={savedImages.shareFailed ?? false}
           onShare={() => {
@@ -2855,7 +2877,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
             announce(
               savedImages.format === 'txt'
                 ? 'The text file was not saved.'
-                : 'The images were not saved.',
+                : savedImages.format === 'docx'
+                  ? 'The Word document was not saved.'
+                  : 'The images were not saved.',
             )
           }}
         />

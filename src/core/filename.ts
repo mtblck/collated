@@ -63,6 +63,13 @@ export const imageFilename = (
 export const textFilename = (title: string, now = new Date()) =>
   pdfFilename(title, now).replace(/\.pdf$/, '.txt')
 
+/** A Word document's name (#221): the PDF's, ending .docx. */
+export const wordFilename = (title: string, now = new Date()) =>
+  pdfFilename(title, now).replace(/\.pdf$/, '.docx')
+
+/** A Word document's type. */
+export const WORD_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+
 /** The marked-up copy a comparison saves (#217): "lease-v2-changes.pdf", from the newer file's name. */
 export const markupFilename = (name: string, now = new Date()) =>
   `${baseName(name, now)}-changes.pdf`
