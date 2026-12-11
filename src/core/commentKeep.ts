@@ -4,6 +4,7 @@ import {
   PDFDict,
   PDFHexString,
   PDFName,
+  PDFNull,
   PDFNumber,
   type PDFDocument,
   type PDFObject,
@@ -218,7 +219,9 @@ export const keepComments = (
     }
     for (const key of PLAIN_KEYS) {
       const value = annot.get(PDFName.of(key))
-      if (value !== undefined) dict.set(PDFName.of(key), plainCopy(src, out, value))
+      const copy = value === undefined ? undefined : plainCopy(src, out, value)
+      // Left out when there's nothing it can be copied as (a stream, say).
+      if (copy && copy !== PDFNull) dict.set(PDFName.of(key), copy)
     }
     for (const key of POINT_KEYS) {
       const list = numbersOf(src, annot.get(PDFName.of(key)))
