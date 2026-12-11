@@ -5,9 +5,40 @@ import { PT_PER_IN } from './units'
 /**
  * What an export makes (#117): one PDF (or a ZIP of several), each page as an
  * image, for upload forms that won't take a PDF, or the words alone as one
- * plain text file (#214).
+ * plain text file (#214), or as a Word document or Excel workbook (#221).
  */
-export type ExportFormat = 'pdf' | 'jpg' | 'png' | 'txt' | 'docx'
+export type ExportFormat = 'pdf' | 'jpg' | 'png' | 'txt' | 'docx' | 'xlsx'
+
+/** Formats made by reading the built PDF's words back (#214, #221): one file in all. */
+export type DocumentFormat = 'txt' | 'docx' | 'xlsx'
+
+export const isDocumentFormat = (format: ExportFormat): format is DocumentFormat =>
+  format === 'txt' || format === 'docx' || format === 'xlsx'
+
+/** How each document format is named in the app's messages. */
+export const DOCUMENT_WORDS: Record<
+  DocumentFormat,
+  { what: string; used: string; failed: string; dismissed: string }
+> = {
+  txt: {
+    what: 'Text file',
+    used: 'text',
+    failed: 'The text couldn’t be read',
+    dismissed: 'The text file was not saved.',
+  },
+  docx: {
+    what: 'Word document',
+    used: 'Word',
+    failed: 'The Word document couldn’t be made',
+    dismissed: 'The Word document was not saved.',
+  },
+  xlsx: {
+    what: 'Excel workbook',
+    used: 'Excel',
+    failed: 'The Excel workbook couldn’t be made',
+    dismissed: 'The Excel workbook was not saved.',
+  },
+}
 
 export type ImageFormat = 'jpg' | 'png'
 

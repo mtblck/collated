@@ -4372,8 +4372,8 @@ await context.close()
     .locator('input[name$="-format"]')
     .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
   check(
-    targets.length === 5 && targets.every((h) => h >= 44),
-    'PDF / JPG / PNG / TXT / Word are 44px touch targets on a phone',
+    targets.length === 6 && targets.every((h) => h >= 44),
+    'PDF / JPG / PNG / TXT / Word / Excel are 44px touch targets on a phone',
     targets.join(', '),
   )
   check(
@@ -7292,7 +7292,7 @@ for (const viewport of [
       .locator('input[name$="-format"]')
       .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
     check(
-      targets.length === 5 && targets.every((h) => h >= 44),
+      targets.length === 6 && targets.every((h) => h >= 44),
       `every export format is a 44px touch target, ${size}`,
       targets.join(', '),
     )
@@ -8492,7 +8492,7 @@ for (const viewport of [
       .locator('input[name$="-format"]')
       .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
     check(
-      targets.length === 5 && targets.every((h) => h >= 44),
+      targets.length === 6 && targets.every((h) => h >= 44),
       `every export format is a 44px touch target with Word chosen, ${size}`,
       targets.join(', '),
     )
@@ -8563,6 +8563,115 @@ for (const viewport of [
     /\.docx$/.test(name) && doc !== null && wanted(doc),
     `the .docx has the report's headings, lists, table and chart, then the OCR'd page, ${size}`,
     JSON.stringify({ name, ...doc, text: doc?.text.slice(0, 200) }),
+  )
+  await context.close()
+}
+
+// 85. PDF to Excel (#221): by touch on a 375px and a 390px phone, and on a
+//     1280px screen, Excel in the export options makes one .xlsx of a
+//     two-page statement: its table is one sheet (the header row repeated on
+//     page 2 and the page numbers left out), amounts are numbers with their
+//     decimals, every format is 44px by touch, nothing scrolls sideways and
+//     axe is clean. Phones get the share sheet.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.addInitScript(() => {
+    window.__sharedExcel = null
+    navigator.canShare = (data) => Array.isArray(data?.files)
+    navigator.share = async (data) => {
+      window.__sharedExcel = await Promise.all(
+        data.files.map(async (f) => ({
+          name: f.name,
+          type: f.type,
+          bytes: [...new Uint8Array(await f.arrayBuffer())],
+        })),
+      )
+    }
+  })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'statement.pdf')])
+  await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+  await tap(exportMenu(p))
+  const panel = p.getByRole('dialog', { name: 'Export options' })
+  await tap(panel.getByRole('radio', { name: 'Excel' }))
+  if (phone) {
+    const targets = await panel
+      .locator('input[name$="-format"]')
+      .evaluateAll((els) => els.map((el) => el.closest('label').getBoundingClientRect().height))
+    check(
+      targets.length === 6 && targets.every((h) => h >= 44),
+      `every export format is a 44px touch target with Excel chosen, ${size}`,
+      targets.join(', '),
+    )
+  }
+  check(
+    await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+    `nothing scrolls sideways with Excel chosen, ${size}`,
+  )
+  await p.screenshot({ path: join(shots, `excel-options-${size}.png`) })
+  await axe(p, `export options set to Excel, ${size}`)
+  let bytes, name
+  if (phone) {
+    await tap(panel.getByRole('button', { name: 'Export Excel workbook' }))
+    const ready = p.getByRole('dialog', { name: 'Excel workbook ready' })
+    await ready.waitFor({ timeout: 120_000 })
+    await axe(p, `Excel workbook ready to share, ${size}`)
+    await tap(ready.getByRole('button', { name: 'Share…' }))
+    await p.waitForFunction(() => window.__sharedExcel !== null, null, { timeout: 10_000 })
+    const [shared] = await p.evaluate(() => window.__sharedExcel)
+    bytes = new Uint8Array(shared?.bytes ?? [])
+    name = shared?.name ?? ''
+    check(
+      shared?.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      `the share sheet gets an Excel workbook, ${size}`,
+      shared?.type,
+    )
+  } else {
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 120_000 }),
+      tap(panel.getByRole('button', { name: 'Export Excel workbook' })),
+    ])
+    bytes = new Uint8Array(readFileSync(await download.path()))
+    name = download.suggestedFilename()
+  }
+  let book = null
+  try {
+    const files = unzipSync(bytes)
+    const text = (n) => new TextDecoder().decode(files[n] ?? new Uint8Array())
+    const sheet = text('xl/worksheets/sheet1.xml')
+    book = {
+      sheets: [...text('xl/workbook.xml').matchAll(/<sheet name="([^"]*)"/g)].map((m) => m[1]),
+      rows: [...sheet.matchAll(/<row /g)].length,
+      header: [
+        ...(sheet.match(/<row r="1">([\s\S]*?)<\/row>/)?.[1] ?? '').matchAll(
+          /<t[^>]*>([^<]*)<\/t>/g,
+        ),
+      ].map((m) => m[1]),
+      c2: sheet.match(/<c r="C2"[^>]*><v>([^<]*)<\/v>/)?.[1] ?? null,
+      c3: sheet.match(/<c r="C3"[^>]*><v>([^<]*)<\/v>/)?.[1] ?? null,
+      pageText: /Page \d/.test(sheet),
+    }
+  } catch {
+    // Not a zip: fails below.
+  }
+  check(
+    /\.xlsx$/.test(name) &&
+      book !== null &&
+      book.sheets.join() === 'Table' &&
+      book.rows === 61 &&
+      book.header.join() === 'Date,Description,Amount,Balance' &&
+      book.c2 === '1250' &&
+      book.c3 === '-45.2' &&
+      !book.pageText,
+    `the .xlsx has the statement's table as one sheet, amounts as numbers, ${size}`,
+    JSON.stringify({ name, ...book }),
   )
   await context.close()
 }

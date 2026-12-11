@@ -49,6 +49,7 @@ const FORMATS: readonly { value: ExportFormat; label: string }[] = [
   { value: 'png', label: 'PNG' },
   { value: 'txt', label: 'TXT' },
   { value: 'docx', label: 'Word' },
+  { value: 'xlsx', label: 'Excel' },
 ]
 
 /** Images are one file per page and text one file in all, so only these choose their pages. */
@@ -224,8 +225,10 @@ export const ExportOptions = ({
   const images = isImageFormat(format)
   /** The pages as a Word document (#221). */
   const word = format === 'docx'
-  /** The words alone, as one text file (#214) or Word document (#221). */
-  const text = format === 'txt' || word
+  /** The pages' tables as an Excel workbook (#221). */
+  const excel = format === 'xlsx'
+  /** The words alone, as one text file (#214), Word document or Excel workbook (#221). */
+  const text = format === 'txt' || word || excel
   /** Not a PDF: no split, print layout, size limit, PDF/A or password. */
   const paged = takesPageChoice(format)
   const summary = describePlan(plan, split.mode, format)
@@ -259,13 +262,15 @@ export const ExportOptions = ({
 
   const what = word
     ? 'Word document'
-    : text
-      ? 'text file'
-      : images
-        ? imagesWord(imageCount, format)
-        : files > 1
-          ? `${String(files)} files`
-          : pages(only?.pageIds.length ?? pageCount)
+    : excel
+      ? 'Excel workbook'
+      : text
+        ? 'text file'
+        : images
+          ? imagesWord(imageCount, format)
+          : files > 1
+            ? `${String(files)} files`
+            : pages(only?.pageIds.length ?? pageCount)
 
   return (
     <>
@@ -422,13 +427,15 @@ export const ExportOptions = ({
                 ))}
               </div>
               <p className="mt-1.5 text-xs text-ink-muted">
-                {word
-                  ? 'The pages as one Word document: headings, paragraphs, lists, tables and pictures, worked out from where the words sit. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out. Check the layout before you send it on.'
-                  : text
-                    ? 'The words of the pages as one plain text file. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out.'
-                    : images
-                      ? `Each page as its own ${IMAGE_TYPES[format].label} image, as the PDF would show it${format === 'png' ? ' (PNG: sharp text, larger files)' : ''}. Several come in one ZIP.`
-                      : 'One document, the usual choice.'}
+                {excel
+                  ? 'The tables on the pages as one Excel workbook, a sheet per table, with figures as numbers you can add up. A table that runs onto the next page stays one sheet; with no tables, every line is a row. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out. Check the figures before you rely on them.'
+                  : word
+                    ? 'The pages as one Word document: headings, paragraphs, lists, tables and pictures, worked out from where the words sit. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out. Check the layout before you send it on.'
+                    : text
+                      ? 'The words of the pages as one plain text file. Pages that are pictures are read on this device (OCR); nothing is uploaded. Black-outs stay out.'
+                      : images
+                        ? `Each page as its own ${IMAGE_TYPES[format].label} image, as the PDF would show it${format === 'png' ? ' (PNG: sharp text, larger files)' : ''}. Several come in one ZIP.`
+                        : 'One document, the usual choice.'}
               </p>
             </fieldset>
 
@@ -1206,19 +1213,21 @@ export const ExportOptions = ({
               ) : (
                 <DownloadIcon width={16} height={16} />
               )}
-              {word
-                ? 'Export Word document'
-                : text
-                  ? 'Export text'
-                  : images
-                    ? `Export ${imageCount === 1 ? IMAGE_TYPES[format].label : imagesWord(imageCount, format)}`
-                    : files > 1
-                      ? `Export ${String(files)} ${locked ? 'locked PDFs' : archive ? 'PDF/A files' : 'PDFs'}`
-                      : locked
-                        ? 'Export locked PDF'
-                        : archive
-                          ? 'Export PDF/A'
-                          : 'Export PDF'}
+              {excel
+                ? 'Export Excel workbook'
+                : word
+                  ? 'Export Word document'
+                  : text
+                    ? 'Export text'
+                    : images
+                      ? `Export ${imageCount === 1 ? IMAGE_TYPES[format].label : imagesWord(imageCount, format)}`
+                      : files > 1
+                        ? `Export ${String(files)} ${locked ? 'locked PDFs' : archive ? 'PDF/A files' : 'PDFs'}`
+                        : locked
+                          ? 'Export locked PDF'
+                          : archive
+                            ? 'Export PDF/A'
+                            : 'Export PDF'}
             </Button>
           </div>
         </div>
