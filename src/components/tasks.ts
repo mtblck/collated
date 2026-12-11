@@ -1060,11 +1060,11 @@ export const TASKS: readonly Task[] = [
     steps: [
       'Choose the older and the newer PDF together, or drop both on the page.',
       'Compare two PDFs opens by itself and lists each change: what it was, and what it is now.',
-      'Choose a change to see it marked on both versions’ pages. Open it again any time from the More menu.',
+      'Choose a change to see it marked on both versions’ pages, then Save marked-up copy for the newer version with each change as a comment. Open it again any time from the More menu.',
     ],
     notes: [
-      'Words are compared as the PDF holds them, so a change only in layout, colour or a picture isn’t listed.',
-      'A scan has no words to compare until its text is read: export it with Make text searchable first.',
+      'Words are compared as the PDF holds them, so a change only in layout, colour or a picture isn’t listed. Compare as Pictures to see those.',
+      'Scans have no words, so their pages are compared as pictures: laid over each other, with each place that differs marked.',
       'Quotes and dashes count as the same whether they’re curly or straight; capitals don’t.',
     ],
     questions: [
@@ -1077,6 +1077,11 @@ export const TASKS: readonly Task[] = [
         question: 'Which one is the older version?',
         answer:
           'The first PDF in your document, and the second is the newer one, unless you choose otherwise: pick each under Older version and Newer version, or use Swap.',
+      },
+      {
+        question: 'Can I send someone the changes?',
+        answer:
+          'Yes. Save marked-up copy saves the newer version with each change as a PDF comment, highlighted or boxed, with what the words were, so any PDF reader lists them.',
       },
     ],
     guide: { slug: 'comparing', label: 'Comparing two PDFs' },

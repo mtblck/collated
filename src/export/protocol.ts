@@ -1,4 +1,5 @@
 import type { Compression } from '../core/compression'
+import type { MarkupNote } from '../core/markupNotes'
 import type { BuildInput } from '../core/pdf'
 import type { PdfImageInfo } from '../core/pdfImages'
 import type { SigningDetails, SigningId } from '../core/pdfSign'
@@ -34,6 +35,11 @@ export interface InspectRequest {
   inspect: { bytes: Uint8Array }
 }
 
+/** The newer version of a comparison with each change noted on it (#217). */
+export interface MarkupRequest {
+  markup: { bytes: Uint8Array; notes: MarkupNote[] }
+}
+
 export type ExportResponse =
   | { type: 'progress'; done: number; total: number; attempt: number }
   /** `file` is the PDF, or the ZIP when the request had parts; `compression` is the smallest step any part needed. */
@@ -45,3 +51,5 @@ export type ExportResponse =
   | { type: 'unlocked'; file: Uint8Array }
   /** Per page, for an `InspectRequest`. */
   | { type: 'inspected'; pages: PdfImageInfo[][] }
+  /** The marked-up copy, for a `MarkupRequest`. */
+  | { type: 'marked'; file: Uint8Array }

@@ -62,3 +62,7 @@ export const imageFilename = (
 /** The text file a text export saves as (#214): "Lease.txt". */
 export const textFilename = (title: string, now = new Date()) =>
   pdfFilename(title, now).replace(/\.pdf$/, '.txt')
+
+/** The marked-up copy a comparison saves (#217): "lease-v2-changes.pdf", from the newer file's name. */
+export const markupFilename = (name: string, now = new Date()) =>
+  `${baseName(name, now)}-changes.pdf`

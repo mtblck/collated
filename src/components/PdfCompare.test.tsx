@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { PicturePage } from '../core/markupNotes'
 import type { DiffWord } from '../core/pdfDiff'
 import type { HiddenFile } from '../hooks/useHiddenData'
 import { changePlace, compareSummary } from './compareCopy'
@@ -29,6 +30,34 @@ const TEXT: Record<string, string> = {
   scan: '',
 }
 
+/** A comparison by pictures: page 1 the same, page 2 with two places, page 3 only in the newer. */
+const PICTURES: PicturePage[] = [
+  { older: 0, newer: 0, areas: [], shift: { dx: 0, dy: 0 }, width: 1000, height: 1294 },
+  {
+    older: 1,
+    newer: 1,
+    areas: [
+      { x0: 0.1, y0: 0.2, x1: 0.3, y1: 0.25 },
+      { x0: 0.5, y0: 0.6, x1: 0.7, y1: 0.65 },
+    ],
+    shift: { dx: 3, dy: -2 },
+    width: 1000,
+    height: 1294,
+  },
+  { older: null, newer: 2, areas: [], shift: { dx: 0, dy: 0 }, width: 1000, height: 1294 },
+]
+const drawn = () => Promise.resolve({ blob: new Blob(['png']), width: 600, height: 800 })
+const extra = () => ({
+  comparePictures: vi.fn(
+    (_a: string, _b: string, onPage: (done: number, total: number) => void) => {
+      onPage(0, 3)
+      return Promise.resolve({ pages: PICTURES, cut: false })
+    },
+  ),
+  drawOverlay: vi.fn(drawn),
+  onSaveMarkup: vi.fn(() => Promise.resolve()),
+})
+
 const setup = (files: HiddenFile[], text = TEXT) => {
   const readWords = vi.fn((id: string) =>
     Promise.resolve({ pages: 2, words: words(text[id] ?? '') }),
@@ -38,6 +67,7 @@ const setup = (files: HiddenFile[], text = TEXT) => {
   )
   const onAddFiles = vi.fn()
   const onClose = vi.fn()
+  const more = extra()
   const view = render(
     <PdfCompare
       open
@@ -46,9 +76,10 @@ const setup = (files: HiddenFile[], text = TEXT) => {
       readWords={readWords}
       drawPage={drawPage}
       onAddFiles={onAddFiles}
+      {...more}
     />,
   )
-  return { readWords, drawPage, onAddFiles, view, user: userEvent.setup() }
+  return { readWords, drawPage, onAddFiles, ...more, view, user: userEvent.setup() }
 }
 const summary = () => document.querySelector('[data-compare-summary]')?.textContent ?? ''
 const listed = () =>
@@ -133,8 +164,12 @@ describe('Compare two PDFs (#217)', () => {
 
     const blank = setup([file('a', 'v1.pdf'), file('scan', 'scan.pdf')])
     await waitFor(() => {
-      expect(summary()).toMatch(/^scan\.pdf has no text to compare, like a scan\./)
+      expect(summary()).toBe(
+        'scan.pdf has no words to compare, like a scan, so the pages are compared as pictures. 2 places differ on 1 page, and 1 page is in only one version.',
+      )
     })
+    expect(blank.comparePictures).toHaveBeenCalledWith('a', 'scan', expect.any(Function))
+    expect(screen.getByRole('radio', { name: 'Pictures' })).toBeChecked()
     await blank.user.selectOptions(screen.getByLabelText('Newer version'), 'a')
     expect(summary()).toBe('Choose two different files.')
     blank.view.unmount()
@@ -166,6 +201,7 @@ describe('Compare two PDFs (#217)', () => {
         readWords={failing}
         drawPage={vi.fn()}
         onAddFiles={vi.fn()}
+        {...extra()}
       />,
     )
     await waitFor(() => {
@@ -189,6 +225,7 @@ describe('Compare two PDFs (#217)', () => {
       ),
       drawPage: vi.fn(() => Promise.resolve({ blob: new Blob(['png']), width: 600, height: 800 })),
       onAddFiles: vi.fn(),
+      ...extra(),
     }
     const view = render(<PdfCompare open {...props} />)
     expect(summary()).toBe('Comparing…')
@@ -211,5 +248,54 @@ describe('Compare two PDFs (#217)', () => {
     expect(changePlace({ ...change, olderPage: 2 })).toBe('Page 3')
     expect(compareSummary([])).toBe('No differences in the words.')
     expect(compareSummary([change])).toBe('1 change on 1 page of the newer version.')
+  })
+
+  it('compares pages as pictures: the pages that differ, laid over each other', async () => {
+    const { user, drawOverlay } = setup([file('a', 'v1.pdf'), file('b', 'v2.pdf')])
+    await waitFor(() => {
+      expect(listed()).toHaveLength(2)
+    })
+    await user.click(screen.getByRole('radio', { name: 'Pictures' }))
+    await waitFor(() => {
+      expect(summary()).toBe('2 places differ on 1 page, and 1 page is in only one version.')
+    })
+    expect(listed()).toEqual(['Page 2: 2 places differ.', 'Page 3 is only in the newer version.'])
+    await waitFor(() => {
+      expect(screen.getByRole('img').getAttribute('alt')).toMatch(
+        /^page 2, the part that differs: black is in both versions, red only in the older, blue only in the newer$/,
+      )
+    })
+    expect(drawOverlay).toHaveBeenCalledWith('a', 'b', PICTURES[1])
+    expect(document.querySelectorAll('[data-compare-mark="chosen"]')).toHaveLength(2)
+    await user.click(screen.getByRole('button', { name: 'Page 3 is only in the newer version.' }))
+    expect(screen.getByText('Newer, page 3')).toBeTruthy()
+    // Back to words: the word changes, still known.
+    await user.click(screen.getByRole('radio', { name: 'Words' }))
+    expect(listed()).toHaveLength(2)
+    expect(listed()[0]).toMatch(/^Page 1 Was: twelve Now: fifteen$/)
+  })
+
+  it('saves the newer version with each change noted on it', async () => {
+    const { user, onSaveMarkup } = setup([file('a', 'v1.pdf'), file('b', 'v2.pdf')])
+    await waitFor(() => {
+      expect(listed()).toHaveLength(2)
+    })
+    await user.click(screen.getByRole('button', { name: 'Save marked-up copy' }))
+    expect(onSaveMarkup).toHaveBeenCalledWith(
+      'b',
+      [
+        { page: 0, kind: 'put-in', boxes: [BOX], text: 'Was: twelve' },
+        { page: 1, kind: 'put-in', boxes: [BOX], text: 'Put in: not' },
+      ],
+      'v2.pdf',
+    )
+    await waitFor(() => {
+      expect(document.querySelector('[data-compare-saved]')?.textContent).toBe(
+        'Saved: the newer version with each change as a comment.',
+      )
+    })
+    // Nothing to save when nothing changed.
+    await user.selectOptions(screen.getByLabelText('Newer version'), 'a')
+    expect(screen.queryByRole('button', { name: 'Save marked-up copy' })).toBeNull()
   })
 })

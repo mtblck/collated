@@ -25,7 +25,16 @@ It compares the words each PDF holds, the ones you could select and copy, in rea
 - A change only in layout, colour, a picture or a signature drawn on the page isn't listed.
 - Curly and straight quotes and dashes count as the same; capitals and other punctuation don't.
 - A hyphen between letters is left out, so a word split across two lines still matches: "non-refundable" and "nonrefundable" count as the same.
-- A scan or photo has no words until they're read. Export it with **Make text searchable** first, then compare that PDF.
 - Two files that share almost no words are too different to compare word by word, and Collated says so.
+
+## Scans: comparing pictures
+
+A scan has no words, so when either version is one, Collated compares the pages as pictures instead, and says so. Choose **Pictures** under **Compare** to do the same for any two PDFs, to see a change in layout, a signature or a drawing.
+
+Each page of the newer version is laid over the same page of the older one, lined up even if one was fed in a little crooked: what's in both shows black, what's only in the older version red, and what's only in the newer one blue. Each place that differs is boxed, and the list gives the pages that differ and any page only one version has. A change that pushes the rest of a line along marks the whole line. Pages are matched in order, page 1 with page 1, so a page put in partway along makes every page after it differ; compare words for that, after exporting the scan with **Make text searchable**.
+
+## Sending the changes
+
+**Save marked-up copy** saves the newer version with each change as a PDF comment: words put in are highlighted, with what they were before, a place words were taken out from is boxed in red with the words taken out, and a place pictures differ is boxed in orange. Any PDF reader lists them in its comments panel. The copy is the newer file itself with comments added, so it keeps whatever else that file holds; a digital signature in it won't check out on the copy.
 
 Both files are read and compared in your browser. Nothing is sent anywhere or saved: close it and open it again from **More** whenever you like.

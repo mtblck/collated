@@ -1,5 +1,6 @@
 import type { Compression } from '../core/compression'
 import type { Imposition } from '../core/impose'
+import type { MarkupNote } from '../core/markupNotes'
 import { usedAssetIds } from '../core/marks'
 import { isRedacted, picturesOf, type DocState } from '../core/model'
 import type { OutlineItem } from '../core/outline'
@@ -8,7 +9,13 @@ import type { OcrWord } from '../core/textLayer'
 import { assetStore } from '../import/assetStore'
 import { forgetForced, layeredImage } from './layered'
 import type { PdfImageInfo } from '../core/pdfImages'
-import type { ExportRequest, ExportResponse, InspectRequest, UnlockRequest } from './protocol'
+import type {
+  ExportRequest,
+  ExportResponse,
+  InspectRequest,
+  MarkupRequest,
+  UnlockRequest,
+} from './protocol'
 
 /** `drawing`: PDF pages being drawn before the build (PDF/A draws them all). */
 export type Progress = (done: number, total: number, attempt: number, drawing?: boolean) => void
@@ -159,6 +166,26 @@ export const unlockPdf = (bytes: Uint8Array, password: string): Promise<Uint8Arr
       reject(new Error(event.message || START_FAILED))
     }
     const message: UnlockRequest = { unlock: { bytes, password } }
+    worker.postMessage(message)
+  })
+
+/**
+ * A comparison's marked-up copy (#217): the newer version's bytes with each
+ * note written on as a PDF comment, by the export worker.
+ */
+export const markUpPdf = (bytes: Uint8Array, notes: MarkupNote[]): Promise<Uint8Array> =>
+  new Promise((resolve, reject) => {
+    const worker = takeWorker()
+    worker.onmessage = ({ data }: MessageEvent<ExportResponse>) => {
+      giveBack(worker)
+      if (data.type === 'marked') resolve(data.file)
+      else reject(new Error(data.type === 'error' ? data.message : 'Unexpected answer.'))
+    }
+    worker.onerror = (event) => {
+      worker.terminate()
+      reject(new Error(event.message || START_FAILED))
+    }
+    const message: MarkupRequest = { markup: { bytes, notes } }
     worker.postMessage(message)
   })
 

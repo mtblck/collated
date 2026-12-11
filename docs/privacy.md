@@ -23,7 +23,7 @@ The files you add, the pages you arrange, the answers you type into a PDF's form
 
 Checking a PDF's digital signatures happens in your browser too. Nothing about the signature or its ID is sent anywhere, not even to ask the ID's issuer whether it is still trusted. A digital ID you sign with (and its password) is used only in the open tab: it is never saved, on your device or anywhere else, and never sent. Start over, Remove ID or closing the tab forgets it.
 
-Comparing two PDFs happens in your browser as well: both files' words are read and compared on your device, and nothing about them is sent or saved.
+Comparing two PDFs happens in your browser as well: both files' words, or their pages drawn as pictures, are compared on your device, and nothing about them is sent or saved. A marked-up copy is made on your device too, and saved only where you save it.
 
 ## The camera
 
