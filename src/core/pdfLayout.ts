@@ -47,7 +47,14 @@ export interface Span {
 }
 
 export type Block =
-  | { kind: 'paragraph'; style: 'normal' | 'h1' | 'h2' | 'h3'; spans: Span[]; size: number }
+  | {
+      kind: 'paragraph'
+      style: 'normal' | 'h1' | 'h2' | 'h3'
+      spans: Span[]
+      size: number
+      /** Each line's text as the PDF set it (columns apart by tabs), for Excel. */
+      lines?: string[]
+    }
   | {
       kind: 'item'
       ordered: boolean
@@ -56,6 +63,7 @@ export type Block =
       list: number
       /** The number the PDF gave it (1 for a bullet or a letter it can't read). */
       start: number
+      lines?: string[]
     }
   | { kind: 'table'; rows: string[][]; widths: number[] }
   | { kind: 'picture'; id: string; width: number; height: number }
@@ -545,6 +553,7 @@ export const layoutDocument = (pages: readonly LayoutPage[]): LayoutDocument => 
       for (const draft of draftsOf(piece.lines)) {
         const y = draft.lines[0]?.y ?? piece.y
         const size = Math.max(...draft.lines.map((l) => l.size))
+        const lines = draft.lines.map((l) => spanText(lineSpans(l)))
         if (draft.kind === 'item') {
           placed.push({
             y,
@@ -555,6 +564,7 @@ export const layoutDocument = (pages: readonly LayoutPage[]): LayoutDocument => 
               size,
               list: 0,
               start: draft.start,
+              lines,
             },
           })
           continue
@@ -579,7 +589,7 @@ export const layoutDocument = (pages: readonly LayoutPage[]): LayoutDocument => 
                     !/[.,;]$/u.test(text))
                 ? 'h3'
                 : 'normal'
-        placed.push({ y, block: { kind: 'paragraph', style, spans: draft.spans, size } })
+        placed.push({ y, block: { kind: 'paragraph', style, spans: draft.spans, size, lines } })
       }
     }
     // Text keeps its reading order (two columns included); each picture goes

@@ -22,16 +22,20 @@ Reuse the Word export's reading and layout, then write the workbook
 ourselves (`core/xlsx.ts`, on fflate; no spreadsheet library):
 
 - Each table is a sheet. A table that ends one page and starts the next
-  with the same number of columns is one table carried on: its sheet gets
+  with the same number of columns is one table carried on (a short line
+  such as "Transactions (continued)" may come between): its sheet gets
   both, and a header row repeated at the top of the next page is dropped.
   Running headers and page numbers are already left out by the layout.
 - Figures are numbers (`cellOf`): thousands commas, a currency sign, a
   minus or accounting brackets, and percentages, with a number format so
-  they look as they did. Anything else stays text, including codes with a
-  leading zero, more than 15 digits (Excel would round them) and dates
+  they look as they did (same decimals, commas and currency sign). Anything
+  else stays text, including codes with a leading zero, plain numbers of
+  12 digits or more (account numbers and IDs, which Excel would show as
+  1.2E+11), more than 15 digits in all (Excel would round them) and dates
   (their order can't be told from the text alone).
-- With no tables at all, one sheet holds every line, split into cells where
-  the PDF set it in columns, so the export never comes back empty when
+- With no tables at all, one sheet holds every line as the PDF set it
+  (the layout keeps each paragraph's lines for this), split into cells
+  where the PDF set it in columns, so the export never comes back empty when
   there are words.
 - Pictures are found but not drawn, so text inside a chart isn't read as a
   table.

@@ -14,33 +14,44 @@ const table = (rows: string[][]): Block => ({
   rows,
   widths: rows[0]?.map(() => 1 / (rows[0]?.length ?? 1)) ?? [],
 })
-const para = (text: string): Block => ({
+const para = (text: string, lines?: string[]): Block => ({
   kind: 'paragraph',
   style: 'normal',
   spans: [{ text, bold: false, italic: false }],
   size: 11,
+  ...(lines ? { lines } : {}),
 })
 
 describe('cellOf', () => {
   it.each([
-    ['1,200', { kind: 'number', value: 1200, format: 'whole' }],
-    ['1,350.50', { kind: 'number', value: 1350.5, format: 'decimal' }],
-    ['-45', { kind: 'number', value: -45, format: 'general' }],
-    ['(45.00)', { kind: 'number', value: -45, format: 'decimal' }],
-    ['$1,200', { kind: 'number', value: 1200, format: 'whole' }],
-    ['12%', { kind: 'number', value: 0.12, format: 'percent' }],
-    ['2.5%', { kind: 'number', value: 0.025, format: 'percentDecimal' }],
-    ['980', { kind: 'number', value: 980, format: 'general' }],
-  ])('reads %s as a number', (raw, cell) => {
-    expect(cellOf(raw)).toEqual(cell)
+    ['1,200', 1200, '#,##0'],
+    ['1,350.50', 1350.5, '#,##0.00'],
+    ['1350.50', 1350.5, '0.00'],
+    ['1.2345', 1.2345, '0.0000'],
+    ['-45', -45, 'General'],
+    ['(45.00)', -45, '0.00'],
+    ['$1,200', 1200, '"$"#,##0'],
+    ['€500.5', 500.5, '"€"#,##0.0'],
+    ['12%', 0.12, '0%'],
+    ['2.5%', 0.025, '0.0%'],
+    ['980', 980, 'General'],
+    ['12345678901', 12345678901, 'General'],
+  ])('reads %s as a number', (raw, value, format) => {
+    expect(cellOf(raw)).toEqual({ kind: 'number', value, format })
   })
 
-  it.each(['007', '12/03/2026', '1,20', 'North', '(45', '4111111111111111111', '1.2.3'])(
-    'keeps %s as text',
-    (raw) => {
-      expect(cellOf(raw)).toEqual({ kind: 'text', text: raw })
-    },
-  )
+  it.each([
+    '007',
+    '12/03/2026',
+    '1,20',
+    'North',
+    '(45',
+    '123456789012',
+    '1234567890123.4567',
+    '1.2.3',
+  ])('keeps %s as text', (raw) => {
+    expect(cellOf(raw)).toEqual({ kind: 'text', text: raw })
+  })
 
   it('leaves a blank cell empty', () => {
     expect(cellOf('  ')).toEqual({ kind: 'empty' })
@@ -76,6 +87,7 @@ describe('sheetsOf', () => {
     expect(sheets).toEqual([
       {
         name: 'Table',
+        header: true,
         rows: [
           ['Date', 'Amount'],
           ['1 May', '10'],
@@ -83,6 +95,27 @@ describe('sheetsOf', () => {
         ],
       },
     ])
+  })
+
+  it('carries a table on past a short line at the top of the next page', () => {
+    const sheets = sheetsOf(
+      doc([
+        [
+          table([
+            ['Date', 'Amount'],
+            ['1 May', '10'],
+          ]),
+        ],
+        [
+          para('Transactions (continued)'),
+          table([
+            ['Date', 'Amount'],
+            ['2 May', '20'],
+          ]),
+        ],
+      ]),
+    )
+    expect(sheets.map((s) => s.rows.length)).toEqual([3])
   })
 
   it('keeps tables apart when text comes between them, named by page', () => {
@@ -100,9 +133,11 @@ describe('sheetsOf', () => {
   })
 
   it('makes one sheet of the lines when there are no tables', () => {
-    expect(sheetsOf(doc([[para('Name\tTotal'), para('Ana\t12')]]))).toEqual([
+    // Lines a paragraph joined are still a row apiece.
+    expect(sheetsOf(doc([[para('Name\tTotal Ana\t12', ['Name\tTotal', 'Ana\t12'])]]))).toEqual([
       {
         name: 'Text',
+        header: false,
         rows: [
           ['Name', 'Total'],
           ['Ana', '12'],
@@ -119,11 +154,13 @@ describe('buildXlsx', () => {
       [
         {
           name: 'Table',
+          header: true,
           rows: [
-            ['Region', 'Q3'],
-            ['North & co', '1,350.50'],
+            ['Region', 'Q3', 'Rate'],
+            ['North & co', '1,350.50', '1.2345'],
           ],
         },
+        { name: 'Text', header: false, rows: [['Dear Ms Smith,'], ['Thanks']] },
       ],
       'Q3',
     ),
@@ -140,13 +177,20 @@ describe('buildXlsx', () => {
         'xl/styles.xml',
         'xl/workbook.xml',
         'xl/worksheets/sheet1.xml',
+        'xl/worksheets/sheet2.xml',
       ].sort(),
     )
     expect(text('xl/workbook.xml')).toContain('<sheet name="Table" sheetId="1" r:id="rId1"/>')
     const sheet = text('xl/worksheets/sheet1.xml')
-    expect(sheet).toContain('<c r="B2" s="2"><v>1350.5</v></c>')
+    expect(sheet).toContain('<c r="B2" s="1"><v>1350.5</v></c>')
     expect(sheet).toContain('<t xml:space="preserve">North &amp; co</t>')
+    expect(sheet).toContain('<c r="C2" s="2"><v>1.2345</v></c>')
     expect(sheet).toContain('state="frozen"')
-    expect(text('xl/styles.xml')).toContain('<xf numFmtId="4"')
+    expect(text('xl/worksheets/sheet2.xml')).not.toContain('state="frozen"')
+    const styles = text('xl/styles.xml')
+    expect(styles).toContain('<numFmt numFmtId="164" formatCode="0.0000"/>')
+    expect(styles).toMatch(
+      /<cellXfs count="3"><xf numFmtId="0"[^>]*\/><xf numFmtId="4"[^>]*\/><xf numFmtId="164"/,
+    )
   })
 })
