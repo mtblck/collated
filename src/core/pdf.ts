@@ -60,6 +60,7 @@ import {
 import { redactionShapes, wordsClear } from './redact'
 import { commentShape, isCommentMark } from './comments'
 import { addComment, drawComment } from './commentPdf'
+import { keepComments, keepableComments } from './commentKeep'
 import { FULL_IMAGE, apply, homography, type Quad } from './perspective'
 import { NeedsDrawing, embedSanitized, reachesHiddenLayer, sanitizedPage } from './pdfSanitize'
 import {
@@ -934,7 +935,7 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
   const keeps = new Map<string, Set<PDFDict>>()
   /** How many fields of each kind that ask nothing were added so far, to name them (#219). */
   const drawnFields = new Map<string, number>()
-  if (settings.keepForm && !pdfa && !input.print) {
+  if ((settings.keepForm || settings.keepComments) && !pdfa && !input.print) {
     for (const [index, page] of pages.entries()) {
       const pictures = picturesOf(page)
       if (pictures.some((slot) => !assets[slot.assetId])) continue
@@ -952,9 +953,18 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
         const src = await source(asset.bytesId)
         const srcPage = src.getPage(asset.pdfPage ?? 0)
         const { placed, clip } = fieldPlacement(srcPage, layout, asset)
-        const here = clip
-          ? keepableWidgets(src, srcPage, placed, clip, covered)
-          : new Set<PDFDict>()
+        // A PDF's own comments kept as comments (#218, ADR 0057) are left out
+        // of the drawing and rebuilt the same way.
+        const here = new Set<PDFDict>(
+          clip
+            ? [
+                ...(settings.keepForm ? keepableWidgets(src, srcPage, placed, clip, covered) : []),
+                ...(settings.keepComments
+                  ? keepableComments(src, srcPage, placed, clip, covered)
+                  : []),
+              ]
+            : [],
+        )
         const before = keeps.get(asset.id)
         keeps.set(asset.id, before ? new Set([...before].filter((w) => here.has(w))) : here)
       }
@@ -1102,6 +1112,7 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
           const srcPage = src.getPage(stored.pdfPage ?? 0)
           const { placed } = fieldPlacement(srcPage, layout, stored)
           keepFields(doc, src, srcPage, pdfPage, placed, kept)
+          keepComments(doc, src, srcPage, pdfPage, placed, kept)
         }
       }
       for (const m of marks) {

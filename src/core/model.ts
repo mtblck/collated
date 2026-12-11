@@ -152,6 +152,12 @@ export interface Settings {
    * remembered; missing in work saved before.
    */
   keepForm?: boolean
+  /**
+   * Keep a PDF's own comments as comments in the export (#218, ADR 0057)
+   * rather than drawing them onto the page. Per document, never
+   * remembered; missing in work saved before.
+   */
+  keepComments?: boolean
 }
 
 /**
@@ -221,6 +227,11 @@ export interface Asset {
    * page tools offer Fill in the form. Unset in work saved before.
    */
   form?: true
+  /**
+   * For `pdf` assets: the page has comments the export can keep (#218), so
+   * Export offers Keep comments. Unset in work saved before.
+   */
+  comments?: true
   /**
    * For `pdf` assets: the file needed a password, and these bytes are
    * Collated's unlocked copy, not the file as it came (#114), so its digital

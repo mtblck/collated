@@ -116,10 +116,6 @@ export const isFieldMark = (mark: Mark): mark is FieldMark => mark.kind === 'fie
 export const hasColour = (mark: Mark): mark is TextMark | StampMark | LabelMark =>
   !isImageMark(mark) && !isFieldMark(mark) && !isCommentMark(mark)
 
-/** Whether a mark is drawn into the page (text, stamps, ticks and crosses), not a picture, field or comment. */
-export const isVectorMark = (mark: Mark): mark is TextMark | StampMark | LabelMark =>
-  hasColour(mark)
-
 /** Whether a mark's size is a font size (text and rubber stamps) rather than a width. */
 const isSized = (mark: Mark): mark is TextMark | LabelMark =>
   mark.kind === 'text' || mark.kind === 'label'

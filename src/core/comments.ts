@@ -45,6 +45,27 @@ export const COMMENT_MAX_LENGTH = 2000
 export const INK_MAX_POINTS = 2000
 export const INK_MIN_STEP = 0.75
 
+/**
+ * A PDF's own comment kinds that Export's Keep comments keeps (#218 part 2,
+ * ADR 0057): the markup annotations that carry nothing but marks and words.
+ */
+export const KEPT_COMMENTS = new Set([
+  'Text',
+  'FreeText',
+  'Line',
+  'Square',
+  'Circle',
+  'Polygon',
+  'PolyLine',
+  'Highlight',
+  'Underline',
+  'Squiggly',
+  'StrikeOut',
+  'Stamp',
+  'Caret',
+  'Ink',
+])
+
 export const isCommentMark = (mark: Mark): mark is CommentMark =>
   mark.kind === 'highlight' || mark.kind === 'note' || mark.kind === 'ink'
 

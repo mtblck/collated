@@ -119,6 +119,7 @@ export const ExportOptions = ({
   onPassword,
   passwordError = null,
   hasForm = false,
+  hasComments = false,
   signing,
   split,
   onSplit,
@@ -146,6 +147,7 @@ export const ExportOptions = ({
     | 'unit'
     | 'pdfa'
     | 'keepForm'
+    | 'keepComments'
   >
   pageCount: number
   exporting: ExportState
@@ -163,6 +165,8 @@ export const ExportOptions = ({
   passwordError?: string | null
   /** Some page comes from a PDF with its own form (#216): offer to keep it fillable. */
   hasForm?: boolean
+  /** Some page comes from a PDF with comments of its own (#218): offer to keep them. */
+  hasComments?: boolean
   /** Signing with a digital ID (#220); left out, the panel doesn't offer it. */
   signing?: SigningProps
   /** Which pages, into how many files (#66). */
@@ -203,6 +207,13 @@ export const ExportOptions = ({
     : split.print.kind !== 'pages'
       ? 'Not in a booklet or poster: their sheets have the answers printed on.'
       : 'Anyone can still type into its fields, in any PDF reader. Pages you sign, watermark, straighten or black out have their answers printed on.'
+  const keepComments = settings.keepComments === true
+  /** What keeping comments does, and where it can't (#218, ADR 0057). */
+  const keepCommentsNote = archive
+    ? 'Not in PDF/A: an archive file has them drawn onto the pages.'
+    : split.print.kind !== 'pages'
+      ? 'Not in a booklet or poster: their sheets have them drawn on.'
+      : 'They stay comments, with what they say, who wrote them and when, so any PDF reader lists them. Pages you sign, watermark, straighten or black out have them drawn on.'
   /** A signed PDF isn't locked (#220): a typed password is kept but not used. */
   const signed = signing?.id != null
   const locked = password !== '' && !archive && !signed
@@ -1016,6 +1027,29 @@ export const ExportOptions = ({
                   {keepForm
                     ? keepFormNote
                     : 'Off: your answers are printed onto the pages, and the form can’t be changed.'}
+                </p>
+              </div>
+            )}
+
+            {!paged && hasComments && (
+              <div className="mt-5 border-t border-rule pt-4">
+                <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5"
+                    checked={keepComments}
+                    aria-describedby={`${id}-keep-comments-hint`}
+                    data-keep-comments
+                    onChange={(event) => {
+                      onSettings({ keepComments: event.target.checked })
+                    }}
+                  />
+                  Keep comments
+                </label>
+                <p id={`${id}-keep-comments-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                  {keepComments
+                    ? keepCommentsNote
+                    : 'Off: comments in your PDFs are drawn onto the pages as they show, and what they say is left out.'}
                 </p>
               </div>
             )}

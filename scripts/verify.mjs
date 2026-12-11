@@ -8366,6 +8366,84 @@ for (const viewport of [
   await context.close()
 }
 
+// 83. Keep comments (#218, ADR 0057): a PDF with comments, at 375 and 390px
+//     by touch and 1280px by mouse: Export offers Keep comments, its row is a
+//     44px touch target, it says what it keeps and axe is clean. At 1280 the
+//     exported PDF, read back with pdf.js, has the highlight, the note and
+//     its reply on page 1 and the pen stroke on page 2, with what they say,
+//     and not the attached file or the hidden square.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'comments.pdf')])
+  await p.waitForSelector('ol[aria-label="2 pages"]', { timeout: 30_000 })
+  await tap(exportMenu(p))
+  const options = p.getByRole('dialog', { name: 'Export options' })
+  const keep = options.getByRole('checkbox', { name: 'Keep comments' })
+  await keep.scrollIntoViewIfNeeded()
+  if (phone) {
+    const row = await keep.evaluate(
+      (el) => el.closest('label')?.getBoundingClientRect().height ?? 0,
+    )
+    check(row >= 44, `Keep comments is a 44px touch target, ${size}`, String(row))
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(
+      wide <= viewport.width,
+      `Export with comments doesn't scroll sideways, ${size}`,
+      String(wide),
+    )
+  }
+  await tap(keep)
+  check(
+    /who wrote them/.test(await options.innerText()),
+    `Keep comments says what it keeps, ${size}`,
+  )
+  await axe(p, `export options with comments, ${size}`)
+  if (!phone) {
+    const [d] = await Promise.all([
+      p.waitForEvent('download', { timeout: 120_000 }),
+      options.getByRole('button', { name: 'Export PDF' }).click(),
+    ])
+    const path = join(mkdtempSync(join(tmpdir(), 'collated-verify-keep-comments-')), 'kept.pdf')
+    await d.saveAs(path)
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: new Uint8Array(readFileSync(path)), verbosity: 0 })
+    const doc = await task.promise
+    const pages = []
+    for (let n = 1; n <= doc.numPages; n += 1) {
+      pages.push(
+        (await (await doc.getPage(n)).getAnnotations()).map((a) => [
+          a.subtype,
+          a.contentsObj?.str ?? '',
+          a.titleObj?.str ?? '',
+        ]),
+      )
+    }
+    await task.destroy()
+    check(
+      JSON.stringify(pages) ===
+        JSON.stringify([
+          [
+            ['Highlight', 'Is this right?', 'Sam Lee'],
+            ['Text', 'Check the date', 'Sam Lee'],
+            ['Text', 'Done', 'Ana Garcia'],
+          ],
+          [['Ink', '', '']],
+        ]),
+      'the exported PDF keeps the comments, what they say and who wrote them',
+      JSON.stringify(pages),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()
