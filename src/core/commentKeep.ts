@@ -1,5 +1,6 @@
 import {
   PDFArray,
+  PDFBool,
   PDFDict,
   PDFHexString,
   PDFName,
@@ -39,6 +40,7 @@ import { KEPT_COMMENTS } from './comments'
  */
 
 const HIDDEN = 1 << 1
+const MARKUP = new Set(['Highlight', 'Underline', 'Squiggly', 'StrikeOut'])
 const NO_VIEW = 1 << 5
 
 const subtypeOf = (annot: PDFDict) =>
@@ -62,10 +64,12 @@ const repliesTo = (src: PDFDocument, annot: PDFDict) => dictOf(src, annot.get(PD
  * Which of a source page's comments can be kept where `placement` puts the
  * page: a kind in `KEPT_COMMENTS`, shown, with a sound rectangle at least
  * half inside `clip`, an appearance that can be placed, and nothing of ours
- * drawn over it (`covered`: a reader draws comments above the page). A reply
- * is kept when the comment it answers is (it isn't drawn anyway). Everything
- * else is drawn on the page as before. An empty set if the placement is not
- * a right-angle turn.
+ * drawn over it (`covered`: a reader draws comments above the page). A shown
+ * reply with no look of its own (as readers write them) is kept when the
+ * comment it answers is; one with a look must pass the same checks too.
+ * Everything else is drawn on the page as before. An empty set if the
+ * placement is not a right-angle turn. (A page whose comments reach a hidden
+ * layer is drawn as a picture, so none of its comments get here.)
  */
 export const keepableComments = (
   src: PDFDocument,
@@ -83,19 +87,25 @@ export const keepableComments = (
     try {
       const annot = dictOf(src, entry)
       const kind = annot && commentKind(src, annot)
-      if (!annot || !kind) continue
-      if (repliesTo(src, annot)) {
+      if (!annot || !kind || kind.hidden) continue
+      const reply = repliesTo(src, annot) !== undefined
+      const normal = dictOf(src, annot.get(PDFName.of('AP')))?.get(PDFName.of('N'))
+      if (reply && normal === undefined) {
         replies.push(annot)
         continue
       }
-      if (kind.hidden) continue
+      // Text markup without usable quadrilaterals isn't shown (as in pdf.js), so isn't kept.
+      if (MARKUP.has(kind.subtype)) {
+        const quads = numbersOf(src, annot.get(PDFName.of('QuadPoints')))
+        if (quads.length === 0 || quads.length % 8 !== 0 || !quads.every(Number.isFinite)) continue
+      }
       const box = placedRect(src, annot, placement)
       if (!box || overlap(box, clip) < (box.width * box.height) / 2) continue
       if (covered.some((c) => overlap(box, c) > 0)) continue
-      const normal = dictOf(src, annot.get(PDFName.of('AP')))?.get(PDFName.of('N'))
       if (!(normal instanceof PDFRef)) continue
       if (placedAppearance(src, srcPage.node, annot, normal) === null) continue
-      kept.add(annot)
+      if (reply) replies.push(annot)
+      else kept.add(annot)
     } catch {
       // A damaged comment is drawn as it is, or as nothing, like before.
     }
@@ -151,9 +161,11 @@ const plainCopy = (src: PDFDocument, out: PDFDocument, value: PDFObject, depth =
     for (const [key, item] of v.entries()) dict.set(key, plainCopy(src, out, item, depth + 1))
     return dict
   }
-  if (v instanceof PDFString || v instanceof PDFHexString)
-    return PDFHexString.fromText(v.decodeText())
-  return v
+  // Strings as their own bytes (dates, text styles); only TEXT_KEYS are re-encoded as text.
+  if (v instanceof PDFString || v instanceof PDFHexString) return v.clone()
+  if (v instanceof PDFName || v instanceof PDFNumber || v instanceof PDFBool) return v
+  // A stream, or anything else, is never copied.
+  return out.context.obj(null)
 }
 
 /**

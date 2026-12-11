@@ -5,6 +5,7 @@
  * 1. Page 1, upright: a line of text with a yellow Highlight over it (with
  *    what it says, its author "Sam Lee" and a time), a sticky note (Text)
  *    saying "Check the date" with a reply "Done" (no look of its own), a
+ *    hidden reply "Not for them" (never kept), a
  *    FileAttachment (never kept: it carries a file) and a hidden Square
  *    (never kept: hidden).
  * 2. Page 2, turned a quarter (/Rotate 90): a red Ink stroke.
@@ -75,6 +76,15 @@ add(one, {
   T: text('Ana Garcia'),
   IRT: note,
   RT: 'R',
+  // Print, NoZoom, NoRotate: as readers write replies.
+  F: 4 | 8 | 16,
+})
+add(one, {
+  Subtype: 'Text',
+  Rect: [400, 600, 420, 620],
+  Contents: text('Not for them'),
+  T: text('Ana Garcia'),
+  IRT: note,
   F: 4 | 2,
 })
 add(one, {

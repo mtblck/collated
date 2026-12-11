@@ -1648,6 +1648,7 @@ describe('keeping a PDF’s own comments (#218)', () => {
           contents: said('Contents'),
           author: said('T'),
           irt: dict.get(PDFName.of('IRT')),
+          m: dict.get(PDFName.of('M'))?.toString(),
           look: dict.lookupMaybe(PDFName.of('AP'), PDFDict)?.has(PDFName.of('N')) ?? false,
           rect: nums('Rect') ?? [],
           ink: dict
@@ -1679,6 +1680,8 @@ describe('keeping a PDF’s own comments (#218)', () => {
       ['Done', 'Ana Garcia'],
     ])
     expect(one[2]?.irt).toBe(one[1]?.ref)
+    // A date stays the bytes it was, not re-encoded as text.
+    expect(one[0]?.m).toBe('(D:20261201120000Z)')
     expect(one[0]?.look && one[1]?.look).toBe(true)
     // Upright and unscaled on Letter: where it was.
     expect(one[0]?.rect).toEqual([72, 690, 272, 712])
