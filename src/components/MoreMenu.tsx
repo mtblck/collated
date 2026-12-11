@@ -10,6 +10,7 @@ import {
   PageIcon,
   RedactIcon,
   SealIcon,
+  CompareIcon,
   ReverseIcon,
   RotateLeftIcon,
   RotateRightIcon,
@@ -78,6 +79,7 @@ export const MoreMenu = ({
   onCheckLeaks,
   onShowHidden,
   onCheckSignatures,
+  onCompare,
   large = false,
 }: {
   pageCount: number
@@ -108,6 +110,8 @@ export const MoreMenu = ({
   onShowHidden: () => void
   /** Opens the check of the PDFs' digital signatures (#220). */
   onCheckSignatures: () => void
+  /** Opens Compare two PDFs (#217). */
+  onCompare: () => void
   /** A full 44 px touch target (the phone's header). */
   large?: boolean
 }) => {
@@ -264,6 +268,25 @@ export const MoreMenu = ({
             </button>
             <p id={`${id}-signatures-help`} className="px-3 pb-1 text-xs text-ink-muted">
               Who signed your PDFs with a digital ID, and whether anything changed since.
+            </p>
+            <button
+              type="button"
+              className={ITEM}
+              aria-haspopup="dialog"
+              aria-describedby={`${id}-compare-help`}
+              data-compare-pdfs
+              {...(pageCount === 0 ? { 'aria-disabled': true } : {})}
+              onClick={(event) => {
+                if (pageCount === 0) return
+                closeOwnPopover(event.currentTarget)
+                onCompare()
+              }}
+            >
+              <CompareIcon width={18} height={18} className="text-ink-muted" />
+              Compare two PDFs
+            </button>
+            <p id={`${id}-compare-help`} className="px-3 pb-1 text-xs text-ink-muted">
+              The words that changed between two versions of a document.
             </p>
           </Group>
           <Group label="Page order">

@@ -61,6 +61,7 @@ export const DocumentBar = ({
   onCheckLeaks,
   onShowHidden,
   onCheckSignatures,
+  onCompare,
   busy = false,
   onAdd,
   onTakePhoto,
@@ -107,6 +108,7 @@ export const DocumentBar = ({
   onCheckLeaks: () => void
   onShowHidden: () => void
   onCheckSignatures: () => void
+  onCompare: () => void
   /** Importing, straightening or auto-rotating: Start over waits (export is `exporting`). */
   busy?: boolean
   onAdd: () => void
@@ -203,6 +205,7 @@ export const DocumentBar = ({
       onCheckLeaks={onCheckLeaks}
       onShowHidden={onShowHidden}
       onCheckSignatures={onCheckSignatures}
+      onCompare={onCompare}
       large={part === 'top'}
     />
   )

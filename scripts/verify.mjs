@@ -7887,6 +7887,143 @@ for (const viewport of [
   await context.close()
 }
 
+// 80. Compare two PDFs (#217): both versions of a lease from the compare-pdf
+//     task page on a 1280px screen open the comparison by itself: three
+//     changes on two pages (a word changed, one put in, a sentence taken out;
+//     curly quotes match straight ones). The first change is marked on both
+//     versions' drawn pages; choosing the last shows page 2; Swap turns it
+//     round. By touch on a 375px and a 390px phone it opens from More, each
+//     change and Close are 44px tall and nothing scrolls sideways; axe at all.
+for (const viewport of [
+  { width: 1280, height: 800 },
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(phone ? URL_ROOT : `${URL_ROOT}?task=compare-pdf`, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [
+    join(fixtures, 'lease-v1.pdf'),
+    join(fixtures, 'lease-v2.pdf'),
+  ])
+  await p.waitForSelector('ol[aria-label="4 pages"]', { timeout: 30_000 })
+  if (phone) {
+    await tap(p.getByRole('button', { name: 'More' }).first())
+    await tap(p.getByRole('button', { name: 'Compare two PDFs' }))
+  }
+  const dialog = p.getByRole('dialog', { name: 'Compare two PDFs' })
+  await dialog.waitFor({ timeout: 30_000 })
+  const settled = () =>
+    p.waitForFunction(
+      () => {
+        const said = document.querySelector('[data-compare-summary]')?.textContent ?? ''
+        return said !== '' && !said.startsWith('Comparing')
+      },
+      null,
+      { timeout: 60_000 },
+    )
+  const drawn = () =>
+    p.waitForFunction(
+      () =>
+        [...document.querySelectorAll('[data-compare-figure] img')].filter(
+          (img) => img instanceof HTMLImageElement && img.complete && img.naturalWidth > 0,
+        ).length === 2,
+      null,
+      { timeout: 60_000 },
+    )
+  await settled()
+  await drawn()
+  const changes = () =>
+    dialog.locator('[data-compare-change]').evaluateAll((els) => els.map((e) => e.innerText))
+  const listed = await changes()
+  const summary = await dialog.locator('[data-compare-summary]').innerText()
+  check(
+    summary === '3 changes on 2 pages of the newer version.' &&
+      listed.length === 3 &&
+      /Page 1\s+Was: twelve\s+Now: fifteen/.test(listed[0] ?? '') &&
+      /Page 1\s+Put in: not/.test(listed[1] ?? '') &&
+      /Page 2\s+Taken out: The tenant may use parking space 4\./.test(listed[2] ?? ''),
+    `the comparison lists the three changes and nothing for the quotes, ${size}`,
+    `${summary}\n${listed.join('\n---\n')}`,
+  )
+  const marks = async (which) =>
+    dialog.locator(`[data-compare-figure="${which}"] [data-compare-mark="chosen"]`).count()
+  check(
+    (await marks('older')) === 1 && (await marks('newer')) === 1,
+    `the first change is marked on both versions' pages, ${size}`,
+    `${String(await marks('older'))} ${String(await marks('newer'))}`,
+  )
+  // Only the strip round the change shows, the change inside it, so a phone sees it large.
+  const framed = await dialog.locator('[data-compare-figure]').evaluateAll((figures) =>
+    figures.map((f) => {
+      const frame = f.querySelector('div')?.getBoundingClientRect()
+      const mark = f.querySelector('[data-compare-mark="chosen"]')?.getBoundingClientRect()
+      return frame && mark
+        ? mark.top >= frame.top && mark.bottom <= frame.bottom && frame.height < frame.width * 0.6
+        : false
+    }),
+  )
+  check(
+    JSON.stringify(framed) === '[true,true]',
+    `each version shows the strip round the change, ${size}`,
+    JSON.stringify(framed),
+  )
+  await tap(dialog.locator('[data-compare-change="2"]'))
+  await p.waitForFunction(
+    () =>
+      document.querySelector('[data-compare-figure="newer"] figcaption')?.textContent ===
+      'Newer, page 2',
+  )
+  await drawn()
+  check(
+    (await marks('older')) === 7 &&
+      (await marks('newer')) === 0 &&
+      (await dialog.locator('[data-compare-change="2"]').getAttribute('aria-current')) === 'true',
+    `choosing the sentence taken out shows it on both versions' page 2, ${size}`,
+    `${String(await marks('older'))} ${String(await marks('newer'))}`,
+  )
+  if (phone) {
+    const heights = await dialog
+      .locator(
+        '[data-compare-change], button:has-text("Close"), [data-compare-swap], [data-compare-whole]',
+      )
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+    check(
+      heights.every((h) => h >= 44),
+      `each change, Swap, Whole pages and Close are at least 44px tall by touch, ${size}`,
+      JSON.stringify(heights),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `the comparison doesn't scroll sideways, ${size}`, String(wide))
+    await p.screenshot({ path: join(shots, `compare-${size}.png`) })
+  }
+  await axe(p, `compare two PDFs, ${size}`)
+  await tap(dialog.locator('[data-compare-swap]'))
+  await settled()
+  const swapped = await changes()
+  check(
+    /Was: fifteen\s+Now: twelve/.test(swapped[0] ?? '') &&
+      /Taken out: not/.test(swapped[1] ?? '') &&
+      /Put in: The tenant may use/.test(swapped[2] ?? ''),
+    `Swap compares them the other way round, ${size}`,
+    swapped.join('\n---\n'),
+  )
+  await tap(dialog.locator('[data-compare-whole]'))
+  await drawn()
+  const tall = await dialog
+    .locator('[data-compare-figure="newer"] > div')
+    .evaluate((d) => d.getBoundingClientRect().height / d.getBoundingClientRect().width)
+  check(
+    Math.abs(tall - 792 / 612) < 0.02,
+    `Whole pages shows all of each page, ${size}`,
+    String(tall),
+  )
+  if (!phone) await p.screenshot({ path: join(shots, `compare-${size}.png`) })
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()
