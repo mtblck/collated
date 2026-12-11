@@ -726,7 +726,14 @@ export const MarkEditor = ({
           <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight">
             {title}
           </h2>
-          <p id={`${id}-help`} className={cx('mt-1 text-sm text-ink-muted', visible && 'sr-only')}>
+          {/* On a phone on its side the page needs the room: the help is still read out. */}
+          <p
+            id={`${id}-help`}
+            className={cx(
+              'mt-1 text-sm text-ink-muted [@media(max-height:30rem)]:sr-only',
+              visible && 'sr-only',
+            )}
+          >
             Add a signature, text, today’s date, a stamp, a field for others to fill in, a picture,
             a tick or a cross, or a comment: a highlight, a note or a pen drawing. Drag it into
             place or tap the page where it goes. Pinch, or drag its corner, to size it; drag the

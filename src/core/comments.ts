@@ -198,7 +198,8 @@ const thin = (points: readonly [number, number][]) => {
     )
       out.push(p)
   }
-  return out.slice(0, INK_MAX_POINTS)
+  // Too many even so: the first ones and the end.
+  return out.length > INK_MAX_POINTS ? [...out.slice(0, INK_MAX_POINTS - 1), ...out.slice(-1)] : out
 }
 
 /**
@@ -224,8 +225,9 @@ export const inkFrom = (
   const ys = strokes.flat().map(([, y]) => y)
   const [left, right] = [Math.min(...xs), Math.max(...xs)]
   const [top, bottom] = [Math.min(...ys), Math.max(...ys)]
-  // A dot or a straight down stroke still has some width to size it by.
-  const span = Math.max(right - left, 4)
+  // A dot or a straight down stroke still has some width to size it by, never
+  // less than a pen drawing may be (so cleaning it doesn't stretch it).
+  const span = Math.max(right - left, 4, INK_MIN_WIDTH * page.width)
   const cx = (left + right) / 2
   const cy = (top + bottom) / 2
   return cleanComment({

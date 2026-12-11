@@ -143,6 +143,23 @@ describe('comments (#218)', () => {
       expect(dot.width * 612).toBeCloseTo(4)
     })
 
+    it('keeps a straight down stroke its length on a wide page', () => {
+      const wide = { width: 1191, height: 842 }
+      const mark = pen(
+        'i',
+        wide,
+        [
+          [
+            { x: 0.5, y: 0.1 },
+            { x: 0.5, y: 0.1 + 300 / 842 },
+          ],
+        ],
+        '#000000',
+      )
+      const [points] = inkPoints(mark, wide)
+      expect((points?.[1]?.[1] ?? 0) - (points?.[0]?.[1] ?? 0)).toBeCloseTo(300)
+    })
+
     it('boxes strokes with half the pen round them', () => {
       const ink = pen('i', LETTER, [line], '#000000')
       const shape = commentShape(ink, LETTER)
