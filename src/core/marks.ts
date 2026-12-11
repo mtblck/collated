@@ -12,6 +12,15 @@ import type {
   TextMark,
 } from './model'
 import { picturesOf } from './model'
+import {
+  cleanComment,
+  commentLimits,
+  commentReady,
+  commentShape,
+  isCommentMark,
+  withCommentSize,
+  type CommentShape,
+} from './comments'
 import { textWidth, unsupportedCharacters } from './watermark'
 
 /**
@@ -103,9 +112,13 @@ export const isImageMark = (mark: Mark): mark is ImageMark =>
 /** Whether a mark is a fillable form field (#219) rather than something drawn on the page. */
 export const isFieldMark = (mark: Mark): mark is FieldMark => mark.kind === 'field'
 
-/** Whether a mark has a colour of its own (text, stamps, ticks and crosses). */
+/** Whether a mark has a colour of its own from the pen colours (text, stamps, ticks and crosses). */
 export const hasColour = (mark: Mark): mark is TextMark | StampMark | LabelMark =>
-  !isImageMark(mark) && !isFieldMark(mark)
+  !isImageMark(mark) && !isFieldMark(mark) && !isCommentMark(mark)
+
+/** Whether a mark is drawn into the page (text, stamps, ticks and crosses), not a picture, field or comment. */
+export const isVectorMark = (mark: Mark): mark is TextMark | StampMark | LabelMark =>
+  hasColour(mark)
 
 /** Whether a mark's size is a font size (text and rubber stamps) rather than a width. */
 const isSized = (mark: Mark): mark is TextMark | LabelMark =>
@@ -116,17 +129,20 @@ export const sizeOf = (mark: Mark) => (isSized(mark) ? mark.size : mark.width)
 
 /** The smallest and largest `sizeOf` a mark may have. */
 export const sizeLimits = (mark: Pick<Mark, 'kind'>) =>
-  mark.kind === 'text' || mark.kind === 'label'
-    ? { min: TEXT_MIN_SIZE, max: TEXT_MAX_SIZE }
-    : mark.kind === 'signature' || mark.kind === 'picture'
-      ? { min: MARK_MIN_WIDTH, max: MARK_MAX_WIDTH }
-      : mark.kind === 'field'
-        ? { min: FIELD_MIN_SIDE, max: FIELD_MAX_SIDE }
-        : { min: STAMP_MIN_WIDTH, max: STAMP_MAX_WIDTH }
+  mark.kind === 'highlight' || mark.kind === 'note' || mark.kind === 'ink'
+    ? commentLimits(mark.kind)
+    : mark.kind === 'text' || mark.kind === 'label'
+      ? { min: TEXT_MIN_SIZE, max: TEXT_MAX_SIZE }
+      : mark.kind === 'signature' || mark.kind === 'picture'
+        ? { min: MARK_MIN_WIDTH, max: MARK_MAX_WIDTH }
+        : mark.kind === 'field'
+          ? { min: FIELD_MIN_SIDE, max: FIELD_MAX_SIDE }
+          : { min: STAMP_MIN_WIDTH, max: STAMP_MAX_WIDTH }
 
 /** The mark at another size (cleaned by `cleanMark`). */
 export const withSize = (mark: Mark, size: number): Mark => {
   if (isSized(mark)) return { ...mark, size }
+  if (isCommentMark(mark)) return withCommentSize(mark, size)
   // A field keeps its shape: both sides scale, and neither passes its limits.
   if (isFieldMark(mark)) {
     const big = Math.max(mark.width, mark.height)
@@ -149,6 +165,7 @@ export const cleanMark = <M extends Mark>(mark: M): M => {
     y: clamp(mark.y, 0, 1),
     angle: clamp(mark.angle, -MARK_ANGLE_LIMIT, MARK_ANGLE_LIMIT),
   }
+  if (isCommentMark(mark)) return clean(cleanComment({ ...mark, ...place }))
   const { min, max } = sizeLimits(mark)
   if (mark.kind === 'text') {
     return clean({
@@ -227,7 +244,9 @@ export const markReady = (mark: Mark, assets: Readonly<Record<string, unknown>>)
     ? mark.assetId in assets && assets[mark.assetId] !== undefined
     : mark.kind === 'text' || mark.kind === 'label'
       ? mark.text.trim() !== ''
-      : true
+      : isCommentMark(mark)
+        ? commentReady(mark)
+        : true
 
 /** Every asset any page of the document uses. */
 export const usedAssetIds = (state: Pick<DocState, 'pages'>) =>
@@ -356,6 +375,7 @@ export function markBox(
   asset?: Pick<Asset, 'width' | 'height'>,
 ): Layout['image'] | null {
   if (isFieldMark(mark)) return fieldBox(mark, page)
+  if (isCommentMark(mark)) return commentShape(mark, page).box
   if (!isImageMark(mark)) return vectorMark(mark, page).box
   const width = mark.width * page.width
   if (!asset) return null
@@ -437,6 +457,8 @@ export type PlacedMark = { id: string } & (
   | VectorMark
   /** A form field's empty box (#219), as the PDF's field draws it before it's filled in. */
   | { kind: 'field'; box: Layout['image']; field: FieldKind }
+  /** A comment (#218), as its PDF comment looks. */
+  | ({ kind: 'comment' } & CommentShape)
 )
 
 /** A page's marks as the preview draws them; signatures whose picture is missing are left out. */
@@ -449,6 +471,7 @@ export const placedMarks = (
     if (isFieldMark(mark)) {
       return [{ id: mark.id, kind: 'field', box: fieldBox(mark, size), field: mark.field }]
     }
+    if (isCommentMark(mark)) return [{ id: mark.id, kind: 'comment', ...commentShape(mark, size) }]
     if (!isImageMark(mark)) return [{ id: mark.id, ...vectorMark(mark, size) }]
     const asset = assets[mark.assetId]
     const box = markBox(mark, size, asset)

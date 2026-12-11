@@ -287,6 +287,27 @@ export const FieldIcon = (p: P) => (
   </Icon>
 )
 
+/** A highlighter (#218): its tip over a line it marked. */
+export const HighlightIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M11.5 3.5l4 4-6 6h-4v-4zM9.5 5.5l4 4M3 17h14" />
+  </Icon>
+)
+
+/** A sticky note (#218), as a note's icon on the page looks. */
+export const NoteIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M3.5 3.5h13v9l-4 4h-9zM16.5 12.5h-4v4M6.5 7.5h7M6.5 10.5h4" />
+  </Icon>
+)
+
+/** A pen (#218), for drawing by hand on a page. */
+export const PenIcon = (p: P) => (
+  <Icon {...p}>
+    <path d="M13.5 3.5l3 3-9 9-4 1 1-4zM11.5 5.5l3 3" />
+  </Icon>
+)
+
 /** Today's date on a page (#112). */
 export const CalendarIcon = (p: P) => (
   <Icon {...p}>

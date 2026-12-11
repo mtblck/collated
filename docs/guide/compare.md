@@ -50,7 +50,7 @@ The upload sites do some things Collated can't yet. If you need one of these tod
 
 - Convert Word, Excel or PowerPoint files to PDF, or a PDF to them.
 - Edit the existing text of a PDF.
-- Keep or add comments and highlights.
+- Keep the comments and highlights a PDF already has. (Collated can add its own: highlights, notes and pen.)
 - Open files from Google Drive or Dropbox directly. (You can add any file your device can open, or share one to Collated from another app on a phone.)
 
 ## About the names

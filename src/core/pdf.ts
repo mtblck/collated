@@ -58,6 +58,8 @@ import {
   type VectorMark,
 } from './marks'
 import { redactionShapes, wordsClear } from './redact'
+import { commentShape, isCommentMark } from './comments'
+import { addComment, drawComment } from './commentPdf'
 import { FULL_IMAGE, apply, homography, type Quad } from './perspective'
 import { NeedsDrawing, embedSanitized, reachesHiddenLayer, sanitizedPage } from './pdfSanitize'
 import {
@@ -890,7 +892,8 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
   ): Promise<Box[]> => {
     const whole = { x: 0, y: 0, width: sheet.page.width, height: sheet.page.height }
     const fields = (page.marks ?? []).filter(isFieldMark)
-    if ((page.marks ?? []).length > fields.length) return [whole]
+    // Comments (#218) are over the page too, as fields are, so they don't count.
+    if ((page.marks ?? []).some((m) => !isFieldMark(m) && !isCommentMark(m))) return [whole]
     // A field drawn here (#219) covers only its own box.
     const boxes = fields.map((mark) => {
       const box = fieldBox(mark, sheet.page)
@@ -1014,8 +1017,8 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
     type Drawn =
       { kind: 'image'; asset: BuildInput['assets'][string]; box: Layout['image'] } | VectorMark
     const marks = (page.marks ?? []).flatMap((mark): Drawn[] => {
-      // Form fields (#219) aren't drawn: they're added as fields below.
-      if (isFieldMark(mark)) return []
+      // Form fields (#219) and comments (#218) aren't drawn: they're added below.
+      if (isFieldMark(mark) || isCommentMark(mark)) return []
       if (!isImageMark(mark)) return [vectorMark(mark, sheet.page)]
       const asset = assets[mark.assetId]
       const box = asset && markBox(mark, sheet.page, asset)
@@ -1159,6 +1162,15 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
         `${mark.id}:${String(index)}`,
         { grey: FIELD_GREY, stroke: FIELD_STROKE },
       )
+    }
+
+    // Comments (#218, ADR 0056): PDF comments over the page, as readers list
+    // them; drawn into the page where the file can't carry them.
+    for (const mark of page.marks ?? []) {
+      if (!isCommentMark(mark)) continue
+      const shape = commentShape(mark, sheet.page)
+      if (pdfa || input.print) drawComment(doc, pdfPage, shape, sheet.page.height)
+      else addComment(doc, pdfPage, mark, shape, sheet.page.height)
     }
 
     for (const { i, layout, stored, look } of prepared) {

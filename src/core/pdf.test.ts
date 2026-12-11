@@ -45,6 +45,7 @@ import {
 } from './pdf'
 import { NO_WATERMARK, watermarkMark } from './watermark'
 import { NO_BATES, NO_HEADER_FOOTER, marginMarks } from './margins'
+import { commentShape, inkFrom, newHighlight, newNote } from './comments'
 import type { NumberMark } from './pageNumbers'
 
 const NOW = new Date('2026-10-21T12:00:00Z')
@@ -1535,4 +1536,89 @@ describe.skipIf(!hasPdftoppm)('booklets and posters (#119)', () => {
     // The picture is stored once: nine sheets cost little more than one page.
     expect(poster.bytes.length).toBeLessThan(plain.bytes.length + 6_000)
   })
+})
+
+describe('comments (#218)', () => {
+  const LETTER = { width: 612, height: 792 }
+  const highlight = { ...newHighlight('h1', LETTER, { x: 0.5, y: 0.25 }), text: 'Check «this»' }
+  // As big as a note gets, so its sheet shows between the lines at 36 dpi.
+  const note = {
+    ...newNote('n1', LETTER, { x: 0.2, y: 0.5 }),
+    width: 0.12,
+    text: 'Ask Sam\nby Friday',
+  }
+  const ink = inkFrom(
+    'i1',
+    LETTER,
+    [
+      [
+        { x: 0.3, y: 0.75 },
+        { x: 0.7, y: 0.75 },
+      ],
+    ],
+    '#1d3fb8',
+  )
+  if (!ink) throw new Error('no ink')
+  const marks: Mark[] = [highlight, note, ink]
+
+  const build = (s: Settings) =>
+    buildPdf(
+      { settings: s, pages: [{ ...blankPage('b'), marks }], assets: {} },
+      { getBytes: () => new Uint8Array(), now: NOW },
+    )
+
+  const annotsOf = async (bytes: Uint8Array) => {
+    const doc = await PDFDocument.load(bytes)
+    const annots = doc.getPage(0).node.Annots()?.asArray() ?? []
+    return annots.map((ref) => {
+      const dict = doc.context.lookup(ref, PDFDict)
+      const get = (key: string) => dict.get(PDFName.of(key))
+      return {
+        subtype: get('Subtype')?.toString(),
+        contents: get('Contents'),
+        hasLook: dict.lookupMaybe(PDFName.of('AP'), PDFDict)?.has(PDFName.of('N')) ?? false,
+        quad: get('QuadPoints') !== undefined,
+        inkList: get('InkList') !== undefined,
+      }
+    })
+  }
+
+  it('writes them as PDF comments with what they say and their own look', async () => {
+    const bytes = await build(settings({ size: 'letter' }))
+    const annots = await annotsOf(bytes)
+    expect(annots.map((a) => a.subtype)).toEqual(['/Highlight', '/Text', '/Ink'])
+    expect(annots.every((a) => a.hasLook)).toBe(true)
+    expect(annots[0]?.quad).toBe(true)
+    expect(annots[2]?.inkList).toBe(true)
+    const said = annots.map((a) =>
+      a.contents && 'decodeText' in a.contents
+        ? (a.contents as { decodeText: () => string }).decodeText()
+        : undefined,
+    )
+    expect(said).toEqual(['Check «this»', 'Ask Sam\nby Friday', undefined])
+  })
+
+  it.skipIf(!hasPdftoppm)('shows them where the preview puts them', async () => {
+    const pixel = rasterise(await build(settings({ size: 'letter' })))
+    const h = commentShape(highlight, LETTER).box
+    // Yellow multiplied onto white is yellow; white round it.
+    expect(close(pixel(h.cx, h.cy), [255, 228, 92])).toBe(true)
+    expect(close(pixel(h.cx, h.cy - h.height * 2), [255, 255, 255])).toBe(true)
+    expect(close(pixel(0.5 * 612, 0.75 * 792), [29, 63, 184])).toBe(true)
+    const n = commentShape(note, LETTER).box
+    expect(close(pixel(n.cx - n.width * 0.3, n.cy + n.width * 0.04), [255, 228, 92])).toBe(true)
+    expect(close(pixel(n.cx, n.cy - n.width * 0.2), [58, 58, 58])).toBe(true)
+  })
+
+  it.skipIf(!hasPdftoppm)(
+    'draws them into the page where a file can’t carry comments',
+    async () => {
+      const bytes = await build(settings({ size: 'letter', pdfa: true }))
+      expect(await annotsOf(bytes)).toEqual([])
+      const pixel = rasterise(bytes)
+      const h = commentShape(highlight, LETTER).box
+      expect(close(pixel(h.cx, h.cy), [255, 228, 92])).toBe(true)
+      expect(close(pixel(0.5 * 612, 0.75 * 792), [29, 63, 184])).toBe(true)
+    },
+  )
 })

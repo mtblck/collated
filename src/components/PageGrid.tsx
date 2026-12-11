@@ -131,7 +131,7 @@ const PageCard = memo(function PageCard({
             ? { 'aria-pressed': selected }
             : { 'aria-current': selected ? 'true' : undefined })}
           data-page-select
-          aria-label={`Page ${index + 1}: ${name}${section ? `, starts section ${section}` : ''}${page.marks?.some((m) => m.kind === 'signature' && m.assetId in assets) ? ', signed' : marks.some((m) => m.kind !== 'field') ? ', filled in' : marks.length ? ', has form fields' : ''}${blank ? ', looks blank' : ''}`}
+          aria-label={`Page ${index + 1}: ${name}${section ? `, starts section ${section}` : ''}${page.marks?.some((m) => m.kind === 'signature' && m.assetId in assets) ? ', signed' : marks.some((m) => m.kind !== 'field' && m.kind !== 'comment') ? ', filled in' : marks.some((m) => m.kind === 'field') ? ', has form fields' : marks.length ? ', has comments' : ''}${blank ? ', looks blank' : ''}`}
           onClick={(event) => {
             const mode = pickModeOf(event)
             onSelect(page.id, selecting && mode === 'only' ? 'toggle' : mode)

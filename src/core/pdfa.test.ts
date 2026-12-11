@@ -119,6 +119,39 @@ const marks: Mark[] = [
     width: 0.45,
     angle: 0,
   },
+  // Comments (#218) are drawn into the page: PDF/A keeps no annotations of ours.
+  {
+    id: 'h1',
+    kind: 'highlight',
+    x: 0.5,
+    y: 0.45,
+    angle: 0,
+    width: 0.4,
+    height: 0.03,
+    colour: '#ffe45c',
+    text: 'Total',
+  },
+  {
+    id: 'n1',
+    kind: 'note',
+    x: 0.1,
+    y: 0.5,
+    angle: 0,
+    width: 0.04,
+    colour: '#9fd2ff',
+    text: 'Why?',
+  },
+  {
+    id: 'i1',
+    kind: 'ink',
+    x: 0.6,
+    y: 0.8,
+    angle: 0,
+    width: 0.2,
+    colour: '#1d3fb8',
+    thickness: 2 / 612,
+    strokes: [[-0.5, 0, 0, 0.1, 0.5, 0]],
+  },
 ]
 
 const build = async (
