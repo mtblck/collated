@@ -7,7 +7,7 @@ import { PT_PER_IN } from './units'
  * image, for upload forms that won't take a PDF, or the words alone as one
  * plain text file (#214).
  */
-export type ExportFormat = 'pdf' | 'jpg' | 'png' | 'txt'
+export type ExportFormat = 'pdf' | 'jpg' | 'png' | 'txt' | 'docx'
 
 export type ImageFormat = 'jpg' | 'png'
 

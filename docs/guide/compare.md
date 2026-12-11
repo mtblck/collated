@@ -48,7 +48,7 @@ Most free PDF sites work by uploading your files to their servers, doing the job
 
 The upload sites do some things Collated can't yet. If you need one of these today, one of them may suit you better:
 
-- Convert Word, Excel or PowerPoint files to PDF, or a PDF to them.
+- Convert Word, Excel or PowerPoint files to PDF, or a PDF to Excel or PowerPoint.
 - Edit the existing text of a PDF.
 - Open files from Google Drive or Dropbox directly. (You can add any file your device can open, or share one to Collated from another app on a phone.)
 

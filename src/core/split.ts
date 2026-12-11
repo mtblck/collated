@@ -171,10 +171,10 @@ export const describePlan = (
       return n === 1 ? null : `${imagesWord(n, format)}, one per page, in one ZIP.`
     return `${n === 1 ? 'Page' : 'Pages'} ${positionList(positions)}, as ${what}.`
   }
-  if (format === 'txt') {
+  if (format === 'txt' || format === 'docx') {
     const positions = [...new Set(plan.parts.flatMap((p) => p.positions))].sort((a, b) => a - b)
     if (mode === 'all') return null
-    return `${positions.length === 1 ? 'Page' : 'Pages'} ${positionList(positions)}, as one text file.`
+    return `${positions.length === 1 ? 'Page' : 'Pages'} ${positionList(positions)}, as one ${format === 'docx' ? 'Word document' : 'text file'}.`
   }
   if (plan.parts.length === 1 && only) {
     if (mode === 'all') return null
