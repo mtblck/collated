@@ -10,7 +10,7 @@ const layout: LayoutDocument = {
   pages: [
     [
       { kind: 'paragraph', style: 'h1', spans: plain('Tom & Jerry <report>'), size: 20 },
-      { kind: 'item', ordered: true, spans: plain('First'), size: 11, list: 1 },
+      { kind: 'item', ordered: true, spans: plain('First'), size: 11, list: 1, start: 4 },
       { kind: 'table', rows: [['A', 'B']], widths: [0.25, 0.75] },
       { kind: 'picture', id: 'p1', width: 216, height: 108 },
     ],
@@ -62,8 +62,22 @@ describe('buildDocx', () => {
     expect(xml).toContain('<w:br w:type="page"/>')
     expect(xml).toContain('<w:tab/>')
     expect(xml).toContain('<w:pgSz w:w="12240" w:h="15840"/>')
-    expect(text('word/numbering.xml')).toContain('w:val="decimal"')
+    expect(text('word/numbering.xml')).toContain('<w:start w:val="4"/><w:numFmt w:val="decimal"/>')
     expect(text('word/_rels/document.xml.rels')).toContain('Target="media/image1.png"')
+  })
+
+  it('fits a tall picture into the page’s text area', () => {
+    const tall: LayoutDocument = {
+      ...layout,
+      pages: [[{ kind: 'picture', id: 'p1', width: 200, height: 1296 }]],
+    }
+    const xml = new TextDecoder().decode(
+      unzipSync(buildDocx(tall, new Map([['p1', { bytes: PNG, type: 'png' }]])))[
+        'word/document.xml'
+      ],
+    )
+    // 648pt of text height: half the picture's height, so half its width too.
+    expect(xml).toContain('cx="1270000" cy="8229600"')
   })
 
   it('leaves out a picture it has no pixels for', () => {

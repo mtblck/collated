@@ -63,6 +63,7 @@ const blockXml = (
   bodySize: number,
   pictureRel: (id: string) => { rel: string; n: number } | undefined,
   textWidth: number,
+  textHeight: number,
 ): string => {
   if (block.kind === 'paragraph') {
     const style = block.style === 'normal' ? '' : `<w:pStyle w:val="${STYLE_IDS[block.style]}"/>`
@@ -99,8 +100,8 @@ const blockXml = (
   }
   const pic = pictureRel(block.id)
   if (!pic) return ''
-  // No wider than the text.
-  const scale = Math.min(1, textWidth / block.width)
+  // No wider or taller than the page's text area.
+  const scale = Math.min(1, textWidth / block.width, textHeight / block.height)
   const cx = emu(block.width * scale)
   const cy = emu(block.height * scale)
   const n = String(pic.n)
@@ -117,16 +118,16 @@ const styles = (bodySize: number) => {
 <w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="${halfPoints(bodySize)}"/><w:lang w:val="en-US"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>${heading('Heading1', 'heading 1', bodySize * 1.6)}${heading('Heading2', 'heading 2', bodySize * 1.3)}${heading('Heading3', 'heading 3', bodySize * 1.1)}<w:style w:type="paragraph" w:styleId="ListParagraph"><w:name w:val="List Paragraph"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="40"/><w:ind w:left="720"/><w:contextualSpacing/></w:pPr></w:style><w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:left w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:bottom w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:right w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideH w:val="single" w:sz="4" w:space="0" w:color="auto"/><w:insideV w:val="single" w:sz="4" w:space="0" w:color="auto"/></w:tblBorders><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`
 }
 
-/** One numbering per list, so each numbered list starts at 1. */
-const numbering = (lists: ReadonlyMap<number, boolean>) => {
-  const level = (ordered: boolean) =>
+/** One numbering per list, each numbered list starting where the PDF's did. */
+const numbering = (lists: ReadonlyMap<number, { ordered: boolean; start: number }>) => {
+  const level = ({ ordered, start }: { ordered: boolean; start: number }) =>
     ordered
-      ? '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>'
+      ? `<w:lvl w:ilvl="0"><w:start w:val="${String(start)}"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>`
       : '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/><w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl>'
   const abstract = [...lists]
     .map(
-      ([id, ordered]) =>
-        `<w:abstractNum w:abstractNumId="${String(id)}"><w:multiLevelType w:val="singleLevel"/>${level(ordered)}</w:abstractNum>`,
+      ([id, list]) =>
+        `<w:abstractNum w:abstractNumId="${String(id)}"><w:multiLevelType w:val="singleLevel"/>${level(list)}</w:abstractNum>`,
     )
     .join('')
   const nums = [...lists.keys()]
@@ -144,7 +145,8 @@ export const buildDocx = (
 ): Uint8Array => {
   const { paper, margins, bodySize } = layout
   const textWidth = Math.max(72, paper.width - margins.left - margins.right)
-  const lists = new Map<number, boolean>()
+  const textHeight = Math.max(72, paper.height - margins.top - margins.bottom)
+  const lists = new Map<number, { ordered: boolean; start: number }>()
   const used = new Map<string, { rel: string; n: number; file: string }>()
   const pictureRel = (id: string) => {
     const found = used.get(id)
@@ -164,8 +166,9 @@ export const buildDocx = (
   layout.pages.forEach((blocks, p) => {
     if (p > 0) body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
     for (const block of blocks) {
-      if (block.kind === 'item') lists.set(block.list, block.ordered)
-      body.push(blockXml(block, bodySize, pictureRel, textWidth))
+      if (block.kind === 'item' && !lists.has(block.list))
+        lists.set(block.list, { ordered: block.ordered, start: block.start })
+      body.push(blockXml(block, bodySize, pictureRel, textWidth, textHeight))
     }
   })
   const section = `<w:sectPr><w:pgSz w:w="${twips(paper.width)}" w:h="${twips(paper.height)}"${

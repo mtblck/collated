@@ -88,6 +88,52 @@ describe('layoutDocument', () => {
     expect(styles).toEqual([['h1', 'normal'], ['normal']])
   })
 
+  it('keeps a wrapped item together when its number and words are one run', () => {
+    const doc = layoutDocument([
+      page([
+        run('3. Pay the deposit before the first of the month and keep', 72, 100),
+        run('the receipt somewhere safe.', 72 + 3 * 5.5, 114),
+        run('4. Move in.', 72, 128),
+      ]),
+    ])
+    const blocks = doc.pages[0] ?? []
+    expect(blocks.map((b) => (b.kind === 'item' ? [words(b.spans), b.start] : b.kind))).toEqual([
+      ['Pay the deposit before the first of the month and keep the receipt somewhere safe.', 3],
+      ['Move in.', 4],
+    ])
+  })
+
+  it('carries a list on across a page break', () => {
+    const doc = layoutDocument([
+      page([run('1.', 72, 700), run('First', 90, 700)]),
+      page([run('2.', 72, 100), run('Second', 90, 100)]),
+    ])
+    const lists = doc.pages.flat().map((b) => (b.kind === 'item' ? b.list : 0))
+    expect(lists).toEqual([1, 1])
+  })
+
+  it('doesn’t make a list item of a paragraph line that starts like one', () => {
+    const doc = layoutDocument([
+      page([
+        run('The rent is due as set out in the lease, which was signed by', 72, 100),
+        run('J. Smith on behalf of the owner, and the tenant agrees to it.', 72, 114),
+      ]),
+    ])
+    expect((doc.pages[0] ?? []).map((b) => b.kind)).toEqual(['paragraph'])
+  })
+
+  it('leaves out text inside a picture, which the picture already shows', () => {
+    const doc = layoutDocument([
+      page(
+        [run('Q1', 100, 200, 8), run('Q2', 150, 200, 8), run('Below the chart.', 72, 400)],
+        [{ id: 'chart', x: 72, y: 150, width: 216, height: 108 }],
+      ),
+    ])
+    expect(
+      (doc.pages[0] ?? []).map((b) => (b.kind === 'paragraph' ? words(b.spans) : b.kind)),
+    ).toEqual(['picture', 'Below the chart.'])
+  })
+
   it('joins a word broken by a hyphen at the end of a line', () => {
     const doc = layoutDocument([
       page([
@@ -138,7 +184,8 @@ describe('layoutDocument', () => {
       page([
         run('Acme Ltd annual review', 72, 40, 9),
         run(`Body text on page ${String(n)} goes here.`, 72, 300),
-        run(`Page ${String(n)}`, 290, 760, 9),
+        // Baselines a fraction of a point apart still count as one height.
+        run(`Page ${String(n)}`, 290, 773.9 + n * 0.1, 9),
       ]),
     )
     const doc = layoutDocument(pages)

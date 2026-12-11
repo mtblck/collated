@@ -48,7 +48,15 @@ export interface Span {
 
 export type Block =
   | { kind: 'paragraph'; style: 'normal' | 'h1' | 'h2' | 'h3'; spans: Span[]; size: number }
-  | { kind: 'item'; ordered: boolean; spans: Span[]; size: number; list: number }
+  | {
+      kind: 'item'
+      ordered: boolean
+      spans: Span[]
+      size: number
+      list: number
+      /** The number the PDF gave it (1 for a bullet or a letter it can't read). */
+      start: number
+    }
   | { kind: 'table'; rows: string[][]; widths: number[] }
   | { kind: 'picture'; id: string; width: number; height: number }
 
@@ -281,6 +289,8 @@ interface Draft {
   lines: Line[]
   /** Where an item's text starts, after its marker, so its next lines line up there. */
   indent: number
+  /** An item's own number. */
+  start: number
   spans: Span[]
 }
 
@@ -321,6 +331,35 @@ const unmark = (spans: Span[], marker: string) => {
   if (spans[0]) spans[0] = { ...spans[0], text: spans[0].text.replace(/^\s+/u, '') }
 }
 
+/** A list marker's number: 3 for "3." or "(c)", 1 when there's none or it's roman. */
+const numberOf = (marker: string | undefined) => {
+  if (!marker) return 1
+  if (/^\d+$/u.test(marker)) return Math.max(1, Number(marker))
+  if (/^[a-z]$/iu.test(marker) && !/^[ivxlc]$/iu.test(marker))
+    return marker.toLowerCase().charCodeAt(0) - 96
+  return 1
+}
+
+/**
+ * Where a list item's words start after its marker: the next run when the
+ * marker is a run of its own, otherwise the marker's share of its run.
+ */
+const wordsStart = (line: Line, markerLength: number) => {
+  const runs = line.segments.flatMap((s) => s.runs)
+  let left = markerLength
+  for (const [k, run] of runs.entries()) {
+    const length = run.text.length
+    if (left < length) {
+      // The words start inside this run (after any spaces).
+      const skip = left + (/^\s*/u.exec(run.text.slice(left))?.[0].length ?? 0)
+      if (skip >= length) return runs[k + 1]?.x ?? line.x0
+      return run.x + (run.width * skip) / Math.max(length, 1)
+    }
+    left -= length
+  }
+  return line.x0
+}
+
 /** The lines of a text flow as paragraphs and list items. */
 const draftsOf = (lines: readonly Line[]): Draft[] => {
   const drafts: Draft[] = []
@@ -340,20 +379,26 @@ const draftsOf = (lines: readonly Line[]): Draft[] => {
     const prevText = prev ? spanText(lineSpans(prev)) : ''
     const ended =
       prev !== undefined && prev.x1 - prev.x0 < 0.7 * widest && /[.!?:;"”’)]$/u.test(prevText)
-    if (marker && text.length > marker[0].length) {
+    // A line that carries on a paragraph from the same left edge isn't an
+    // item, even if it starts like one ("…in Section" / "4. The tenant…").
+    const carriesOn =
+      last?.kind === 'paragraph' &&
+      close &&
+      sameSize &&
+      !ended &&
+      !prevText.endsWith(':') &&
+      Math.abs(line.x0 - prev.x0) <= 0.5 * line.size
+    if (marker && text.length > marker[0].length && !carriesOn) {
       const item: Draft = {
         kind: 'item',
         ordered: number !== null,
         lines: [line],
         indent: line.x0,
+        start: numberOf(number?.[2]),
         spans,
       }
       unmark(item.spans, marker[0])
-      // Where the words start after the marker, for the item's next lines.
-      const afterMarker = line.segments
-        .flatMap((s) => s.runs)
-        .find((r) => r.x > line.x0 + 0.5 * line.size)
-      item.indent = afterMarker?.x ?? line.x0
+      item.indent = wordsStart(line, marker[0].length)
       drafts.push(item)
       continue
     }
@@ -374,7 +419,14 @@ const draftsOf = (lines: readonly Line[]): Draft[] => {
         continue
       }
     }
-    drafts.push({ kind: 'paragraph', ordered: false, lines: [line], indent: line.x0, spans })
+    drafts.push({
+      kind: 'paragraph',
+      ordered: false,
+      lines: [line],
+      indent: line.x0,
+      start: 1,
+      spans,
+    })
   }
   return drafts
 }
@@ -398,25 +450,35 @@ const sizeCounts = (pages: readonly LayoutPage[]) => {
 /** Running headers and footers: the same text (numbers aside) at the same height on most pages. */
 const repeatedLines = (pages: readonly Line[][], heights: readonly number[]) => {
   const key = (line: Line, height: number) => {
-    const text = spanText(lineSpans(line)).replace(/\d+/gu, '#').trim()
     // Only near the top or bottom of the page.
     const edge = line.y < 0.12 * height || line.y > 0.88 * height
-    return edge ? `${String(Math.round(line.y / 4))}|${text}` : null
+    return edge ? spanText(lineSpans(line)).replace(/\d+/gu, '#').trim() : null
   }
-  const seen = new Map<string, number>()
+  // Each text's heights, a page apiece; it repeats where most pages have it
+  // within 2pt of one height.
+  const seen = new Map<string, number[][]>()
   pages.forEach((lines, p) => {
-    for (const k of new Set(lines.map((l) => key(l, heights[p] ?? 0)))) {
-      if (k) seen.set(k, (seen.get(k) ?? 0) + 1)
+    for (const line of lines) {
+      const k = key(line, heights[p] ?? 0)
+      if (k === null) continue
+      const ys = seen.get(k) ?? []
+      ;(ys[p] ??= []).push(line.y)
+      seen.set(k, ys)
     }
   })
-  const repeated = new Set(
-    [...seen]
-      .filter(([, n]) => pages.length >= 2 && n >= Math.max(2, pages.length / 2))
-      .map(([k]) => k),
-  )
+  const need = Math.max(2, pages.length / 2)
+  const at = new Map<string, number[]>()
+  if (pages.length >= 2)
+    for (const [k, ys] of seen) {
+      const all = ys.flatMap((y) => y)
+      const heightsSeen = all.filter(
+        (y) => ys.filter((page) => page.some((v) => Math.abs(v - y) <= 2)).length >= need,
+      )
+      if (heightsSeen.length) at.set(k, heightsSeen)
+    }
   return (line: Line, height: number) => {
     const k = key(line, height)
-    return k !== null && repeated.has(k)
+    return k !== null && (at.get(k) ?? []).some((y) => Math.abs(y - line.y) <= 2)
   }
 }
 
@@ -440,13 +502,29 @@ export const layoutDocument = (pages: readonly LayoutPage[]): LayoutDocument => 
   const commonest = (c: Map<number, number>) => [...c].sort((a, b) => b[1] - a[1])[0]?.[0]
   const bodySize = commonest(counts) ?? 11
   const sizes = [...counts.keys()].sort((a, b) => b - a)
-  const lineSets = pages.map((page) => linesOf(page.runs))
+  // Text inside a kept picture (a chart's labels) is in the picture already.
+  const lineSets = pages.map((page) => {
+    const pictures = keptPictures(page)
+    return linesOf(
+      page.runs.filter(
+        (r) =>
+          !pictures.some(
+            (p) =>
+              r.y > p.y &&
+              r.y < p.y + p.height &&
+              r.x >= p.x - 1 &&
+              r.x + r.width <= p.x + p.width + 1,
+          ),
+      ),
+    )
+  })
   const isRepeated = repeatedLines(
     lineSets,
     pages.map((p) => p.height),
   )
   let list = 0
   let lastOrdered: boolean | null = null
+  let previous: Block | undefined
   const out = pages.map((page, p) => {
     const lines = (lineSets[p] ?? []).filter((l) => !isRepeated(l, page.height))
     // A page with plenty of words of its own (a scan read by OCR, say) is
@@ -470,7 +548,14 @@ export const layoutDocument = (pages: readonly LayoutPage[]): LayoutDocument => 
         if (draft.kind === 'item') {
           placed.push({
             y,
-            block: { kind: 'item', ordered: draft.ordered, spans: draft.spans, size, list: 0 },
+            block: {
+              kind: 'item',
+              ordered: draft.ordered,
+              spans: draft.spans,
+              size,
+              list: 0,
+              start: draft.start,
+            },
           })
           continue
         }
@@ -507,8 +592,8 @@ export const layoutDocument = (pages: readonly LayoutPage[]): LayoutDocument => 
       })
     }
     const blocks = placed.map((b) => b.block)
-    // Consecutive items of one kind are one list; anything between ends it.
-    let previous: Block | undefined
+    // Consecutive items of one kind are one list, across a page break too;
+    // anything between ends it.
     for (const block of blocks) {
       if (block.kind === 'item') {
         if (previous?.kind !== 'item' || lastOrdered !== block.ordered) list += 1
