@@ -274,7 +274,8 @@ export const extraItems = (extras: PdfExtras): HiddenItem[] => {
     items.push({
       label: 'Comments and markups',
       value: count(extras.comments, 'comment', 'comments'),
-      after: 'Drawn on the page as they show; the text in them is left out',
+      after:
+        'Drawn on the page as they show, without the text in them, unless you keep comments when you export',
     })
   }
   if (extras.formFields > 0) {

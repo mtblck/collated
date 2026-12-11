@@ -1622,3 +1622,95 @@ describe('comments (#218)', () => {
     },
   )
 })
+
+describe('keeping a PDF’s own comments (#218)', () => {
+  const kept = async (patch: Partial<Settings>) => {
+    const { bytes } = await build(settings({ size: 'letter', ...patch }), [
+      { file: 'comments.pdf#0' },
+      { file: 'comments.pdf#1' },
+    ])
+    const doc = await PDFDocument.load(bytes)
+    const pages = doc.getPages().map((p) =>
+      (p.node.Annots()?.asArray() ?? []).map((ref) => {
+        const dict = doc.context.lookup(ref, PDFDict)
+        const said = (key: string) => {
+          const v = dict.get(PDFName.of(key))
+          return v && 'decodeText' in v ? (v as { decodeText: () => string }).decodeText() : null
+        }
+        const nums = (key: string) =>
+          dict
+            .lookupMaybe(PDFName.of(key), PDFArray)
+            ?.asArray()
+            .map((n) => Number(n.toString()))
+        return {
+          ref,
+          subtype: dict.get(PDFName.of('Subtype'))?.toString(),
+          contents: said('Contents'),
+          author: said('T'),
+          irt: dict.get(PDFName.of('IRT')),
+          m: dict.get(PDFName.of('M'))?.toString(),
+          look: dict.lookupMaybe(PDFName.of('AP'), PDFDict)?.has(PDFName.of('N')) ?? false,
+          rect: nums('Rect') ?? [],
+          ink: dict
+            .lookupMaybe(PDFName.of('InkList'), PDFArray)
+            ?.asArray()
+            .map((s) =>
+              s instanceof PDFArray ? s.asArray().map((n) => Number(n.toString())) : [],
+            ),
+        }
+      }),
+    )
+    return { bytes, doc, pages }
+  }
+
+  it('leaves them drawn on, as before, unless they’re kept', async () => {
+    const { pages, doc } = await kept({ keepForm: true })
+    expect(pages.flat()).toEqual([])
+    expect(doc.catalog.has(PDFName.of('AcroForm'))).toBe(false)
+  })
+
+  it('keeps comments with what they say, who wrote them and their replies', async () => {
+    const { pages, doc } = await kept({ keepComments: true })
+    const [one = [], two = []] = pages
+    // Not the attached file, not the hidden square.
+    expect(one.map((a) => a.subtype)).toEqual(['/Highlight', '/Text', '/Text'])
+    expect(one.map((a) => [a.contents, a.author])).toEqual([
+      ['Is this right?', 'Sam Lee'],
+      ['Check the date', 'Sam Lee'],
+      ['Done', 'Ana Garcia'],
+    ])
+    expect(one[2]?.irt).toBe(one[1]?.ref)
+    // A date stays the bytes it was, not re-encoded as text.
+    expect(one[0]?.m).toBe('(D:20261201120000Z)')
+    expect(one[0]?.look && one[1]?.look).toBe(true)
+    // Upright and unscaled on Letter: where it was.
+    expect(one[0]?.rect).toEqual([72, 690, 272, 712])
+    expect(two.map((a) => a.subtype)).toEqual(['/Ink'])
+    // A form isn't made for comments alone.
+    expect(doc.catalog.has(PDFName.of('AcroForm'))).toBe(false)
+    // Turned with its page: the stroke runs up the landscape sheet, inside its rectangle.
+    const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = two[0]?.rect ?? []
+    const stroke = two[0]?.ink?.[0] ?? []
+    expect(x1 - x0).toBeLessThan(y1 - y0)
+    for (let i = 0; i < stroke.length; i += 2) {
+      expect(stroke[i]).toBeGreaterThanOrEqual(x0)
+      expect(stroke[i]).toBeLessThanOrEqual(x1)
+      expect(stroke[i + 1]).toBeGreaterThanOrEqual(y0)
+      expect(stroke[i + 1]).toBeLessThanOrEqual(y1)
+    }
+  })
+
+  it.skipIf(!hasPdftoppm)('shows kept comments where the page showed them', async () => {
+    const plain = await kept({})
+    const kept2 = await kept({ keepComments: true })
+    for (const n of [1, 2]) {
+      const before = rasterise(plain.bytes, n)
+      const after = rasterise(kept2.bytes, n)
+      const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = kept2.pages[n - 1]?.[0]?.rect ?? []
+      const height = n === 1 ? 792 : 612
+      const at = [(x0 + x1) / 2, height - (y0 + y1) / 2] as const
+      expect(close(after(...at), before(...at))).toBe(true)
+      expect(close(after(...at), [255, 255, 255])).toBe(false)
+    }
+  })
+})

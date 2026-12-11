@@ -2,6 +2,7 @@ import type { PDFDocumentProxy, PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf
 import { LAYERED_EDGE, MAX_PDF_PAGES } from '../core/limits'
 import type { Asset, QuarterTurns } from '../core/model'
 import { formFields, type WidgetData } from '../core/formFields'
+import { KEPT_COMMENTS } from '../core/comments'
 import type { PdfImageInfo } from '../core/pdfImages'
 import { assetStore } from './assetStore'
 import { ImportError, THUMB_EDGE, fit, type Imported } from './importImage'
@@ -392,6 +393,7 @@ export const importPdf = async (
         .getAnnotations({ intent: 'display' })
         .catch(() => [])) as WidgetData[]
       const form = formFields([widgets]).length > 0
+      const comments = widgets.some((a) => KEPT_COMMENTS.has(a.subtype ?? ''))
       const thumbUrl = assetStore.thumbUrl(thumb)
       if (kept) {
         assets.push({
@@ -407,6 +409,7 @@ export const importPdf = async (
           byteLength: kept.byteLength,
           capturedAt: file.lastModified,
           ...(form ? { form: true as const } : {}),
+          ...(comments ? { comments: true as const } : {}),
           ...(unlocked ? { unlocked: true as const } : {}),
         })
       } else {

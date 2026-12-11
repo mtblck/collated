@@ -132,8 +132,18 @@ export const loadSettings = (
 
 export const saveSettings = (storage: Pick<Storage, 'setItem'> | undefined, settings: Settings) => {
   try {
-    const { title, author, subject, keywords, headerFooter, bates, watermark, keepForm, ...rest } =
-      settings
+    const {
+      title,
+      author,
+      subject,
+      keywords,
+      headerFooter,
+      bates,
+      watermark,
+      keepForm,
+      keepComments,
+      ...rest
+    } = settings
     const { show, text, pageIds, ...look } = watermark
     storage?.setItem(KEY, JSON.stringify({ ...rest, watermark: look }))
   } catch {

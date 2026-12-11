@@ -82,10 +82,10 @@ export const quarterTurn = (m: Matrix): number | null => {
   return turn
 }
 
-const lookup = (doc: PDFDocument, value: PDFObject | undefined) =>
+export const lookup = (doc: PDFDocument, value: PDFObject | undefined) =>
   value === undefined ? undefined : doc.context.lookup(value)
 
-const dictOf = (doc: PDFDocument, value: PDFObject | undefined) => {
+export const dictOf = (doc: PDFDocument, value: PDFObject | undefined) => {
   const v = lookup(doc, value)
   return v instanceof PDFDict && !(v instanceof PDFStream) ? v : undefined
 }
@@ -93,7 +93,7 @@ const dictOf = (doc: PDFDocument, value: PDFObject | undefined) => {
 const textOf = (value: PDFObject | undefined) =>
   value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : undefined
 
-const numbersOf = (doc: PDFDocument, value: PDFObject | undefined) => {
+export const numbersOf = (doc: PDFDocument, value: PDFObject | undefined) => {
   const v = lookup(doc, value)
   return v instanceof PDFArray
     ? v.asArray().map((n) => {
@@ -164,12 +164,12 @@ export interface Box {
   height: number
 }
 
-const overlap = (a: Box, b: Box) =>
+export const overlap = (a: Box, b: Box) =>
   Math.max(0, Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x)) *
   Math.max(0, Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y))
 
 /** The widget's rectangle, through `placement`, as an upright box; null if malformed. */
-const placedRect = (src: PDFDocument, annot: PDFDict, placement: Matrix): Box | null => {
+export const placedRect = (src: PDFDocument, annot: PDFDict, placement: Matrix): Box | null => {
   const rect = numbersOf(src, annot.get(PDFName.of('Rect')))
   if (rect.length !== 4 || rect.some((n) => !Number.isFinite(n))) return null
   const [x0 = 0, y0 = 0, x1 = 0, y1 = 0] = rect
@@ -392,6 +392,37 @@ const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidg
 const fmt = (n: number) => String(Math.round(n * 1e6) / 1e6)
 
 /**
+ * An annotation's appearance `ref`, wrapped in one that draws it turned and
+ * scaled into `box` (its rectangle placed on the output page; a reader maps
+ * the wrapper's box straight onto it), pruned to what it draws, its pictures'
+ * metadata removed, as on any copied page. Undefined if it can't be placed.
+ */
+export const placedLook = (
+  out: PDFDocument,
+  src: PDFDocument,
+  srcPage: PDFPage,
+  annot: PDFDict,
+  ref: PDFObject | undefined,
+  placement: Matrix,
+  box: Box,
+): PDFRef | undefined => {
+  if (!(ref instanceof PDFRef)) return undefined
+  const placed = placedAppearance(src, srcPage.node, annot, ref)
+  if (!placed) return undefined
+  scrubObject(src, placed.ref)
+  const toRect = multiply(placement, [1, 0, 0, 1, -box.x, -box.y])
+  const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = placed.matrix
+  const m = multiply([a, b, c, d, e, f], toRect)
+  const look = out.context.flateStream(`q ${m.map(fmt).join(' ')} cm /Look Do Q`, {
+    Type: 'XObject',
+    Subtype: 'Form',
+    BBox: [0, 0, box.width, box.height],
+    Resources: { XObject: { Look: copierFor(src, out).copy(placed.ref) } },
+  })
+  return out.context.register(look)
+}
+
+/**
  * Rebuilds `kept` (from `keepableWidgets`, for the same placement) on
  * `outPage`, where `placement` (source page space → output page space)
  * puts them. The source page's drawing left them out (`sanitizedPage`'s
@@ -408,32 +439,17 @@ export const keepFields = (
   const turn = quarterTurn(placement) ?? 0
   const scale = Math.sqrt(Math.abs(placement[0] * placement[3] - placement[1] * placement[2]))
   const copier = copierFor(src, out)
-  const form = kept.size ? formOf(out) : undefined
+  // Kept comments (#218) share the set: only widgets make a form.
+  const widgets = [...kept].filter((annot) => keptWidget(src, annot))
+  const form = widgets.length ? formOf(out) : undefined
   if (form) mergeDefaults(out, src, form)
   const defaultDA = formDA(src)
-  for (const annot of kept) {
+  for (const annot of widgets) {
     const widget = keptWidget(src, annot)
     const box = placedRect(src, annot, placement)
     if (!form || !widget || !box) continue
-    // Each appearance, wrapped in one that draws it turned and scaled into
-    // the new rectangle (a reader maps the wrapper's box straight onto it).
-    const toRect = multiply(placement, [1, 0, 0, 1, -box.x, -box.y])
-    const wrap = (ref: PDFObject | undefined) => {
-      if (!(ref instanceof PDFRef)) return undefined
-      const placed = placedAppearance(src, srcPage.node, annot, ref)
-      if (!placed) return undefined
-      // Pruned to what it draws, its pictures' metadata removed, as on any copied page.
-      scrubObject(src, placed.ref)
-      const [a = 1, b = 0, c = 0, d = 1, e = 0, f = 0] = placed.matrix
-      const m = multiply([a, b, c, d, e, f], toRect)
-      const look = out.context.flateStream(`q ${m.map(fmt).join(' ')} cm /Look Do Q`, {
-        Type: 'XObject',
-        Subtype: 'Form',
-        BBox: [0, 0, box.width, box.height],
-        Resources: { XObject: { Look: copier.copy(placed.ref) } },
-      })
-      return out.context.register(look)
-    }
+    const wrap = (ref: PDFObject | undefined) =>
+      placedLook(out, src, srcPage, annot, ref, placement, box)
     const look = appearances(src, annot)
     const appearance = out.context.obj({})
     if (look.states) {

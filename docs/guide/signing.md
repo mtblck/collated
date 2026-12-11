@@ -66,6 +66,10 @@ Highlights and notes can be yellow, green, blue or pink, and the pen black, blue
 
 They go into the PDF as comments, the kind every PDF reader lists in its comments panel and shows where you put them, with what you typed in its pop-up. Someone can reply to them, hide them or delete them in their own reader. A PDF/A file, a booklet or a poster can't carry comments, so there they're drawn onto the page as they show, without what you typed.
 
+### Comments already in a PDF
+
+A PDF someone has commented on shows its comments on the pages as they look in a reader. When you export, they're drawn onto the page, and what they say is left out. To send them on as comments, tick **Keep comments** in **Export** (it shows when one of your PDFs has comments): highlights, notes, underlines, crossings-out, shapes, stamps and drawings stay comments, with what they say, who wrote them and when, and replies stay with the comment they answer, wherever the page went. Attached files, sounds and hidden comments are never kept. That doesn't apply to PDF/A, booklets and posters, or to pages you sign, watermark, straighten or black out, which have them drawn on.
+
 ## Placing it
 
 The editor shows the page exactly as it will print. A new signature goes low on the page, anything else in the middle. Then select one (tap it) and:

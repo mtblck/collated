@@ -74,6 +74,7 @@ export const DocumentBar = ({
   passwordError = null,
   signing,
   hasForm = false,
+  hasComments = false,
   split,
   onSplit,
   selectedCount,
@@ -127,6 +128,8 @@ export const DocumentBar = ({
   signing?: SigningProps
   /** Some page comes from a PDF with its own form (#216). */
   hasForm?: boolean
+  /** Some page comes from a PDF with comments of its own (#218). */
+  hasComments?: boolean
   split: SplitOptions
   onSplit: (patch: Partial<SplitOptions>) => void
   selectedCount: number
@@ -177,6 +180,7 @@ export const DocumentBar = ({
       passwordError={passwordError}
       {...(signing ? { signing } : {})}
       hasForm={hasForm}
+      hasComments={hasComments}
       split={split}
       onSplit={onSplit}
       selectedCount={selectedCount}
