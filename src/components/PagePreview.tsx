@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { SheetLayout } from '../core/geometry'
+import { NOTE_ICON } from '../core/comments'
 import { FIELD_GREY, FIELD_STROKE, STAMP_STROKE, type PlacedMark } from '../core/marks'
 import type { Quad } from '../core/perspective'
 import { NUMBER_GREY, type NumberMark } from '../core/pageNumbers'
@@ -193,6 +194,68 @@ export const PagePreview = ({
                       stroke={`rgb(${String(grey)} ${String(grey)} ${String(grey)})`}
                       strokeWidth={FIELD_STROKE}
                     />
+                  </svg>
+                )
+              }
+              if (placed.kind === 'comment') {
+                // A comment (#218), as its PDF comment's own look draws it.
+                const points = (list: readonly (readonly [number, number])[], side = 1) =>
+                  list.map(([u, v]) => `${String(u * side)},${String(v * side)}`).join(' ')
+                return (
+                  <svg
+                    key={placed.id}
+                    data-mark={placed.id}
+                    data-mark-kind={placed.look}
+                    viewBox={`0 0 ${String(box.width)} ${String(box.height)}`}
+                    preserveAspectRatio="none"
+                    className={cx(
+                      'absolute overflow-visible select-none',
+                      // Multiplied in, as the PDF's highlight is: the words under it stay dark.
+                      placed.look === 'highlight' && 'mix-blend-multiply',
+                    )}
+                    style={style}
+                  >
+                    {placed.look === 'highlight' && (
+                      <rect width={box.width} height={box.height} fill={placed.colour} />
+                    )}
+                    {placed.look === 'note' && (
+                      <g
+                        stroke={NOTE_ICON.ink}
+                        strokeWidth={NOTE_ICON.stroke * box.width}
+                        strokeLinejoin="round"
+                        strokeLinecap="round"
+                      >
+                        <polygon points={points(NOTE_ICON.sheet, box.width)} fill={placed.colour} />
+                        <polyline points={points(NOTE_ICON.fold, box.width)} fill="none" />
+                        {NOTE_ICON.lines.map((line, i) => (
+                          <polyline key={i} points={points(line, box.width)} fill="none" />
+                        ))}
+                      </g>
+                    )}
+                    {placed.look === 'ink' && (
+                      <g
+                        fill="none"
+                        stroke={placed.colour}
+                        strokeWidth={placed.thickness}
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        {placed.strokes.map((stroke, i) =>
+                          stroke.length === 1 ? (
+                            <circle
+                              key={i}
+                              cx={stroke[0]?.[0]}
+                              cy={stroke[0]?.[1]}
+                              r={placed.thickness / 2}
+                              fill={placed.colour}
+                              stroke="none"
+                            />
+                          ) : (
+                            <polyline key={i} points={points(stroke)} />
+                          ),
+                        )}
+                      </g>
+                    )}
                   </svg>
                 )
               }

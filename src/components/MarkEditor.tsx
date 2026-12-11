@@ -4,7 +4,6 @@ import {
   LABEL_MAX_LENGTH,
   LABEL_WORDS,
   MARK_ANGLE_LIMIT,
-  MARK_COLOURS,
   TEXT_MAX_LENGTH,
   cleanMark,
   FIELD_KIND_NAMES,
@@ -29,7 +28,17 @@ import {
   todayText,
   withSize,
 } from '../core/marks'
-import type { Asset, FieldKind, Mark } from '../core/model'
+import {
+  HIGHLIGHT_COLOURS,
+  PEN_COLOURS,
+  COMMENT_MAX_LENGTH,
+  inkFrom,
+  isCommentMark,
+  newHighlight,
+  newNote,
+  type DrawnStroke,
+} from '../core/comments'
+import type { Asset, FieldKind, InkMark, Mark } from '../core/model'
 import type { NumberMark } from '../core/pageNumbers'
 import type { Quad } from '../core/perspective'
 import type { WatermarkMark } from '../core/watermark'
@@ -49,6 +58,9 @@ import {
   SignIcon,
   StampIcon,
   FieldIcon,
+  HighlightIcon,
+  NoteIcon,
+  PenIcon,
   TextIcon,
   TrashIcon,
 } from './Icons'
@@ -99,6 +111,8 @@ type Gesture =
   | { kind: 'move' | 'size' | 'turn'; id: string; from: Mark; x: number; y: number; moved: boolean }
   | { kind: 'pinch'; id: string; from: Mark; distance: number; angle: number }
   | { kind: 'tap'; x: number; y: number; moved: boolean }
+  /** A pen stroke being drawn (#218): its points, as fractions of the page. */
+  | { kind: 'draw'; points: { x: number; y: number }[] }
 
 /** The words menu's choice for typing your own. */
 const OWN = ''
@@ -114,7 +128,18 @@ const KIND_NAMES: Record<Mark['kind'], string> = {
   tick: 'Tick',
   cross: 'Cross',
   field: 'Field',
+  highlight: 'Highlight',
+  note: 'Note',
+  ink: 'Pen drawing',
 }
+
+/** Marks sized by a width and a height apart, from their corner: fields and highlights. */
+const twoSided = (mark: Mark) => isFieldMark(mark) || mark.kind === 'highlight'
+/** Marks that can be turned: not fields, highlights or notes, which PDF readers keep level. */
+const turnable = (mark: Mark) => !twoSided(mark) && mark.kind !== 'note'
+/** The colours a mark can take: highlighter colours for highlights and notes, pen colours for the rest. */
+const coloursFor = (mark: Mark) =>
+  mark.kind === 'highlight' || mark.kind === 'note' ? HIGHLIGHT_COLOURS : PEN_COLOURS
 
 /**
  * The part of the screen the page can use: on a phone, the on-screen
@@ -200,6 +225,13 @@ export const MarkEditor = ({
   const pictureButton = useRef<HTMLButtonElement>(null)
   const labelBox = useRef<HTMLInputElement>(null)
   const fieldLabel = useRef<HTMLInputElement>(null)
+  const commentBox = useRef<HTMLTextAreaElement>(null)
+  const penButton = useRef<HTMLButtonElement>(null)
+  /** The pen (#218): while it's down, drawing on the page adds strokes to `penMark`. */
+  const [pen, setPen] = useState(false)
+  const penMark = useRef<string | null>(null)
+  /** The stroke being drawn, shown as it's drawn. */
+  const [stroke, setStroke] = useState<DrawnStroke | null>(null)
   /** The stamp whose words are being typed rather than picked. */
   const [ownWords, setOwnWords] = useState<string | null>(null)
   /** A list's choices as typed (blank lines and all), by field; its mark keeps the cleaned list. */
@@ -245,6 +277,8 @@ export const MarkEditor = ({
     else if (key === 'label') labelBox.current?.focus()
     else if (key === 'picture') pictureButton.current?.focus()
     else if (key === 'field') fieldLabel.current?.focus()
+    else if (key === 'comment') commentBox.current?.focus()
+    else if (key === 'pen') penButton.current?.focus()
     else if (key) markRefs.current.get(key)?.focus()
   })
 
@@ -275,7 +309,7 @@ export const MarkEditor = ({
     const size =
       mark.kind === 'text' || mark.kind === 'label'
         ? `${String(Math.round(mark.size * page.width))} pt`
-        : mark.kind === 'field'
+        : mark.kind === 'field' || mark.kind === 'highlight'
           ? `${String(Math.round(mark.width * page.width))} by ${String(Math.round(mark.height * page.width))} pt`
           : `${percent(mark.width)} of the page wide`
     const turned = mark.angle ? `, turned ${String(Math.round(mark.angle))}°` : ''
@@ -288,7 +322,11 @@ export const MarkEditor = ({
           ? `“${mark.text.trim() || 'empty'}”, `
           : mark.kind === 'label'
             ? `“${[mark.text.trim() || 'empty', mark.date].filter(Boolean).join(', ')}”, `
-            : ''
+            : (mark.kind === 'note' || mark.kind === 'highlight') && mark.text.trim()
+              ? `“${mark.text.trim()}”, `
+              : mark.kind === 'note'
+                ? '“empty”, '
+                : ''
     return `${says}${percent(mark.x)} across, ${percent(mark.y)} down, ${size}${turned}`
   }
 
@@ -324,14 +362,15 @@ export const MarkEditor = ({
     return { x: 0.5, y: Math.min(0.95, 0.4 + (marks.length % (steps + 1)) * step) }
   }
 
-  const add = (mark: Mark, focus: 'mark' | 'text' | 'field') => {
+  const add = (mark: Mark, focus: 'mark' | 'text' | 'field' | 'comment') => {
+    putPenDown(false)
     setPictureProblem(null)
     setMarks((list) => [...list, mark])
     setSelected(mark.id)
     focusNext.current = focus === 'mark' ? mark.id : focus
     const name = nameOf(mark.id, [...marks, mark])
     const first =
-      focus === 'text'
+      focus === 'text' || focus === 'comment'
         ? 'Type it, then tap'
         : focus === 'field'
           ? 'Say what it asks, then tap'
@@ -341,6 +380,52 @@ export const MarkEditor = ({
     )
   }
   const colourNow = () => (current && hasColour(current) ? current.colour : undefined)
+  /** The colour a new comment of `kind` takes: the selected mark's, if it's from the same palette. */
+  const commentColour = (kind: 'highlight' | 'note' | 'ink') => {
+    if (!current || !(isCommentMark(current) || hasColour(current))) return undefined
+    const same = coloursFor({ ...current, kind } as Mark).some((c) => c.hex === current.colour)
+    return same ? current.colour : undefined
+  }
+
+  /**
+   * Picks the pen up or puts it down (#218). While it's down, each stroke
+   * drawn on the page joins one pen drawing; putting it down selects that.
+   */
+  function putPenDown(down: boolean) {
+    if (down === pen) return
+    setPen(down)
+    setStroke(null)
+    if (gesture.current?.kind === 'draw') gesture.current = null
+    if (down) {
+      penMark.current = null
+      announce(
+        'Pen ready: draw on the page with a finger or the mouse. Choose Pen again when you’re done.',
+      )
+      return
+    }
+    const drawn = penMark.current
+    penMark.current = null
+    if (drawn) {
+      setSelected(drawn)
+      announce(`${nameOf(drawn)} drawn. Drag it to move it, or its corner to size it.`)
+    }
+  }
+
+  /** A finished stroke, added to the pen drawing (a new one for the first). */
+  const addStroke = (points: DrawnStroke) => {
+    if (points.length === 0) return
+    const onto = marks.find((m): m is InkMark => m.id === penMark.current && m.kind === 'ink')
+    const ink = inkFrom(
+      onto?.id ?? crypto.randomUUID(),
+      page,
+      [points],
+      commentColour('ink') ?? PEN_COLOURS[0].hex,
+      onto,
+    )
+    if (!ink) return
+    penMark.current = ink.id
+    setMarks((list) => (onto ? list.map((m) => (m.id === ink.id ? ink : m)) : [...list, ink]))
+  }
 
   /** A picture from the device (#213), made into a PNG of its pixels and put in the middle. */
   const addPicture = async (file: File) => {
@@ -397,6 +482,22 @@ export const MarkEditor = ({
     if (event.pointerType === 'mouse' && event.button !== 0) return
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
     event.currentTarget.setPointerCapture(event.pointerId)
+    if (pen) {
+      // One finger draws; a second one means it wasn't a stroke.
+      const rect = frame()
+      if (pointers.current.size === 1 && rect && rect.width > 0) {
+        const point = {
+          x: (event.clientX - rect.left) / rect.width,
+          y: (event.clientY - rect.top) / rect.height,
+        }
+        gesture.current = { kind: 'draw', points: [point] }
+        setStroke([point])
+      } else {
+        gesture.current = null
+        setStroke(null)
+      }
+      return
+    }
     const target = event.target instanceof Element ? event.target.closest('[data-handle]') : null
     const markId = target?.getAttribute('data-mark-id') ?? null
     const handle = target?.getAttribute('data-handle') as 'move' | 'size' | 'turn' | null
@@ -431,6 +532,20 @@ export const MarkEditor = ({
     const g = gesture.current
     const rect = frame()
     if (!g || !rect || rect.width === 0) return
+    if (g.kind === 'draw') {
+      // Every point the pointer passed, coalesced ones included, so a quick stroke stays smooth.
+      const events =
+        typeof event.nativeEvent.getCoalescedEvents === 'function'
+          ? event.nativeEvent.getCoalescedEvents()
+          : []
+      for (const e of events.length ? events : [event.nativeEvent])
+        g.points.push({
+          x: (e.clientX - rect.left) / rect.width,
+          y: (e.clientY - rect.top) / rect.height,
+        })
+      setStroke([...g.points])
+      return
+    }
     if (g.kind === 'pinch') {
       const fingers = twoFingers()
       if (!fingers || g.distance === 0) return
@@ -461,8 +576,8 @@ export const MarkEditor = ({
       return
     }
     const c = centreOf(from, rect)
-    if (g.kind === 'size' && isFieldMark(from)) {
-      // A field's corner sizes its width and height apart; its middle stays put.
+    if (g.kind === 'size' && (isFieldMark(from) || from.kind === 'highlight')) {
+      // A field's or highlight's corner sizes its width and height apart; its middle stays put.
       update(
         g.id,
         () => ({
@@ -493,6 +608,13 @@ export const MarkEditor = ({
     const g = gesture.current
     if (event.type === 'pointercancel') {
       gesture.current = null
+      setStroke(null)
+      return
+    }
+    if (g?.kind === 'draw') {
+      gesture.current = null
+      setStroke(null)
+      addStroke(g.points)
       return
     }
     if (g?.kind === 'pinch') {
@@ -559,10 +681,14 @@ export const MarkEditor = ({
 
   // A field's smaller side stops it shrinking, its larger side growing.
   const atMin = (mark: Mark) =>
-    (isFieldMark(mark) ? Math.min(mark.width, mark.height) : sizeOf(mark)) <=
+    (isFieldMark(mark) || mark.kind === 'highlight'
+      ? Math.min(mark.width, mark.height)
+      : sizeOf(mark)) <=
     sizeLimits(mark).min + 1e-9
   const atMax = (mark: Mark) =>
-    (isFieldMark(mark) ? Math.max(mark.width, mark.height) : sizeOf(mark)) >=
+    (isFieldMark(mark) || mark.kind === 'highlight'
+      ? Math.max(mark.width, mark.height)
+      : sizeOf(mark)) >=
     sizeLimits(mark).max - 1e-9
   const boxOf = (mark: Mark) =>
     markBox(mark, page, isImageMark(mark) ? all[mark.assetId] : undefined)
@@ -602,9 +728,9 @@ export const MarkEditor = ({
           </h2>
           <p id={`${id}-help`} className={cx('mt-1 text-sm text-ink-muted', visible && 'sr-only')}>
             Add a signature, text, today’s date, a stamp, a field for others to fill in, a picture,
-            a tick or a cross, then drag it into place or tap the page where it goes. Pinch, or drag
-            its corner, to size it; drag the knob above it to turn it. Keys: arrows move, + and −
-            size, [ and ] turn, Delete removes.
+            a tick or a cross, or a comment: a highlight, a note or a pen drawing. Drag it into
+            place or tap the page where it goes. Pinch, or drag its corner, to size it; drag the
+            knob above it to turn it. Keys: arrows move, + and − size, [ and ] turn, Delete removes.
           </p>
         </div>
 
@@ -620,7 +746,8 @@ export const MarkEditor = ({
             <div
               ref={overlay}
               data-mark-stage
-              className="absolute inset-0 touch-none select-none"
+              data-pen={pen ? '' : undefined}
+              className={cx('absolute inset-0 touch-none select-none', pen && 'cursor-crosshair')}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerEnd}
@@ -681,8 +808,8 @@ export const MarkEditor = ({
                         >
                           <span className="pointer-events-none block size-4 rounded-[3px] border-2 border-paper bg-accent shadow" />
                         </span>
-                        {/* A form field is never turned. */}
-                        {!isFieldMark(mark) && (
+                        {/* A form field, highlight or note is never turned. */}
+                        {turnable(mark) && (
                           <span
                             aria-hidden="true"
                             data-handle="turn"
@@ -697,6 +824,24 @@ export const MarkEditor = ({
                   </div>
                 )
               })}
+              {stroke && (
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 1 1"
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-0 size-full overflow-visible"
+                >
+                  <polyline
+                    points={stroke.map((p) => `${String(p.x)},${String(p.y)}`).join(' ')}
+                    fill="none"
+                    stroke={commentColour('ink') ?? PEN_COLOURS[0].hex}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+              )}
             </div>
           </PagePreview>
         </div>
@@ -719,6 +864,28 @@ export const MarkEditor = ({
               value={current.text}
               aria-invalid={problems.length > 0}
               aria-describedby={problems.length ? `${id}-problem` : undefined}
+              // 16px, or iOS zooms the page in when it's focused.
+              className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
+              onChange={(event) => {
+                const text = event.target.value
+                update(current.id, (m) => ({ ...m, text }), false)
+              }}
+            />
+          </div>
+        )}
+        {(current?.kind === 'note' || current?.kind === 'highlight') && (
+          <div>
+            <label htmlFor={`${id}-comment`} className="mb-1 block text-xs text-ink-muted">
+              {current.kind === 'note' ? 'What the note says' : 'A comment on it (optional)'}
+            </label>
+            <textarea
+              ref={commentBox}
+              id={`${id}-comment`}
+              data-comment-text
+              rows={2}
+              maxLength={COMMENT_MAX_LENGTH}
+              placeholder={current.kind === 'note' ? 'Type your note' : 'Why it matters'}
+              value={current.text}
               // 16px, or iOS zooms the page in when it's focused.
               className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
               onChange={(event) => {
@@ -1002,6 +1169,47 @@ export const MarkEditor = ({
               <CrossMarkIcon width={16} height={16} />
             </IconButton>
           </fieldset>
+          <fieldset
+            disabled={reading}
+            className="flex min-w-0 flex-wrap gap-1.5"
+            aria-label="Comment"
+          >
+            <Button
+              size="sm"
+              data-add-highlight
+              onClick={() => {
+                add(
+                  newHighlight(crypto.randomUUID(), page, spot(), commentColour('highlight')),
+                  'mark',
+                )
+              }}
+            >
+              <HighlightIcon width={16} height={16} />
+              Highlight
+            </Button>
+            <Button
+              size="sm"
+              data-add-note
+              onClick={() => {
+                add(newNote(crypto.randomUUID(), page, spot(), commentColour('note')), 'comment')
+              }}
+            >
+              <NoteIcon width={16} height={16} />
+              Note
+            </Button>
+            <Button
+              ref={penButton}
+              size="sm"
+              data-pen-toggle
+              aria-pressed={pen}
+              onClick={() => {
+                putPenDown(!pen)
+              }}
+            >
+              <PenIcon width={16} height={16} />
+              Pen
+            </Button>
+          </fieldset>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1030,7 +1238,7 @@ export const MarkEditor = ({
             </IconButton>
             <IconButton
               label="Turn left"
-              disabled={!current || isFieldMark(current) || current.angle <= -MARK_ANGLE_LIMIT}
+              disabled={!current || !turnable(current) || current.angle <= -MARK_ANGLE_LIMIT}
               onClick={() => {
                 if (current) turn(current.id, -TURN_STEP)
               }}
@@ -1039,7 +1247,7 @@ export const MarkEditor = ({
             </IconButton>
             <IconButton
               label="Turn right"
-              disabled={!current || isFieldMark(current) || current.angle >= MARK_ANGLE_LIMIT}
+              disabled={!current || !turnable(current) || current.angle >= MARK_ANGLE_LIMIT}
               onClick={() => {
                 if (current) turn(current.id, TURN_STEP)
               }}
@@ -1056,9 +1264,9 @@ export const MarkEditor = ({
               <TrashIcon width={16} height={16} />
             </IconButton>
           </div>
-          {current && hasColour(current) && (
+          {current && (hasColour(current) || isCommentMark(current)) && (
             <div className="flex gap-1" role="radiogroup" aria-label="Colour">
-              {MARK_COLOURS.map((colour) => (
+              {coloursFor(current).map((colour) => (
                 <button
                   key={colour.hex}
                   type="button"

@@ -95,8 +95,14 @@ export const trackOnce = (action: Action): void => {
  */
 export function madeWith(pages: readonly Page[]): Action[] {
   const actions: Action[] = []
-  // A form field (#219) is left for someone else to fill in: it isn't a mark made.
-  if (pages.some((page) => page.marks?.some((mark) => mark.kind !== 'field'))) {
+  // A form field (#219) is left for someone else to fill in, and a comment (#218) isn't
+  // filling in or signing: neither counts as a mark made.
+  const signs = (mark: { kind: string }) =>
+    mark.kind !== 'field' &&
+    mark.kind !== 'highlight' &&
+    mark.kind !== 'note' &&
+    mark.kind !== 'ink'
+  if (pages.some((page) => page.marks?.some(signs))) {
     actions.push('signed')
   }
   if (pages.some((page) => picturesOf(page).some(isRedacted))) actions.push('blacked_out')

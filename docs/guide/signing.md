@@ -54,6 +54,18 @@ Text is set in Helvetica, the font the watermark uses, so it can only use Latin 
 - **Stamp:** a rubber stamp in a frame, in capitals and red to start with. It begins as **Approved**; pick **Draft**, **Paid**, **Copy** or **Confidential** in the menu under the page, or **Your own words…** to type them (up to 40 letters). Tick **With today's date** for the date, smaller, under the words; it stays the day you added it. Like text, a stamp takes Latin letters only, and can be black, blue or red.
 - **Picture:** choose a picture on your device, such as a logo (PNG, JPEG, WebP, GIF, AVIF or BMP; a PNG keeps its see-through parts). It goes in the middle of the page, about two inches wide. Only its pixels are kept, at most 1600 pixels on the longest side: whatever else the file carried, such as the camera, the place or its name, is left behind. It stays on your device like the rest of your document.
 
+## Comments: highlights, notes and pen
+
+To mark up a page for someone else, as you would a printout, open **Add text or ticks…** and use the buttons under **Comment**:
+
+- **Highlight:** a see-through band about a line of text long, yellow to start with. Drag it over the words and drag its corner to make it longer, shorter, taller or narrower. Type in the box under the page to say why, if you like.
+- **Note:** a small note icon on the page. Type what it says in the box under the page; a note with nothing in it is left off.
+- **Pen:** choose **Pen**, then draw on the page with a finger, a stylus or the mouse. Every line you draw joins one drawing. Choose **Pen** again when you're done: the drawing is selected, so you can move it or size it like anything else. Two fingers on the page don't draw.
+
+Highlights and notes can be yellow, green, blue or pink, and the pen black, blue or red: select one and pick its colour. They don't turn.
+
+They go into the PDF as comments, the kind every PDF reader lists in its comments panel and shows where you put them, with what you typed in its pop-up. Someone can reply to them, hide them or delete them in their own reader. A PDF/A file, a booklet or a poster can't carry comments, so there they're drawn onto the page as they show, without what you typed.
+
 ## Placing it
 
 The editor shows the page exactly as it will print. A new signature goes low on the page, anything else in the middle. Then select one (tap it) and:
@@ -69,7 +81,7 @@ Signatures, text, stamps, pictures and ticks can go anywhere on the page, the ma
 
 ## In the PDF
 
-Everything is drawn into the PDF where the preview shows it, over everything on the page, under a watermark and the page number. Text and stamps' words are real text in the PDF, so they can be selected, copied and searched; ticks, crosses and stamps' frames are drawn as lines, sharp at any zoom. On a PDF page you added, the page keeps its own text and drawing, and these go on top. With a watermark burned in, they are burned into the page picture too, and the text can't be selected there.
+Everything except comments (above) and fields is drawn into the PDF where the preview shows it, over everything on the page, under a watermark and the page number. Text and stamps' words are real text in the PDF, so they can be selected, copied and searched; ticks, crosses and stamps' frames are drawn as lines, sharp at any zoom. On a PDF page you added, the page keeps its own text and drawing, and these go on top. With a watermark burned in, they are burned into the page picture too, and the text can't be selected there.
 
 ## Checking a digital signature
 

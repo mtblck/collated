@@ -365,8 +365,49 @@ export interface FieldMark extends MarkPlace {
   options: readonly string[]
 }
 
+/**
+ * A highlight (#218, ADR 0056): a see-through box over part of the page,
+ * written as a PDF Highlight comment, with words of its own when `text`
+ * isn't empty. `width` and `height` are fractions of the page's width, as a
+ * field's are; never turned.
+ */
+export interface HighlightMark extends MarkPlace {
+  kind: 'highlight'
+  width: number
+  height: number
+  colour: string
+  text: string
+}
+
+/** A note (#218): a sticky-note icon at its place, written as a PDF Text comment saying `text`. */
+export interface NoteMark extends MarkPlace {
+  kind: 'note'
+  /** The icon's side, a fraction of the page's width. */
+  width: number
+  colour: string
+  text: string
+}
+
+/**
+ * Freehand pen strokes (#218), written as a PDF Ink comment. Each stroke is
+ * x, y pairs from the mark's middle, in widths of the mark (so moving and
+ * sizing it are as for any mark); `width` is the strokes' span across, a
+ * fraction of the page's width, and `thickness` the pen's, a fraction of the
+ * page's width.
+ */
+export interface InkMark extends MarkPlace {
+  kind: 'ink'
+  width: number
+  colour: string
+  thickness: number
+  strokes: readonly (readonly number[])[]
+}
+
+/** Comments (#218): written as PDF comments other readers list, not drawn into the page. */
+export type CommentMark = HighlightMark | NoteMark | InkMark
+
 /** Everything a page can carry over its pictures. */
-export type Mark = ImageMark | TextMark | StampMark | LabelMark | FieldMark
+export type Mark = ImageMark | TextMark | StampMark | LabelMark | FieldMark | CommentMark
 
 /**
  * How a combined page is laid out: `two` stacked along the page's long side,

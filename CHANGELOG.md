@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Comments and highlights: in Fill and sign, Highlight, Note and Pen mark up any page by touch, mouse or keyboard (the pen by touch or mouse). They're saved as PDF comments that every PDF reader lists and shows, with what you typed in them; PDF/A files, booklets and posters have them drawn on (#218).
 - Compare two PDFs: More, Compare two PDFs lists every word taken out, put in or changed between an older and a newer version of a document, page by page, and marks each change on both versions' pages. It's compared on your device. A new Compare two PDFs page starts there (#217).
 - Compare two PDFs compares scans too: their pages are laid over each other as pictures, with each place that differs boxed, and Pictures does the same for any two PDFs. Save marked-up copy saves the newer version with each change as a PDF comment (#217).
 - Sign with a digital ID: in Export options, choose your .p12 or .pfx file and its password, and the PDF you export is digitally signed, so readers name you as its signer and show any later change. Your ID stays in the tab, never saved or sent. A new Digitally sign a PDF page starts there (#220).

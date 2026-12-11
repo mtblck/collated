@@ -8246,6 +8246,126 @@ for (const viewport of [
   }
 }
 
+// 82. Comments (#218, ADR 0056): in Fill and sign (opened from the fillable
+//     form task) at 375 and 390px by touch and 1280px by mouse, Highlight
+//     adds a highlight, Note one that's typed into, and Pen draws a stroke
+//     with one finger; Highlight, Note, Pen and the comment box are 44px by
+//     touch, nothing scrolls sideways and axe is clean. At 1280 the saved
+//     PDF has a Highlight, a Text note saying what was typed and an Ink
+//     comment, read back with pdf.js.
+for (const viewport of [
+  { width: 375, height: 812 },
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+]) {
+  const phone = viewport.width < 640
+  const size = `${String(viewport.width)}px`
+  const { context, page: p } = await open({ viewport, hasTouch: phone, isMobile: phone })
+  const tap = (locator) => (phone ? locator.tap() : locator.click())
+  await p.goto(`${URL_ROOT}?task=make-fillable-pdf`, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'quad-portrait.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]', { timeout: 30_000 })
+  await tap(p.locator('[data-fill-start]'))
+  const editor = p.getByRole('dialog', { name: /^Fill and sign/ })
+  await editor.waitFor()
+  await tap(editor.locator('[data-add-highlight]'))
+  await tap(editor.locator('[data-add-note]'))
+  const box = editor.locator('[data-comment-text]')
+  const focused = await box.evaluate((el) => el === document.activeElement)
+  check(focused, `a new note goes straight to what it says, ${size}`)
+  await box.fill('Call the landlord')
+  await tap(editor.locator('[data-pen-toggle]'))
+  const pressed = await editor.locator('[data-pen-toggle]').getAttribute('aria-pressed')
+  check(pressed === 'true', `Pen is pressed while it draws, ${size}`, String(pressed))
+  const stage = await editor.locator('[data-mark-stage]').boundingBox()
+  const from = { x: stage.x + stage.width * 0.25, y: stage.y + stage.height * 0.85 }
+  if (phone) {
+    const cdp = await context.newCDPSession(p)
+    const touch = (type, x, y) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      })
+    await touch('touchStart', from.x, from.y)
+    for (let i = 1; i <= 8; i++) await touch('touchMove', from.x + i * 12, from.y - (i % 2) * 6)
+    await touch('touchEnd')
+  } else {
+    await p.mouse.move(from.x, from.y)
+    await p.mouse.down()
+    for (let i = 1; i <= 8; i++) await p.mouse.move(from.x + i * 12, from.y - (i % 2) * 6)
+    await p.mouse.up()
+  }
+  // Chromium drops the next tap after a CDP touch gesture: click it.
+  await editor.locator('[data-pen-toggle]').click()
+  const kinds = await editor
+    .locator('svg[data-mark-kind]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-mark-kind')))
+  // The stage can change size once the note's box goes: compare in shares of it.
+  const ink = await editor.locator('svg[data-mark-kind="ink"]').first().boundingBox()
+  const now = await editor.locator('[data-mark-stage]').boundingBox()
+  const share = (b, s) => ({
+    x: (b.x + b.width / 2 - s.x) / s.width,
+    y: (b.y + b.height / 2 - s.y) / s.height,
+    width: b.width / s.width,
+  })
+  const drawn = share({ x: from.x, y: from.y - 6, width: 96, height: 6 }, stage)
+  const shown = ink && share(ink, now)
+  check(
+    ['highlight', 'note', 'ink'].every((k) => kinds.includes(k)) &&
+      shown !== null &&
+      Math.abs(shown.x - drawn.x) < 0.02 &&
+      Math.abs(shown.y - drawn.y) < 0.02 &&
+      Math.abs(shown.width - drawn.width) < 0.03,
+    `the highlight, the note and the pen stroke show where they were put, ${size}`,
+    JSON.stringify({ kinds, drawn, shown }),
+  )
+  if (phone) {
+    const heights = await editor
+      .locator('[data-add-highlight], [data-add-note], [data-pen-toggle]')
+      .evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)))
+    check(
+      heights.length === 3 && heights.every((h) => h >= 44),
+      `Highlight, Note and Pen are at least 44px tall by touch, ${size}`,
+      JSON.stringify(heights),
+    )
+    const wide = await p.evaluate(() => document.documentElement.scrollWidth)
+    check(wide <= viewport.width, `commenting doesn't scroll sideways, ${size}`, String(wide))
+  }
+  await p.screenshot({ path: join(shots, `comments-${size}.png`) })
+  await axe(p, `fill and sign with comments, ${size}`)
+  await tap(editor.getByRole('button', { name: 'Apply' }))
+  await editor.waitFor({ state: 'hidden' })
+  if (!phone) {
+    await tap(exportMenu(p))
+    const exportPanel = p.getByRole('dialog', { name: 'Export options' })
+    const [download] = await Promise.all([
+      p.waitForEvent('download', { timeout: 60_000 }),
+      tap(exportPanel.getByRole('button', { name: 'Export PDF' })),
+    ])
+    const path = join(mkdtempSync(join(tmpdir(), 'collated-verify-comments-')), 'comments.pdf')
+    await download.saveAs(path)
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const task = getDocument({ data: new Uint8Array(readFileSync(path)), verbosity: 0 })
+    const doc = await task.promise
+    const notes = (await (await doc.getPage(1)).getAnnotations()).map((a) => ({
+      kind: a.subtype,
+      says: a.contentsObj?.str ?? '',
+    }))
+    await task.destroy()
+    check(
+      JSON.stringify(notes) ===
+        JSON.stringify([
+          { kind: 'Highlight', says: '' },
+          { kind: 'Text', says: 'Call the landlord' },
+          { kind: 'Ink', says: '' },
+        ]),
+      'the saved PDF has the highlight, the note and the pen stroke as PDF comments',
+      JSON.stringify(notes),
+    )
+  }
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()
