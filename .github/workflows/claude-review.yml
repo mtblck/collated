@@ -21,8 +21,8 @@ concurrency:
 
 jobs:
   review:
-    # Manual runs, or non-draft PRs from this repo (never forks). Dependabot PRs
-    # get claude-dependabot.yml instead.
+    # Manual runs (the first step refuses forks), or non-draft PRs from this repo.
+    # Dependabot PRs get claude-dependabot.yml instead.
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.pull_request.draft == false &&
@@ -44,7 +44,19 @@ jobs:
     steps:
       - if: env.HAS_TOKEN != 'true'
         run: echo "::notice::CLAUDE_CODE_OAUTH_TOKEN is not set; skipping Claude review."
-      # Default branch first, so .claude/ (settings, hooks) comes from main, not the PR.
+      # Manual runs skip the check on the job above, so make it here, before any PR
+      # code is fetched: a failure stops every later step.
+      - if: env.HAS_TOKEN == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          [[ $PR =~ ^[0-9]+$ ]] || { echo "::error::Give the PR number, digits only."; exit 1; }
+          from=$(gh api "repos/$REPO/pulls/$PR" --jq '.head.repo.full_name')
+          if [ "$from" != "$REPO" ]; then
+            echo "::error::PR $PR comes from a fork, so it isn't reviewed here."; exit 1
+          fi
+      # Default branch first, so Claude's settings, hooks and instructions come from main, not the PR.
       - if: env.HAS_TOKEN == 'true'
         uses: actions/checkout@v7
         with:
@@ -53,11 +65,15 @@ jobs:
       # Then the PR's code, with full history for re-reviews and base-branch rules.
       - if: env.HAS_TOKEN == 'true'
         run: |
+          main=$(git rev-parse HEAD)
           git fetch --no-tags origin "+refs/pull/$PR/head:refs/remotes/pr/head"
-          if [ -d .claude ]; then cp -r .claude "$RUNNER_TEMP/repo-claude"; fi
           git checkout --detach pr/head
-          rm -rf .claude
-          if [ -d "$RUNNER_TEMP/repo-claude" ]; then cp -r "$RUNNER_TEMP/repo-claude" .claude; fi
+          # Every file Claude Code acts on when it starts. The action restores these
+          # itself on pull_request events, but not on manual runs.
+          for f in .claude .mcp.json .claude.json CLAUDE.md CLAUDE.local.md AGENTS.md .gitmodules .ripgreprc .husky; do
+            rm -rf -- "$f"
+            if git cat-file -e "$main:$f" 2> /dev/null; then git restore --source="$main" --worktree -- "$f"; fi
+          done
       # CI's coverage artifacts for the PR head, if CI makes them: waits up to 12 min
       # for the CI run, then hands the review --coverage. Nothing to wait for, no flag.
       - if: env.HAS_TOKEN == 'true'
