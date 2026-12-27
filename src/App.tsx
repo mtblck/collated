@@ -113,7 +113,7 @@ import {
 } from './export/exportPdf'
 import { madeWith, trackAll, trackOnce, type Action } from './lib/track'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
-import { listenForIncoming, type Incoming } from './lib/incoming'
+import { clearInbox, listenForIncoming, type Incoming } from './lib/incoming'
 import { sentLog } from './lib/sentLog'
 import { SentDialog } from './components/SentReport'
 import { LeakCheck } from './components/LeakCheck'
@@ -2161,6 +2161,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     reset(loadSettings(deps.storage, deps.locale))
     tooBig.current = false
     void deps.work.clear()
+    // Files shared or dropped that never made it in (#73, #185).
+    if ('caches' in window) void clearInbox(window.caches).catch(console.error)
     assetStore.clear()
     forgetPageThumbs()
     forgetPageWords()

@@ -7,6 +7,7 @@
  * The strategy itself is in routes.ts.
  */
 import {
+  AT_HEADER,
   INBOX_CACHE,
   NAME_HEADER,
   SHARE_PARAM,
@@ -147,6 +148,8 @@ const onDemand = async (request: Request) => {
 /** Files shared to Collated: kept in the inbox, then the app opens and takes them. */
 const share = async (request: Request) => {
   const id = crypto.randomUUID()
+  // When they came in, so files the app never takes are swept (lib/incoming.ts).
+  const at = String(Date.now())
   try {
     const form = await request.formData()
     const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0)
@@ -159,6 +162,7 @@ const share = async (request: Request) => {
             headers: {
               'Content-Type': file.type || 'application/octet-stream',
               [NAME_HEADER]: encodeURIComponent(file.name),
+              [AT_HEADER]: at,
             },
           }),
         ),

@@ -7,12 +7,12 @@
 import {
   AT_HEADER,
   DROP_PARAM,
-  DROP_TTL,
   INBOX_CACHE,
+  INBOX_TTL,
   NAME_HEADER,
   SHARE_PARAM,
   inInbox,
-  isDrop,
+  isInboxFile,
   type InboxKind,
 } from '../sw/routes'
 
@@ -53,33 +53,42 @@ export const takeShared = async (
     .filter((request) => inInbox(id, request.url, kind))
     .sort((a, b) => (a.url < b.url ? -1 : 1))
   const files: File[] = []
-  for (const key of keys) {
-    const response = await inbox.match(key)
-    if (!response) continue
-    const blob = await response.blob()
-    const name = response.headers.get(NAME_HEADER)
-    files.push(
-      new File([blob], name ? decodeURIComponent(name) : 'Shared file', { type: blob.type }),
-    )
+  try {
+    for (const key of keys) {
+      const response = await inbox.match(key)
+      if (!response) continue
+      const blob = await response.blob()
+      const name = response.headers.get(NAME_HEADER)
+      files.push(
+        new File([blob], name ? decodeURIComponent(name) : 'Shared file', { type: blob.type }),
+      )
+    }
+  } finally {
+    // Gone from the device even if reading one failed: they're never asked for again.
+    await Promise.all(keys.map((key) => inbox.delete(key)))
   }
-  await Promise.all(keys.map((key) => inbox.delete(key)))
   return files
 }
 
 /**
- * Deletes task-page drops (#185) left behind longer than DROP_TTL: a tab
- * closed between the page writing them and the app taking them. Newer ones
- * may be another tab's, on its way.
+ * Deletes shared and task-page files (#73, #185) left in the inbox longer
+ * than INBOX_TTL: a tab closed between them going in and the app taking
+ * them. Newer ones may be another tab's, on their way.
  */
-export const sweepDrops = async (storage: CacheStorage, now = Date.now()) => {
+export const sweepInbox = async (storage: CacheStorage, now = Date.now()) => {
   const inbox = await storage.open(INBOX_CACHE)
   const old: Request[] = []
   for (const key of await inbox.keys()) {
-    if (!isDrop(key.url)) continue
+    if (!isInboxFile(key.url)) continue
     const at = Number((await inbox.match(key))?.headers.get(AT_HEADER))
-    if (!(now - at < DROP_TTL)) old.push(key)
+    if (!(now - at < INBOX_TTL)) old.push(key)
   }
   await Promise.all(old.map((key) => inbox.delete(key)))
+}
+
+/** Start over: every file waiting in the inbox goes, whenever it came in. */
+export const clearInbox = async (storage: CacheStorage) => {
+  await storage.delete(INBOX_CACHE)
 }
 
 interface LaunchParams {
@@ -119,7 +128,7 @@ export const startIncoming = (win: Window = window) => {
   // After this visit's own files are out of the inbox.
   if ('caches' in win) {
     void Promise.allSettled(taking)
-      .then(() => sweepDrops(win.caches))
+      .then(() => sweepInbox(win.caches))
       .catch((error: unknown) => {
         console.error(error)
       })
