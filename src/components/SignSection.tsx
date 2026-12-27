@@ -1,4 +1,4 @@
-import { Suspense, lazy, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { SheetLayout } from '../core/geometry'
 import type { Asset, Mark, Page } from '../core/model'
 import type { NumberMark } from '../core/pageNumbers'
@@ -7,9 +7,7 @@ import type { WatermarkMark } from '../core/watermark'
 import { deviceSignatures } from '../state/signatureStore'
 import { Button } from './controls'
 import { SignIcon, TextIcon } from './Icons'
-
-// Loaded when first opened, with the signature pad it brings.
-const MarkEditor = lazy(() => import('./MarkEditor').then((m) => ({ default: m.MarkEditor })))
+import { MarkEditor } from './lazyEditors'
 
 /**
  * The Fill and sign part of a page's panel: opens the editor that puts
@@ -93,25 +91,23 @@ export const SignSection = ({
         )}
       </div>
       {editing && (
-        <Suspense fallback={null}>
-          <MarkEditor
-            title={`Fill and sign ${pageLabel}`}
-            sheet={sheet}
-            thumbUrls={thumbUrls}
-            {...(covers ? { covers } : {})}
-            watermark={watermark}
-            margins={margins}
-            initial={marks}
-            start={editing}
-            assets={assets}
-            store={deviceSignatures()}
-            onApply={onMarks}
-            onClose={() => {
-              setEditing(null)
-              button.current?.focus()
-            }}
-          />
-        </Suspense>
+        <MarkEditor
+          title={`Fill and sign ${pageLabel}`}
+          sheet={sheet}
+          thumbUrls={thumbUrls}
+          {...(covers ? { covers } : {})}
+          watermark={watermark}
+          margins={margins}
+          initial={marks}
+          start={editing}
+          assets={assets}
+          store={deviceSignatures()}
+          onApply={onMarks}
+          onClose={() => {
+            setEditing(null)
+            button.current?.focus()
+          }}
+        />
       )}
     </div>
   )

@@ -1,13 +1,4 @@
-import {
-  Suspense,
-  lazy,
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { Asset, Page, QuarterTurns, Settings, SheetKind, Slot } from './core/model'
 import {
@@ -46,6 +37,8 @@ import type { Skew } from './core/deskew'
 import { skewOf } from './lib/skew'
 import { looksBlank } from './lib/blank'
 import { useStable } from './hooks/useStable'
+import { ScanCamera } from './components/lazyEditors'
+import { preloadEditors, reportEditorFailuresTo } from './components/editorLoaders'
 import { useBlankPages } from './hooks/useBlankPages'
 import { paperInFrame, paperOf } from './lib/paper'
 import { pageOrientation } from './lib/orientation'
@@ -164,11 +157,6 @@ import {
 import { deviceWorkStore, type SavedSummary, type WorkStore } from './state/workStore'
 import { useDocument } from './state/useDocument'
 import type { DocState } from './core/model'
-
-// The camera loads when first opened (most visits never scan).
-const ScanCamera = lazy(() =>
-  import('./components/ScanCamera').then((m) => ({ default: m.ScanCamera })),
-)
 
 export interface AppDeps {
   importFile: (file: File, newId: () => string, options?: ImportOptions) => Promise<Imported>
@@ -620,6 +608,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [hasPages])
   useEffect(() => {
     if (hasPages) deps.prepareExport()
+    if (hasPages) preloadEditors()
   }, [deps, hasPages])
 
   useLayoutEffect(() => {
@@ -648,6 +637,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     // A problem outranks asking for support.
     setSupportNote(false)
   }, [])
+  useEffect(() => {
+    reportEditorFailuresTo(notify)
+  }, [notify])
 
   // Is there a document from last time to offer?
   useEffect(() => {
@@ -2828,21 +2820,19 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         }}
       />
       {scanning && (
-        <Suspense fallback={null}>
-          <ScanCamera
-            auto={scanAuto}
-            onAuto={(auto) => {
-              setScanAuto(auto)
-              saveScanAuto(deps.storage, auto)
-            }}
-            onShot={addShot}
-            onTakePhoto={takePhoto}
-            onClose={() => {
-              setScanning(false)
-            }}
-            findPaper={deps.paperInFrame}
-          />
-        </Suspense>
+        <ScanCamera
+          auto={scanAuto}
+          onAuto={(auto) => {
+            setScanAuto(auto)
+            saveScanAuto(deps.storage, auto)
+          }}
+          onShot={addShot}
+          onTakePhoto={takePhoto}
+          onClose={() => {
+            setScanning(false)
+          }}
+          findPaper={deps.paperInFrame}
+        />
       )}
       <p id="status" className="sr-only" role="status" aria-live="polite">
         {status}
