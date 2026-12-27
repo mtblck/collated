@@ -101,6 +101,9 @@ const PageCard = memo(function PageCard({
   const name = pageName(page, assets)
   const n = pageNumber(index)
   const section = sectionTitle(page)
+  // A PDF page with fields of its own (#216): badged, as its Fill in the form
+  // is otherwise out of sight on a phone, in the page tools sheet.
+  const form = picturesOf(page).some((slot) => assets[slot.assetId]?.form)
 
   const reveal =
     'opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100'
@@ -109,7 +112,7 @@ const PageCard = memo(function PageCard({
     <li
       ref={ref}
       className={cx(
-        'group relative -m-3 flex min-w-0 flex-col p-3 transition-opacity [contain-intrinsic-size:auto_14.5rem] [content-visibility:auto] sm:[contain-intrinsic-size:auto_18rem]',
+        'group relative -m-3 flex min-w-0 flex-col p-3 transition-opacity [contain-intrinsic-size:auto_14.5rem] [content-visibility:auto] sm:[contain-intrinsic-size:auto_18rem] [@media(hover:none)]:[contain-intrinsic-size:auto_17.25rem] sm:[@media(hover:none)]:[contain-intrinsic-size:auto_20.75rem]',
         isDragging && 'z-10 opacity-90',
         carried && 'opacity-40',
       )}
@@ -117,7 +120,9 @@ const PageCard = memo(function PageCard({
     >
       <div
         className={cx(
-          'relative rounded-2xl p-3 transition-colors hover:bg-ink/[0.04]',
+          // Where the page actions always show (touch), they sit below the
+          // thumbnail, not over a quarter of it.
+          'relative rounded-2xl p-3 transition-colors hover:bg-ink/[0.04] [@media(hover:none)]:pb-14',
           dropTarget &&
             'bg-accent-dim outline-2 -outline-offset-2 outline-accent outline-dashed hover:bg-accent-dim',
         )}
@@ -133,7 +138,7 @@ const PageCard = memo(function PageCard({
             ? { 'aria-pressed': selected }
             : { 'aria-current': selected ? 'true' : undefined })}
           data-page-select
-          aria-label={`Page ${index + 1}: ${name}${section ? `, starts section ${section}` : ''}${page.marks?.some((m) => m.kind === 'signature' && m.assetId in assets) ? ', signed' : marks.some((m) => m.kind !== 'field' && m.kind !== 'comment') ? ', filled in' : marks.some((m) => m.kind === 'field') ? ', has form fields' : marks.length ? ', has comments' : ''}${blank ? ', looks blank' : ''}`}
+          aria-label={`Page ${index + 1}: ${name}${section ? `, starts section ${section}` : ''}${page.marks?.some((m) => m.kind === 'signature' && m.assetId in assets) ? ', signed' : marks.some((m) => m.kind !== 'field' && m.kind !== 'comment') ? ', filled in' : marks.some((m) => m.kind === 'field') ? ', has form fields' : marks.length ? ', has comments' : ''}${form && !marks.some((m) => m.kind === 'field') ? ', has a form to fill in' : ''}${blank ? ', looks blank' : ''}`}
           onClick={(event) => {
             const mode = pickModeOf(event)
             onSelect(page.id, selecting && mode === 'only' ? 'toggle' : mode)
@@ -166,12 +171,14 @@ const PageCard = memo(function PageCard({
             <span className="truncate">{section}</span>
           </span>
         )}
-        {blank && (
+        {(blank || form) && (
           <span
-            className="label pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-paper px-2 py-1 text-ink-muted shadow-panel"
+            // On touch, on the thumbnail's corner, clear of the actions below it.
+            className="label pointer-events-none absolute bottom-2.5 left-2.5 rounded-full bg-paper px-2 py-1 text-ink-muted shadow-panel [@media(hover:none)]:bottom-[3.75rem]"
             aria-hidden="true"
+            data-page-badge
           >
-            Looks blank
+            {blank ? 'Looks blank' : 'Form'}
           </span>
         )}
         {selecting && (

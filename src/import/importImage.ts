@@ -96,7 +96,12 @@ const decode = async (file: Blob, kind: SniffedType): Promise<ImageBitmap> => {
         throw new ImportError('This HEIC photo couldn’t be read. Try exporting it as JPEG.')
       }
     }
-    throw new ImportError('Not an image this browser can read.')
+    if (kind !== 'other') {
+      throw new ImportError('This image couldn’t be read. It may be damaged; try saving it again.')
+    }
+    throw new ImportError(
+      'Not an image or PDF this browser can read. Collated takes photos and scans (JPG, PNG, HEIC, TIFF and the like) and PDFs; save it as one of those and add it again.',
+    )
   }
 }
 
