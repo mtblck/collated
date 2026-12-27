@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createRequire } from 'node:module'
-import { LICENSE_FILES, TESSERACT_CORE_LICENSES } from '../licenses'
+import { LICENSE_FILES, NOTICE_PACKAGES, TESSERACT_CORE_LICENSES, noticeName } from '../licenses'
 
 describe('shipped licence texts', () => {
   it('resolve to the upstream texts', () => {
@@ -37,6 +37,67 @@ describe('shipped licence texts', () => {
     // Every vendored file is listed in the README.
     for (const name of TESSERACT_CORE_LICENSES.filter((n) => n !== 'README.md')) {
       expect(text('README.md')).toContain(`\`${name}\``)
+    }
+  })
+})
+
+describe('notices for the bundled libraries', () => {
+  it('ship each one’s own licence text', () => {
+    for (const [pkg] of NOTICE_PACKAGES) {
+      const text = readFileSync(LICENSE_FILES[noticeName(pkg)] ?? '', 'utf8')
+      expect(text, pkg).toMatch(/Permission (is hereby granted|to use, copy)/)
+    }
+    expect(readFileSync(LICENSE_FILES['geist-OFL.txt'] ?? '', 'utf8')).toContain('Vercel')
+    expect(readFileSync(LICENSE_FILES['dancing-script-OFL.txt'] ?? '', 'utf8')).toContain(
+      'SIL OPEN FONT LICENSE Version 1.1',
+    )
+  })
+
+  it('cover every runtime package, the ones pulled in by others too', () => {
+    const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8')) as {
+      packages: Record<string, { dev?: boolean }>
+    }
+    const runtime = new Set(
+      Object.entries(packages)
+        .filter(([path, entry]) => path !== '' && entry.dev !== true)
+        .map(([path]) => path.replace(/^.*node_modules\//, '')),
+    )
+    // Shipped under a notice of their own in LICENSE_FILES, or in the OCR
+    // worker's notices (tesseract-core/README.md).
+    const elsewhere = [
+      'asn1js',
+      'bytestreamjs',
+      'pkijs',
+      '@noble/hashes',
+      '@peculiar/utils',
+      'libheif-js',
+      'pdfjs-dist',
+      'tesseract.js',
+      'tesseract.js-core',
+      'utif2',
+      'pako',
+      'idb-keyval',
+      'wasm-feature-detect',
+      'zlibjs',
+      'bmp-js',
+      'is-url',
+    ]
+    // Never in the browser: Node-only optional dependencies of pdf.js and tesseract.js.
+    const nodeOnly = [
+      '@napi-rs/canvas',
+      'node-fetch',
+      'whatwg-url',
+      'tr46',
+      'webidl-conversions',
+      'opencollective-postinstall',
+    ]
+    for (const pkg of runtime) {
+      if (pkg.startsWith('@tesseract.js-data/')) continue
+      if (elsewhere.includes(pkg) || nodeOnly.includes(pkg)) continue
+      expect(
+        NOTICE_PACKAGES.some(([p]) => p === pkg),
+        pkg,
+      ).toBe(true)
     }
   })
 })

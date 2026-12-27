@@ -39,11 +39,16 @@ Your files never leave your device. Images are decoded, edited and assembled int
 ### Advanced
 
 - **Scanning:** a live camera scan that finds the page and shoots on its own, auto-crop for every photo, interleaved fronts and backs for two-sided scans, blank-page removal, and auto-rotate by reading the text.
-- **Fill and sign:** draw, type or photograph a signature, and keep it on the device if you like. Add text, dates, ticks and crosses to forms that have no fields.
-- **Privacy and security:** real redaction that removes what's under the box, a watermark that can be burned in, AES-256 passwords, and opening password-protected PDFs.
+- **Fill and sign:** draw, type or photograph a signature, and keep it on the device if you like. Add text, dates, ticks and crosses, rubber stamps and pictures to any page.
+- **Forms:** fill in a PDF's own form fields, keep them fillable, or draw new fields for others to fill in.
+- **Digital signatures:** check the signatures and timestamps a PDF carries, and sign with your own digital ID (.p12/.pfx), all on the device.
+- **Comments:** highlight, add notes and draw with a pen, as real PDF comments, and keep the comments a PDF already has.
+- **Compare two PDFs:** every word changed between two versions, marked on both, or a picture comparison for scans, and a marked-up copy to save.
+- **Convert:** PDF to Word, Excel or plain text, with headings, lists and tables worked out on the device.
+- **Privacy and security:** real redaction that removes what's under the box, a check for words a black-out left readable, a report of the hidden data your files carry, a watermark that can be burned in, AES-256 passwords, opening password-protected PDFs, and a report of everything the page has sent.
 - **Searchable text (OCR):** 31 languages, including Arabic, Hebrew, Chinese, Japanese and Korean, recognised on the device.
 - **Layout:** 2 or 4 pages per sheet, ID card front and back at real size, and booklet and poster printing with cut marks.
-- **Document structure:** bookmarks by section or one per imported file, splitting into several PDFs by range or every N pages, exporting only selected pages, a file size limit, and shrinking existing PDFs.
+- **Document structure:** headers, footers, page numbers and Bates numbers, bookmarks by section or one per imported file, splitting into several PDFs by range or every N pages, exporting only selected pages, a file size limit, and shrinking existing PDFs.
 - **Archiving:** PDF/A-2b output, checked with veraPDF.
 - **Install as an app:** works offline, appears in the share sheet, and opens PDFs and images from the desktop.
 
@@ -57,7 +62,7 @@ Jumping straight to one job? There are task pages for [JPG to PDF](https://colla
 ## Limits
 
 - Images up to 100 megapixels, and PDFs and TIFFs up to 500 pages each. Larger files are refused with a message.
-- PDF pages come in as they look: filled-in form fields, stamps and highlights are drawn onto the page, and the form data, comments, attachments and scripts behind them are left out. Collated doesn't keep fillable forms fillable or edit the text already on a page; Fill and sign adds text on top.
+- PDF pages come in as they look: form fields, stamps and comments are drawn onto the page unless you tick Keep the form fillable or Keep comments in Export, and attachments and scripts are always left out. Collated doesn't edit the text already on a page; Fill and sign adds text on top.
 - Searchable text covers the 31 languages listed in the app, and reads each page as an image, so its accuracy depends on the scan.
 
 ## Development

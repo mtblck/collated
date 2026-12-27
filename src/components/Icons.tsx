@@ -245,14 +245,6 @@ export const CheckIcon = (p: P) => (
   </Icon>
 )
 
-/** Two pictures on one sheet (#76). */
-export const CombineIcon = (p: P) => (
-  <Icon {...p}>
-    <path d="M4.5 2.5h11v15h-11z" />
-    <path d="M7 5h6v4H7zM7 11h6v4H7z" />
-  </Icon>
-)
-
 /** A sheet coming apart into its pictures (#76). */
 export const SplitIcon = (p: P) => (
   <Icon {...p}>
