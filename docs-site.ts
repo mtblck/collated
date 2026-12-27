@@ -9,7 +9,6 @@ import {
   CHECK_URL,
   COMPARE_URL,
   DOCS_URL,
-  FOOTER,
   ORIGIN,
   PRIVACY_URL,
   SHARE_IMAGE,
@@ -18,7 +17,7 @@ import {
   TOOLS_URL,
 } from './src/components/links'
 import { HEADER_RULE, HEADER_STICKY, THEME_COLOR } from './src/components/brand'
-import { LandingShell, ProofStrip, SiteRow } from './src/components/Chrome'
+import { Footer, LandingShell, ProofStrip, Sheets, SiteRow } from './src/components/Chrome'
 import {
   TASKS,
   TOOL_GROUPS,
@@ -142,18 +141,8 @@ export const shareTags = ({
     )
     .join('\n    ')
 
-const footerHtml = () =>
-  FOOTER.map(
-    (column) =>
-      `<div><p class="label mb-3 text-ink-faint">${escape(column.title)}</p><ul class="flex flex-col gap-1">${column.links
-        .map(
-          (link) =>
-            `<li><a class="inline-block py-1 text-sm text-ink-muted hover:text-ink" href="${link.href}"${link.external ? ' rel="noopener noreferrer"' : ''}>${escape(link.label)}</a></li>`,
-        )
-        .join('')}</ul></div>`,
-  ).join('')
-
-const FOOTER_GRID = 'mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-4'
+/** The landing view's footer, the same markup on every static page. */
+const FOOTER_HTML = renderToStaticMarkup(createElement(Footer))
 
 const BUTTON =
   'inline-flex items-center rounded-full bg-accent font-medium text-on-accent hover:bg-[color-mix(in_oklab,var(--c-accent),var(--c-ink)_14%)]'
@@ -337,9 +326,7 @@ export const renderPage = (
       <nav aria-label="Docs" class="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:self-start lg:overflow-y-auto">${nav}</nav>
       <main id="main" class="doc min-w-0">${body}</main>
     </div>
-    <footer class="border-t border-rule">
-      <div class="${FOOTER_GRID}">${footerHtml()}</div>
-    </footer>
+    ${FOOTER_HTML}
   </body>
 </html>
 `
@@ -442,9 +429,7 @@ export const renderTaskPage = (
         <ul class="flex flex-wrap gap-2">${others}</ul>
       </nav>
     </main>
-    <footer class="border-t border-rule">
-      <div class="${FOOTER_GRID}">${footerHtml()}</div>
-    </footer>
+    ${FOOTER_HTML}
   </body>
 </html>
 `
@@ -511,9 +496,7 @@ export const renderToolsPage = (css: string, fonts: readonly string[] = []): Ren
       <p data-tool-none hidden class="text-ink-muted">Try other words, or <a class="underline" href="${DOCS_URL}">look in the guide</a>: some jobs are a setting rather than a tool of their own.</p>
       <p class="max-w-2xl text-sm leading-relaxed text-ink-muted">Can’t find what you need? See <a class="py-[0.1875rem] underline" href="${COMPARE_URL}#what-collated-doesnt-do-yet">what Collated doesn’t do yet</a>, and how it compares with the upload sites.</p>
     </main>
-    <footer class="border-t border-rule">
-      <div class="${FOOTER_GRID}">${footerHtml()}</div>
-    </footer>
+    ${FOOTER_HTML}
   </body>
 </html>
 `
@@ -560,33 +543,16 @@ export const renderNotFound = (css: string, fonts: readonly string[] = []): stri
       </nav>
       <p class="text-ink-muted">How everything works is in the <a class="py-[0.1875rem] underline" href="${DOCS_URL}">guide</a>.</p>
     </main>
-    <footer class="border-t border-rule">
-      <div class="${FOOTER_GRID}">${footerHtml()}</div>
-    </footer>
+    ${FOOTER_HTML}
   </body>
 </html>
 `
 }
 
 /** The drop zone's drawing: three sheets, as on the landing view (Chrome.tsx). */
-const sheet = (place: string, lines: number) =>
-  `<div class="sheet absolute flex flex-col gap-[6%] overflow-hidden p-[11%] ${place}">${[
-    'w-[92%]',
-    'w-full',
-    'w-[86%]',
-    'w-[97%]',
-    'w-[74%]',
-    'w-full',
-    'w-[90%]',
-    'w-[95%]',
-    'w-[62%]',
-    'w-full',
-    'w-[88%]',
-  ]
-    .slice(0, lines)
-    .map((w) => `<span class="h-[3%] min-h-1 rounded-full bg-[#2a2c31]/55 ${w}"></span>`)
-    .join('')}</div>`
-const SHEETS = `<div class="relative h-32 w-48 sm:h-52 sm:w-72" aria-hidden="true">${sheet('top-4 left-3 aspect-[17/22] h-[82%] -rotate-[9deg]', 11)}${sheet('top-6 right-2 aspect-[17/22] h-[82%] rotate-[8deg]', 8)}${sheet('top-0 left-1/2 aspect-[17/22] h-[92%] -translate-x-1/2', 11)}</div>`
+const SHEETS = renderToStaticMarkup(
+  createElement(Sheets, { className: 'h-32 w-48 sm:h-52 sm:w-72' }),
+)
 
 /** Every public page, for search engines: the app, All tools, the task pages and the docs. */
 export const sitemap = () => {

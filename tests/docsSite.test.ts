@@ -593,3 +593,30 @@ describe('site pages on phones (#184)', () => {
     expect(cut).toMatch(/word…$/)
   })
 })
+
+describe('footer on every page', () => {
+  const pages = [
+    ...PAGES.map((page) => ({ name: page.source, html: renderPage(page, '/x.css').html })),
+    ...TASKS.map((task) => ({ name: task.slug, html: renderTaskPage(task, '/x.css').html })),
+    { name: 'All tools', html: renderToolsPage('/x.css').html },
+    { name: '404', html: renderNotFound('/x.css') },
+  ]
+  const footerOf = (html: string) => /<footer\b[\s\S]*<\/footer>/.exec(html)?.[0] ?? ''
+
+  it('is the landing view’s footer, word for word', () => {
+    const app = footerOf(prerenderHome(readFileSync(join(docs, '..', 'index.html'), 'utf8')))
+    expect(app).not.toBe('')
+    for (const { name, html } of pages) expect(footerOf(html), name).toBe(app)
+  })
+
+  it('opens other sites in a new tab and says so', () => {
+    const footer = footerOf(pages[0]?.html ?? '')
+    const external = FOOTER.flatMap((column) => column.links).filter((link) => link.external)
+    expect(external.length).toBeGreaterThan(0)
+    for (const link of external) {
+      expect(footer).toContain(
+        `href="${link.href}" target="_blank" rel="noopener noreferrer">${link.label}<span class="sr-only"> (opens in a new tab)</span>`,
+      )
+    }
+  })
+})
