@@ -4,12 +4,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { asset } from '../tests/helpers'
 import { App, type AppDeps } from './App'
 import { ImportError } from './import/importFile'
+import { ExportCancelled } from './export/exportPdf'
 import { createWorkStore, memoryBackend } from './state/workStore'
 import type { Incoming } from './lib/incoming'
 import type { OutlineItem } from './core/outline'
 import { TASKS } from './components/tasks'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { LandingShell } from './components/Chrome'
+import { BRIEF_MS, LandingShell } from './components/Chrome'
 import { PHONE } from './hooks/useMediaQuery'
 
 // Counts (lib/track) are checked by what the app asks to count; peepless itself sends nothing off the live site.
@@ -494,7 +495,7 @@ describe('App', () => {
       // The header keeps setup, undo, redo and More; the dock adding and export.
       const top = screen.getByRole('toolbar', { name: 'Document' })
       expect(within(top).getByRole('button', { name: /^Page setup/ })).toBeInTheDocument()
-      expect(within(top).getByRole('button', { name: /^Undo/ })).toBeInTheDocument()
+      expect(within(top).getByRole('button', { name: /^Undo \(/ })).toBeInTheDocument()
       expect(within(top).queryByRole('button', { name: /^Export · / })).not.toBeInTheDocument()
       const dock = screen.getByRole('toolbar', { name: 'Add and export' })
       expect(within(dock).getByRole('button', { name: 'Add pages' })).toBeInTheDocument()
@@ -545,7 +546,7 @@ describe('App', () => {
       await user.click(within(sheet).getByRole('button', { name: 'Remove' }))
       expect(screen.queryByRole('dialog', { name: 'Selected page' })).not.toBeInTheDocument()
       // Undo brings the page back, not the sheet.
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(pageLabels()).toEqual(['Page 1: a.jpg', 'Page 2: b.jpg'])
       expect(screen.queryByRole('dialog', { name: 'Selected page' })).not.toBeInTheDocument()
       // It follows Duplicate to the copy, and closes when the copy goes.
@@ -585,10 +586,34 @@ describe('App', () => {
     await upload('a.jpg', 'b.jpg')
     await user.click(await screen.findByRole('button', { name: 'Remove page 1' }))
     expect(pageLabels()).toEqual(['Page 1: b.jpg'])
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
     expect(pageLabels()).toEqual(['Page 1: a.jpg', 'Page 2: b.jpg'])
     await user.click(screen.getByRole('button', { name: /^Redo/ }))
     expect(pageLabels()).toEqual(['Page 1: b.jpg'])
+  })
+
+  it('says so on screen when a page is removed, with an Undo that brings it back', async () => {
+    const { user, upload } = setup()
+    await upload('a.jpg', 'b.jpg', 'c.jpg')
+    await user.click(await screen.findByRole('button', { name: 'Remove page 1' }))
+    // Not an alert: the status line has said it.
+    expect(screen.getByText('Removed page 1.')).not.toHaveAttribute('role', 'alert')
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(pageLabels()).toEqual(['Page 1: a.jpg', 'Page 2: b.jpg', 'Page 3: c.jpg'])
+    expect(screen.queryByText('Removed page 1.')).toBeNull()
+  })
+
+  it('takes the Undo notice down after any other change, so it never undoes that', async () => {
+    const { user, upload } = setup()
+    await upload('a.jpg', 'b.jpg', 'c.jpg')
+    await user.click(await screen.findByRole('button', { name: 'Remove page 1' }))
+    expect(screen.getByText('Removed page 1.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Remove page 1' }))
+    // The newest removal has its own notice; the first one's is gone.
+    expect(screen.getByText('Removed page 1.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Rotate page 1 right/ }))
+    expect(screen.queryByText('Removed page 1.')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull()
   })
 
   describe('keep work across a reload (#74)', () => {
@@ -634,11 +659,11 @@ describe('App', () => {
       expect(await screen.findByRole('list', { name: /pages?$/ })).toBeInTheDocument()
       expect(pageLabels()).toEqual(['Page 1: b.jpg'])
       expect(status()).toHaveTextContent('Restored 1 page.')
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(pageLabels()).toEqual(['Page 1: a.jpg', 'Page 2: b.jpg'])
     })
 
-    it('Discard deletes the saved copy', async () => {
+    it('Discard deletes the saved copy once its Undo has gone', async () => {
       const { backend, visit } = device()
       await visit().upload('a.jpg')
       await saved(backend)
@@ -646,8 +671,59 @@ describe('App', () => {
       const { user } = visit()
       await user.click(await screen.findByRole('button', { name: 'Discard' }))
       expect(screen.queryByRole('region', { name: /Restore/ })).toBeNull()
-      expect(await backend.getDoc()).toBeUndefined()
+      // Still there behind the notice's Undo, which brings the offer back.
+      expect(await backend.getDoc()).toBeDefined()
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      // Focus goes to Restore, as the Discard button it came from had gone.
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Restore' })).toHaveFocus()
+      })
+      await user.click(await screen.findByRole('button', { name: 'Discard' }))
+      expect(screen.getByText('Discarded the saved document.')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+      await waitFor(async () => {
+        expect(await backend.getDoc()).toBeUndefined()
+      })
       expect(backend.bytes.size).toBe(0)
+    })
+
+    it('Discard stands when its notice goes by itself', async () => {
+      const { backend, visit } = device()
+      await visit().upload('a.jpg')
+      await saved(backend)
+      reload()
+      visit()
+      const discard = await screen.findByRole('button', { name: 'Discard' })
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        fireEvent.click(discard)
+        act(() => {
+          vi.advanceTimersByTime(BRIEF_MS + 100)
+        })
+      } finally {
+        vi.useRealTimers()
+      }
+      expect(screen.queryByText('Discarded the saved document.')).toBeNull()
+      await waitFor(async () => {
+        expect(await backend.getDoc()).toBeUndefined()
+      })
+    })
+
+    it('Discard stands when the page is left, or its notice is pushed out', async () => {
+      const { backend, visit } = device()
+      await visit().upload('a.jpg')
+      await saved(backend)
+      reload()
+      const { user } = visit()
+      await user.click(await screen.findByRole('button', { name: 'Discard' }))
+      act(() => {
+        window.dispatchEvent(new Event('pagehide'))
+      })
+      // Taken down with it, so no Undo is offered for a copy that's gone.
+      expect(screen.queryByText('Discarded the saved document.')).toBeNull()
+      await waitFor(async () => {
+        expect(await backend.getDoc()).toBeUndefined()
+      })
     })
 
     describe('files shared to Collated or opened with it (#73)', () => {
@@ -973,10 +1049,10 @@ describe('App', () => {
       expect(pageLabels()).toEqual(['Page 1: a.jpg', 'Page 2: b.jpg'])
       expect(status()).toHaveTextContent('Removed 2 blank pages. Undo to bring them back.')
       expect(screen.queryByText(/look blank/)).toBeNull()
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(pageLabels()).toHaveLength(4)
       expect(screen.getByRole('button', { name: 'Remove 2 blank pages' })).toBeInTheDocument()
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(screen.queryByRole('list', { name: /pages?$/ })).toBeNull()
     })
 
@@ -1037,8 +1113,8 @@ describe('App', () => {
       expect(await screen.findByLabelText('Password to open')).toHaveValue('')
       expect(screen.getByLabelText('Title & filename')).toHaveValue('')
       expect(screen.getByRole('radio', { name: 'mm', hidden: true })).toBeChecked()
-      expect(screen.getByRole('button', { name: /^Undo/ })).toBeEnabled()
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      expect(screen.getByRole('button', { name: /^Undo \(/ })).toBeEnabled()
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       // One undo empties it: the old document isn't underneath.
       expect(screen.queryByRole('list', { name: /pages?$/ })).toBeNull()
     })
@@ -1125,7 +1201,7 @@ describe('App', () => {
     await user.click(screen.getByText('Author, subject and keywords'))
     expect(fold()).not.toHaveAttribute('open')
     await user.click(exportMenu()) // closes it
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
     expect(screen.getByLabelText('Author')).toHaveValue('')
     await user.click(screen.getByRole('button', { name: /^Redo/ }))
     expect(screen.getByLabelText('Author')).toHaveValue('Jordan')
@@ -1191,9 +1267,9 @@ describe('App', () => {
       )
     })
     // One undo returns every page to where the batch started.
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
     expect(panel.getByText('-2.5°')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
     expect(panel.getByText('0.0°')).toBeInTheDocument()
   })
 
@@ -1264,7 +1340,7 @@ describe('App', () => {
       [...document.querySelectorAll<HTMLImageElement>('[data-page-id] img')].map((i) => i.src)
     const filled = thumbs()
     expect(filled.length).toBeGreaterThanOrEqual(3)
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
     expect(thumbs()).not.toEqual(filled)
   })
 
@@ -1304,7 +1380,7 @@ describe('App', () => {
     expect(document.querySelectorAll('[data-redactions] polygon').length).toBeGreaterThan(0)
     // Reset leaves it; undo takes it away.
     expect(panel.getByRole('button', { name: 'Reset' })).toHaveAttribute('aria-disabled', 'true')
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
     expect(panel.getByRole('button', { name: 'Black out part of the page…' })).toBeInTheDocument()
     expect(document.querySelector('[data-redactions]')).toBeNull()
   })
@@ -1377,7 +1453,7 @@ describe('App', () => {
     expect(panel.getByRole('button', { name: 'Crop to the page…' })).toBeInTheDocument()
 
     // One undo takes every auto-crop back; the hand crop stays.
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
     await user.click(screen.getByRole('button', { name: 'Page 1: paper-1.jpg' }))
     expect(panel.getByRole('button', { name: 'Crop to the page…' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Page 4: paper-3.jpg' }))
@@ -1483,6 +1559,37 @@ describe('App', () => {
     expect(panel.getByText('215.9 mm × 279.4 mm')).toBeInTheDocument()
   })
 
+  it('cancels a long export from Export options, saving nothing', async () => {
+    let signal: AbortSignal | undefined
+    const exportPdf = vi.fn<AppDeps['exportPdf']>(
+      (_doc, _progress, options) =>
+        new Promise((_, reject) => {
+          signal = options?.signal
+          signal?.addEventListener('abort', () => {
+            reject(new ExportCancelled())
+          })
+        }),
+    )
+    const { user, deps, upload } = setup({ exportPdf })
+    await upload('a.jpg')
+    await user.click(await findExportMenu())
+    await user.click(exportButton())
+    await waitFor(() => {
+      expect(exportPdf).toHaveBeenCalled()
+    })
+    // The button shows the progress now; it still opens the options.
+    await user.click(screen.getByRole('button', { name: /^Building.*, options$/ }))
+    await user.click(screen.getByRole('button', { name: 'Cancel export' }))
+    expect(signal?.aborted).toBe(true)
+    await waitFor(() => {
+      expect(status()).toHaveTextContent('Export cancelled. Nothing was saved.')
+    })
+    expect(deps.download).not.toHaveBeenCalled()
+    // Not reported as a failure.
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(exportMenu()).toHaveAccessibleName('Export · 1 page, options')
+  })
+
   it('exports with the current document and names the file from the title', async () => {
     const exportPdf = vi.fn<AppDeps['exportPdf']>(() =>
       Promise.resolve({
@@ -1491,7 +1598,9 @@ describe('App', () => {
         fits: true,
       }),
     )
-    const { user, deps, upload } = setup({ exportPdf })
+    const { user, deps, store, upload } = setup({ exportPdf })
+    // No support note, which would show in the notice's place.
+    store.set('collated:support-prompt', 'off')
     await upload('a.jpg')
     await user.click(await findExportMenu())
     await user.type(screen.getByLabelText('Title & filename'), 'Lease 2026')
@@ -1507,6 +1616,8 @@ describe('App', () => {
     expect(counted.trackOnce).toHaveBeenCalledWith('files_added')
     expect(counted.trackAll).toHaveBeenLastCalledWith(['exported'])
     expect(status()).toHaveTextContent('Saved Lease-2026.pdf (4 B, original images).')
+    // And on screen, for anyone who doesn't hear the status line.
+    expect(screen.getByText('Saved Lease-2026.pdf (4 B).')).toBeInTheDocument()
   })
 
   it('lowers the estimate when a smaller quality is chosen, and remembers it', async () => {
@@ -1618,7 +1729,10 @@ describe('App', () => {
     await waitFor(() => {
       expect(exportPdf).toHaveBeenCalled()
     })
-    expect(exportPdf.mock.calls[0]?.[2]).toEqual({ password: 'hunter2' })
+    expect(exportPdf.mock.calls[0]?.[2]).toEqual({
+      password: 'hunter2',
+      signal: expect.any(AbortSignal) as unknown,
+    })
     expect(status()).toHaveTextContent('password-protected')
     expect(JSON.stringify([...store.values()])).not.toContain('hunter2')
   })
@@ -1643,7 +1757,7 @@ describe('App', () => {
       expect(exportPdf).toHaveBeenCalled()
     })
     expect(exportPdf.mock.calls[0]?.[0].settings.pdfa).toBe(true)
-    expect(exportPdf.mock.calls[0]?.[2]).toEqual({})
+    expect(exportPdf.mock.calls[0]?.[2]).toEqual({ signal: expect.any(AbortSignal) as unknown })
     expect(status()).toHaveTextContent('PDF/A')
     expect(status()).not.toHaveTextContent('password-protected')
     // Off again, the password is back in use.
@@ -1687,7 +1801,7 @@ describe('App', () => {
     expect(said()).toEqual(['Page 1 of 2', 'ABC000001', 'Page 2 of 2', 'ABC000002'])
     // Typed in one field, undone in one step.
     await user.click(exportMenu())
-    await user.click(screen.getByRole('button', { name: /^Undo/ }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
     expect(said()).toEqual(['Page 1 of 2', '000001', 'Page 2 of 2', '000002'])
   })
 
@@ -1703,7 +1817,7 @@ describe('App', () => {
     await user.type(screen.getByLabelText('Text'), 'Copy for Acme')
     expect(stamped()).toBe(2)
     // Typing is one undo step.
-    await user.click(screen.getByRole('button', { name: /^Undo/, hidden: true }))
+    await user.click(screen.getByRole('button', { name: /^Undo \(/, hidden: true }))
     expect(pages.querySelector('[data-watermark]')).toBeNull()
     await user.click(screen.getByRole('button', { name: /^Redo/, hidden: true }))
     expect(stamped()).toBe(2)
@@ -2024,13 +2138,13 @@ describe('App', () => {
       expect(card(1)).toHaveFocus()
       expect(card(1)).toHaveAttribute('aria-current', 'true')
 
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(status()).toHaveTextContent('Undone: removed 2 pages.')
       expect(pageLabels()).toEqual(['Page 1: a.jpg', 'Page 2: b.jpg', 'Page 3: c.jpg'])
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(status()).toHaveTextContent('Undone: edited 2 pages.')
-      expect(screen.getByRole('button', { name: /^Undo/ })).toBeEnabled()
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      expect(screen.getByRole('button', { name: /^Undo \(/ })).toBeEnabled()
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       // Back past the import: one step each.
       expect(screen.queryByRole('list', { name: /pages?$/ })).not.toBeInTheDocument()
     })
@@ -2133,10 +2247,10 @@ describe('App', () => {
         panel().getByRole('heading', { level: 2, name: '2 pages selected' }),
       ).toBeInTheDocument()
 
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(status()).toHaveTextContent('Undone: split page 1.')
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(status()).toHaveTextContent('Undone: combined 2 pages.')
       expect(pageLabels()).toEqual(['Page 1: front.jpg', 'Page 2: back.jpg', 'Page 3: c.jpg'])
     })
@@ -2173,7 +2287,7 @@ describe('App', () => {
       expect(card(2)).toHaveAttribute('aria-current', 'true')
       await user.click(panel().getByRole('button', { name: 'Remove' }))
       expect(pageLabels()).toEqual(['Page 1: 2 per page: a.jpg, b.jpg'])
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(status()).toHaveTextContent('Undone: removed page 2.')
     })
 
@@ -2596,7 +2710,7 @@ describe('App', () => {
       // Pictures kept as they are (compressed once, as images); no lock, limit or text.
       expect(doc?.settings.quality).toBe('original')
       expect(doc?.settings.maxBytes).toBeNull()
-      expect(options).toBeUndefined()
+      expect(options).toEqual({ signal: expect.any(AbortSignal) as unknown })
       expect(images.pdfToImages).toHaveBeenCalledWith(
         expect.any(Blob),
         { format: 'jpg', dpi: 300, quality: 0.92 },
@@ -2756,6 +2870,39 @@ describe('App', () => {
       expect(status()).toHaveTextContent('Saved Notes.txt (6 B).')
     })
 
+    it('cancelled while the text is read back, saves nothing and stays cancelled', async () => {
+      let progress: ((done: number, total: number) => void) | undefined
+      let finish: ((words: string) => void) | undefined
+      const pdfToText = vi.fn<AppDeps['pdfToText']>(
+        (_blob, onProgress) =>
+          new Promise((resolve) => {
+            progress = onProgress
+            finish = resolve
+          }),
+      )
+      const { user, deps, upload } = setup({ pdfToText })
+      await upload('a.jpg')
+      await screen.findByRole('list', { name: '1 page' })
+      await user.click(await findExportMenu())
+      await user.click(screen.getByRole('radio', { name: 'TXT', hidden: true }))
+      await user.click(screen.getByRole('button', { name: 'Export text', hidden: true }))
+      await waitFor(() => {
+        expect(pdfToText).toHaveBeenCalled()
+      })
+      await user.click(screen.getByRole('button', { name: 'Cancel export', hidden: true }))
+      // Its late progress and its words change nothing.
+      act(() => {
+        progress?.(1, 3)
+        finish?.('Hello\n')
+      })
+      await waitFor(() => {
+        expect(status()).toHaveTextContent('Export cancelled. Nothing was saved.')
+      })
+      expect(deps.download).not.toHaveBeenCalled()
+      expect(screen.queryByRole('button', { name: 'Cancel export', hidden: true })).toBeNull()
+      expect(screen.getByRole('button', { name: 'Export text', hidden: true })).toBeEnabled()
+    })
+
     it('says so, and saves nothing, when there are no words', async () => {
       const { user, deps, upload } = setup(textDeps(''))
       await upload('a.jpg')
@@ -2832,16 +2979,16 @@ describe('App', () => {
       const { user, upload } = setup()
       await upload('a.jpg', 'b.jpg')
       await user.click(await screen.findByRole('button', { name: 'Remove page 1' }))
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(status()).toHaveTextContent('Undone: removed page 1.')
       await user.click(screen.getByRole('button', { name: /^Redo/ }))
       expect(status()).toHaveTextContent('Redone: removed page 1.')
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       await user.click(screen.getByRole('button', { name: 'Rotate page 1 left' }))
       await user.click(screen.getByRole('button', { name: 'Rotate page 1 left' }))
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(status()?.textContent).toBe('Undone: edited page 1.')
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       // Same words again: the text still changes, so it's spoken again.
       expect(status()?.textContent).toBe('Undone: edited page 1.\u00a0')
     })
@@ -2850,7 +2997,7 @@ describe('App', () => {
       const { user, upload } = setup()
       await upload('a.jpg')
       await user.click(await screen.findByRole('button', { name: 'Rotate page 1 left' }))
-      const undoButton = screen.getByRole('button', { name: /^Undo/ })
+      const undoButton = screen.getByRole('button', { name: /^Undo \(/ })
       await user.click(undoButton)
       await user.click(undoButton) // undoes the import too
       // The grid is gone; focus lands on the import button rather than the page.
@@ -3057,6 +3204,7 @@ describe('App', () => {
       })
       expect(note()).not.toBeInTheDocument()
       expect(store.get('collated:support-prompt')).toBeUndefined()
+      // No Saved word over the earlier message: it stays the one shown.
       await user.click(screen.getByRole('button', { name: 'Dismiss' }))
       expect(note()).not.toBeInTheDocument()
     })
@@ -3176,7 +3324,10 @@ describe('App', () => {
       await waitFor(() => {
         expect(exportPdf).toHaveBeenCalled()
       })
-      expect(exportPdf.mock.calls[0]?.[2]).toEqual({ password: 'caféA' })
+      expect(exportPdf.mock.calls[0]?.[2]).toEqual({
+        password: 'caféA',
+        signal: expect.any(AbortSignal) as unknown,
+      })
     })
 
     it('refuses a password longer than a PDF can hold, saying why', async () => {
@@ -3354,7 +3505,7 @@ describe('App', () => {
         'Page 6: backs.pdf · p1',
       ])
       expect(status()).toHaveTextContent('Interleaved 6 pages.')
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(pageLabels()[1]).toBe('Page 2: fronts.pdf · p2')
       expect(status()).toHaveTextContent(/^Undone: moved \d+ pages\./)
     })
@@ -3427,7 +3578,7 @@ describe('App', () => {
         'Page 3: b.jpg',
         'Page 4: Blank page',
       ])
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(status()).toHaveTextContent('Undone: added blank page 4.')
       expect(pageLabels()).toHaveLength(3)
     })
@@ -3439,8 +3590,8 @@ describe('App', () => {
         await screen.findByRole('button', { name: 'Rotate all pages right', hidden: true }),
       )
       // Undo is available only once something changed.
-      expect(screen.getByRole('button', { name: /^Undo/ })).not.toHaveAttribute('aria-disabled')
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      expect(screen.getByRole('button', { name: /^Undo \(/ })).not.toHaveAttribute('aria-disabled')
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       expect(document.getElementById('status')).toHaveTextContent(/Undone: .*2 pages/)
       const trigger = screen.getByRole('button', { name: 'More' })
       const more = document.getElementById(trigger.getAttribute('popovertarget') ?? '')
@@ -3518,7 +3669,7 @@ describe('App', () => {
       const turns = () => vi.mocked(exportPdf).mock.lastCall?.[0].pages.map((p) => p.turns)
       expect(turns()).toEqual([0, 2, 0, 2])
       // One undo takes the auto-rotate back, leaving the hand turn.
-      await user.click(screen.getByRole('button', { name: /^Undo/ }))
+      await user.click(screen.getByRole('button', { name: /^Undo \(/ }))
       await user.click(exportButton())
       expect(turns()).toEqual([0, 0, 0, 1])
     })

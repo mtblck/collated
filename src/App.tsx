@@ -37,6 +37,9 @@ import type { Skew } from './core/deskew'
 import { skewOf } from './lib/skew'
 import { looksBlank } from './lib/blank'
 import { useStable } from './hooks/useStable'
+import { useNotices } from './hooks/useNotices'
+import { useDiscardWait } from './hooks/useDiscardWait'
+import { type ExportRun, useExportRun } from './hooks/useExportRun'
 import { ScanCamera } from './components/lazyEditors'
 import { editorLoaders, preloadEditors, reportEditorFailuresTo } from './components/editorLoaders'
 import { useBlankPages } from './hooks/useBlankPages'
@@ -71,7 +74,6 @@ import {
   LeaveConfirm,
   Notices,
   SupportPrompt,
-  type Notice,
 } from './components/Chrome'
 import { TipButton } from './components/TipButton'
 import { Inspector, type InspectorActions } from './components/Inspector'
@@ -108,6 +110,7 @@ import { pdfToExcel } from './export/exportExcel'
 import { NO_BATES, NO_HEADER_FOOTER } from './core/margins'
 import {
   download as saveFile,
+  ExportCancelled,
   exportPdf,
   markUpPdf,
   prepareExport,
@@ -172,6 +175,8 @@ export interface AppDeps {
       parts?: SplitPart[]
       /** Bookmarks for a single file (#75); each part carries its own. */
       outline?: OutlineItem[]
+      /** Cancel: the build stops and the export rejects with ExportCancelled. */
+      signal?: AbortSignal
       print?: Imposition
     },
   ) => Promise<Exported>
@@ -390,6 +395,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     pages?: { done: number; total: number }
   } | null>(null)
   const [exporting, setExporting] = useState<ExportState>({ busy: false, done: 0, total: 0 })
+  const { start: startExport, cancel: cancelExport } = useExportRun()
   // In memory only: never in settings, storage or undo history.
   const [password, setPassword] = useState('')
   /**
@@ -437,15 +443,21 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const announce = useCallback((text: string) => {
     setStatus((current) => (current === text ? `${text}\u00a0` : text))
   }, [])
-  const [notices, setNotices] = useState<Notice[]>([])
   /** The support note after an export; once a visit at most, and see supportPromptDue. */
   const [supportNote, setSupportNote] = useState(false)
   const supportAsked = useRef(false)
-  // Read when an export ends: a notice still up there means no support note.
-  const noticesUp = useRef(0)
-  useEffect(() => {
-    noticesUp.current = notices.length
-  }, [notices])
+  const {
+    notices,
+    notify,
+    flash,
+    dismiss,
+    drop,
+    dismissAll,
+    dismissLatest: hideLatest,
+    problemUp,
+  } = useNotices(() => {
+    setSupportNote(false)
+  })
   const [keepWork, setKeepWork] = useState(() => loadKeepWork(deps.storage))
   /**
    * The task page this visit came from (#120): it shapes the landing view,
@@ -476,6 +488,19 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const [offer, setOffer] = useState<SavedSummary | null | 'pending'>(() =>
     keepWork ? 'pending' : null,
   )
+  const {
+    discarding,
+    onDiscard,
+    end: endDiscardWait,
+  } = useDiscardWait({
+    flash,
+    drop,
+    announce,
+    discard: useCallback(() => {
+      setOffer(null)
+      void deps.work.clear()
+    }, [deps.work]),
+  })
   const [restoring, setRestoring] = useState(false)
   /** The browser refused to store this document (quota): stop trying until Start over. */
   const tooBig = useRef(false)
@@ -523,7 +548,6 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     const el = rail.current
     if (el && !el.contains(document.activeElement)) el.scrollTop = 0
   }, [railKey])
-  const noticeId = useRef(0)
   /** Bumped by Start over, so work started before it doesn't land after it. */
   const generation = useRef(0)
   /**
@@ -632,13 +656,6 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     ;(card ?? document.querySelector<HTMLElement>('[data-focus-fallback]'))?.focus()
   }, [focusRequest])
 
-  const notify = useCallback((text: string) => {
-    noticeId.current += 1
-    const id = noticeId.current
-    setNotices((list) => [...list.slice(-3), { id, text }])
-    // A problem outranks asking for support.
-    setSupportNote(false)
-  }, [])
   useEffect(() => reportEditorFailuresTo(notify), [notify])
 
   // Is there a document from last time to offer?
@@ -702,8 +719,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       sentLog.start(performance.now())
       // Adding files instead of restoring starts a new document; it replaces
       // the saved one once it's saved. Also before we've looked: a late answer
-      // then finds the offer settled and is dropped.
+      // then finds the offer settled and is dropped. A discard waiting behind
+      // its Undo ends here too: the new document replaces the saved one.
       setOffer(null)
+      endDiscardWait()
       setImporting({ file: 1, files: files.length })
       setStatus(`Reading ${plural(files.length, 'file')}…`)
       const added: Asset[] = []
@@ -833,7 +852,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           .join(' '),
       )
     },
-    [act, deps, forgetTask, notify],
+    [act, deps, endDiscardWait, forgetTask, notify],
   )
 
   // Drop anywhere, paste anywhere, and keyboard undo/redo.
@@ -905,6 +924,33 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     undo()
     announce(what ? `Undone: ${what}.` : 'Undone.')
   }, [announce, doc, keepFocusThrough, previous, undo])
+  /**
+   * The brief notice whose Undo undoes the change just made, and the document
+   * that change made. Any later change takes the notice down, so its Undo
+   * never undoes something else.
+   */
+  const undoable = useRef<{ id: number; doc: typeof doc | null } | null>(null)
+  const undoLatest = useStable(onUndo)
+  const flashUndo = useStable((text: string) => {
+    const id = flash(text, {
+      label: 'Undo',
+      run: () => {
+        if (undoable.current?.id === id) undoLatest()
+      },
+    })
+    undoable.current = id === null ? null : { id, doc: null }
+  })
+  useEffect(() => {
+    const u = undoable.current
+    if (!u) return
+    if (u.doc === null) {
+      u.doc = doc
+      return
+    }
+    if (u.doc === doc) return
+    undoable.current = null
+    drop(u.id)
+  }, [doc, drop])
   const onRedo = useCallback(() => {
     if (!next) return
     const what = describeChange(doc, next)
@@ -914,9 +960,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [announce, doc, keepFocusThrough, next, redo])
 
   const dismissLatest = useCallback(() => {
-    setNotices((list) => list.slice(0, -1))
+    hideLatest()
     setSupportNote(false)
-  }, [])
+  }, [hideLatest])
 
   const announceSelection = useCallback(
     (next: Selection) => {
@@ -1121,7 +1167,12 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       pdfa: boolean,
       total: number,
       building: string,
+      run: ExportRun,
     ) => {
+      const { going } = run
+      // A cancelled export's late reports change nothing.
+      const progress = run.only(setExporting)
+      const say = run.only(setStatus)
       const text: Record<string, OcrWord[]> = {}
       // Each picture of a combined page is read on its own (#76).
       const readable: {
@@ -1139,20 +1190,21 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       let drawnCount = 0
       for (const page of chosen) {
         for (const [i, slot] of picturesOf(page).entries()) {
+          going()
           const asset = assets[slot.assetId]
           if (!asset) continue
           const key = pictureKey(page, i)
           if (asset.format !== 'pdf') readable.push({ key, slot, asset })
           else {
             if (pdfSlots) {
-              setExporting({ busy: true, done: drawnCount++, total: pdfSlots, phase: 'images' })
+              progress({ busy: true, done: drawnCount++, total: pdfSlots, phase: 'images' })
             }
             // One with something blacked out goes as a drawing whatever it hides (#77).
             // PDF/A draws every PDF page (#116).
             const drawn = await deps.drawnPage(asset, pdfa || isRedacted(slot))
             if (drawn) readable.push({ key, slot, asset, drawn })
             else {
-              if (!pdfSlots) setStatus('Looking for PDF pages with no text…')
+              if (!pdfSlots) say('Looking for PDF pages with no text…')
               const picture = await deps.pictureOnlyPage(asset)
               if (picture) readable.push({ key, slot, asset, drawn: picture, optional: true })
             }
@@ -1160,8 +1212,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         }
       }
       for (const [i, { key, slot, asset, drawn, optional }] of readable.entries()) {
-        setStatus(`Reading text on picture ${i + 1} of ${readable.length}…`)
-        setExporting({ busy: true, done: i, total: readable.length, phase: 'ocr' })
+        going()
+        say(`Reading text on picture ${i + 1} of ${readable.length}…`)
+        progress({ busy: true, done: i, total: readable.length, phase: 'ocr' })
         const reading = deps.recognizeText(asset, slot, language, drawn)
         text[key] = await (optional ? reading.catch(() => []) : reading)
       }
@@ -1176,13 +1229,15 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           ),
         )
         for (const [i, { key, slot }] of reading.entries()) {
-          setStatus(`Reading text on drawn page ${i + 1} of ${reading.length}…`)
-          setExporting({ busy: true, done: i, total: reading.length, phase: 'ocr' })
+          going()
+          say(`Reading text on drawn page ${i + 1} of ${reading.length}…`)
+          progress({ busy: true, done: i, total: reading.length, phase: 'ocr' })
           words[key] = await deps.recognizeText(asset, slot, language, jpeg)
         }
+        going()
         // The build runs again next.
-        setStatus(building)
-        setExporting({ busy: true, done: 0, total })
+        say(building)
+        progress({ busy: true, done: 0, total })
         return words
       }
       return { text, readDrawn }
@@ -1207,6 +1262,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       const compression = imageCompression(settings.quality)
       const total = chosen.length
       const started = generation.current
+      const run = startExport()
       setExporting({ busy: true, done: 0, total })
       setStatus(`Building ${label} images…`)
       setSupportNote(false)
@@ -1227,17 +1283,20 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
               pageNumbers: { ...settings.pageNumbers, start: part.start },
             },
           },
-          (done, total) => {
+          run.only((done, total) => {
             setExporting({ busy: true, done, total })
-          },
+          }),
+          { signal: run.signal },
         )
+        run.going()
         const blobs = await deps.pdfToImages(
           pdf.blob,
           { format, dpi: compression.dpi, quality: compression.quality },
-          (done, total) => {
+          run.only((done, total) => {
             setExporting({ busy: true, done, total, phase: 'images' })
-          },
+          }),
         )
+        run.going()
         const files = blobs.map(
           (blob, i) =>
             new File([blob], imageFilename(settings.title, i, blobs.length, ext), { type: mime }),
@@ -1249,8 +1308,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
                 name: zipFilename(settings.title),
               }
             : null
-        // Started over meanwhile: these pages are gone, so are their images.
-        if (generation.current !== started) return
+        // Started over meanwhile: these pages are gone, so are their images. Or cancelled.
+        if (generation.current !== started || !run.live()) return
         const what = imagesWord(files.length, format)
         const size = formatBytes((zip?.blob ?? files[0])?.size ?? 0)
         const used = `${String(compression.dpi)} dpi`
@@ -1264,8 +1323,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           const name = saveImages({ files, zip })
           trackAll(counts)
           setStatus(`Saved ${name ?? what} (${zip ? `${what}, ` : ''}${size}, ${used}).`)
+          flash(`Saved ${name ?? what} (${size}).`)
         }
       } catch (error) {
+        if (!run.live() || error instanceof ExportCancelled) return
         notify(
           isStaleBuild(error)
             ? STALE_BUILD_MESSAGE
@@ -1273,10 +1334,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         )
         setStatus('Export failed.')
       } finally {
-        setExporting({ busy: false, done: 0, total: 0 })
+        if (run.live()) setExporting({ busy: false, done: 0, total: 0 })
       }
     },
-    [deps, doc, notify, pages, plan, saveImages, settings, touch],
+    [deps, doc, startExport, flash, notify, pages, plan, saveImages, settings, touch],
   )
 
   /**
@@ -1296,6 +1357,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       const chosen = part.pageIds.flatMap((id) => byId.get(id) ?? [])
       const total = chosen.length
       const started = generation.current
+      const run = startExport()
       setExporting({ busy: true, done: 0, total })
       setStatus('Getting the text…')
       setSupportNote(false)
@@ -1306,6 +1368,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           false,
           total,
           'Getting the text…',
+          run,
         )
         setStatus('Getting the text…')
         const pdf = await deps.exportPdf(
@@ -1326,14 +1389,15 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
               bates: NO_BATES,
             },
           },
-          (done, total) => {
+          run.only((done, total) => {
             setExporting({ busy: true, done, total })
-          },
-          { text, readDrawn },
+          }),
+          { text, readDrawn, signal: run.signal },
         )
-        const progress = (done: number, total: number) => {
+        run.going()
+        const progress = run.only((done: number, total: number) => {
           setExporting({ busy: true, done, total })
-        }
+        })
         const words =
           kind === 'docx'
             ? await deps.pdfToWord(pdf.blob, settings.title, progress)
@@ -1341,7 +1405,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
               ? await deps.pdfToExcel(pdf.blob, settings.title, progress)
               : await deps.pdfToText(pdf.blob, progress)
         // Started over meanwhile: these pages are gone, so is their text.
-        if (generation.current !== started) return
+        if (generation.current !== started || !run.live()) return
         if (!words) {
           notify(
             `No text was found on ${total === 1 ? 'this page' : `these ${String(total)} pages`}, so no file was saved. If the words are in another language, choose it under Language of the text.`,
@@ -1366,8 +1430,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         } else {
           deps.download(file, file.name)
           setStatus(`Saved ${file.name} (${size}).`)
+          flash(`Saved ${file.name} (${size}).`)
         }
       } catch (error) {
+        if (!run.live() || error instanceof ExportCancelled) return
         notify(
           isStaleBuild(error)
             ? STALE_BUILD_MESSAGE
@@ -1375,11 +1441,19 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         )
         setStatus('Export failed.')
       } finally {
-        setExporting({ busy: false, done: 0, total: 0 })
+        if (run.live()) setExporting({ busy: false, done: 0, total: 0 })
       }
     },
-    [deps, doc, notify, pages, plan, readPages, settings, touch],
+    [deps, doc, startExport, flash, notify, pages, plan, readPages, settings, touch],
   )
+
+  /** Cancel in Export options: the build ends now, OCR stops after the page it's on. */
+  const onCancelExport = useCallback(() => {
+    cancelExport()
+    setExporting({ busy: false, done: 0, total: 0 })
+    announce('Export cancelled. Nothing was saved.')
+    flash('Export cancelled. Nothing was saved.')
+  }, [announce, cancelExport, flash])
 
   const onExport = useCallback(async () => {
     if (isDocumentFormat(split.format)) {
@@ -1435,6 +1509,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       settings,
       localeDefaults(deps.locale).size === 'letter' ? 'letter' : 'a4',
     )
+    const run = startExport()
     setExporting({ busy: true, done: 0, total })
     setStatus('Building PDF…')
     setSupportNote(false)
@@ -1445,17 +1520,25 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       // drawing (#52); one that's only a picture is read from a drawing too,
       // but goes in as it is (#194).
       const read = settings.ocr
-        ? await readPages(exportPages, settings.ocrLanguage, settings.pdfa, total, 'Building PDF…')
+        ? await readPages(
+            exportPages,
+            settings.ocrLanguage,
+            settings.pdfa,
+            total,
+            'Building PDF…',
+            run,
+          )
         : undefined
       const text = read?.text
       const readDrawn = read?.readDrawn
       setStatus('Building PDF…')
       const result = await deps.exportPdf(
         exportDoc,
-        (done, total, attempt, drawing) => {
+        run.only((done, total, attempt, drawing) => {
           setExporting({ busy: true, done, total, attempt, ...(drawing && { phase: 'images' }) })
-        },
+        }),
         {
+          signal: run.signal,
           ...(lockPassword ? { password: lockPassword } : {}),
           ...(digitalId
             ? {
@@ -1472,6 +1555,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           ...(print ? { print } : {}),
         },
       )
+      if (!run.live()) return
       const filename = parts ? zipFilename(settings.title) : pdfFilename(settings.title)
       deps.download(result.blob, filename)
       const counts: Action[] = ['exported', ...madeWith(exportDoc.pages)]
@@ -1492,15 +1576,19 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         )
       } else if (
         !supportAsked.current &&
-        noticesUp.current === 0 &&
+        !problemUp() &&
         supportPromptDue(deps.storage, deps.now())
       ) {
         // Only after an export that went as asked, and never with a problem showing.
         supportAsked.current = true
         saveSupportPrompt(deps.storage, deps.now())
         setSupportNote(true)
+      } else {
+        // The support note, when it shows, sits where this would: it's enough.
+        flash(`Saved ${filename} (${size}).`)
       }
     } catch (error) {
+      if (!run.live() || error instanceof ExportCancelled) return
       notify(
         isStaleBuild(error)
           ? STALE_BUILD_MESSAGE
@@ -1508,12 +1596,15 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       )
       setStatus('Export failed.')
     } finally {
-      setExporting({ busy: false, done: 0, total: 0 })
+      if (run.live()) setExporting({ busy: false, done: 0, total: 0 })
     }
   }, [
     deps,
     doc,
+    flash,
     notify,
+    problemUp,
+    startExport,
     pages,
     assets,
     readPages,
@@ -1547,6 +1638,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     if (selection.ids.length === 1 && selection.ids[0] === id) selectOnly(neighbour?.id ?? null)
     requestFocus(neighbour?.id ?? null, true)
     announce(`Removed page ${index + 1}. Undo to bring it back.`)
+    flashUndo(`Removed page ${index + 1}.`)
   })
   const onMove = useCallback(
     (from: number, to: number) => {
@@ -1994,6 +2086,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         setSelecting(false)
         requestFocus(neighbour?.id ?? null, true)
         announce(`Removed ${plural(n, 'page')}. Undo to bring them back.`)
+        flashUndo(`Removed ${plural(n, 'page')}.`)
       },
       onClear: () => {
         clearGroup()
@@ -2022,6 +2115,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     clearGroup,
     deps,
     endGesture,
+    flashUndo,
     group,
     pages,
     requestFocus,
@@ -2174,7 +2268,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     setSplit(DEFAULT_SPLIT)
     setSavedImages(null)
     setLastExport(null)
-    setNotices([])
+    dismissAll()
     setSupportNote(false)
     requestFocus(null, true)
     announce(
@@ -2185,6 +2279,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     void Promise.resolve().then(clearInboxNow).catch(console.error)
   }, [
     announce,
+    dismissAll,
     deps.clearInbox,
     deps.locale,
     deps.storage,
@@ -2230,11 +2325,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       if (from !== 'page') trackOnce('shared_in')
       // Restoring forgets the task; files from its page still get it readied.
       const task = from === 'page' ? taskRef.current : null
-      if (offer) await onRestore()
+      if (offer && !discarding) await onRestore()
       if (task) taskRef.current = task
       await addFiles(files)
     },
-    [addFiles, offer, onRestore],
+    [addFiles, discarding, offer, onRestore],
   )
   useEffect(() => {
     if (!settled) return
@@ -2254,12 +2349,6 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       else void addIncoming(incoming.files, incoming.from)
     })
   }, [addIncoming, deps, notify, settled])
-
-  const onDiscard = useCallback(() => {
-    setOffer(null)
-    void deps.work.clear()
-    announce('Discarded the saved document.')
-  }, [announce, deps.work])
 
   const onKeepWork = useCallback(
     (keep: boolean) => {
@@ -2511,6 +2600,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       {...(touch && { onTakePhoto: takePhoto })}
       {...(touch && deps.canScan && { onScan: scan })}
       onExport={() => void onExport()}
+      onCancelExport={onCancelExport}
       estimate={estimate}
       lastExport={lastExport}
       password={password}
@@ -2609,7 +2699,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
               {...(touch && { onTakePhoto: takePhoto })}
               {...(touch && deps.canScan && { onScan: scan })}
               restore={
-                offer && offer !== 'pending'
+                offer && offer !== 'pending' && !discarding
                   ? {
                       ...offer,
                       busy: restoring,
@@ -2890,6 +2980,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
             setSavedImages(null)
             trackAll(savedImages.counts)
             announce(`Saved ${name ?? 'the images'}.`)
+            flash(`Saved ${name ?? 'the images'}.`)
           }}
           onDismiss={() => {
             setSavedImages(null)
@@ -2917,15 +3008,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           }}
         />
       )}
-      <Notices
-        items={notices}
-        onDismiss={(id) => {
-          setNotices((list) => list.filter((n) => n.id !== id))
-        }}
-        onDismissAll={() => {
-          setNotices([])
-        }}
-      />
+      <Notices items={notices} onDismiss={dismiss} onDismissAll={dismissAll} />
     </div>
   )
 }

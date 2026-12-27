@@ -116,6 +116,7 @@ export const ExportOptions = ({
   lastExport,
   onSettings,
   onExport,
+  onCancel,
   canExport,
   password,
   onPassword,
@@ -159,6 +160,8 @@ export const ExportOptions = ({
   /** `coalesce` makes a run of changes (typing, a slider) one undo step. */
   onSettings: (patch: Partial<Settings>, coalesce?: string) => void
   onExport: () => void
+  /** Stops the export under way; offered in the panel while it runs. */
+  onCancel: () => void
   canExport: boolean
   /** Held in memory for this visit only — never saved. */
   password: string
@@ -1184,9 +1187,22 @@ export const ExportOptions = ({
                 </div>
               )}
             </dl>
+            {exporting.busy && (
+              <div className="mt-3 flex items-center justify-between gap-3">
+                <p className="text-sm text-ink-muted tabular-nums">{progress(exporting)}</p>
+                <Button
+                  onClick={(event) => {
+                    closeOwnPopover(event.currentTarget)
+                    onCancel()
+                  }}
+                >
+                  Cancel export
+                </Button>
+              </div>
+            )}
             <Button
               variant="primary"
-              className="mt-3 w-full"
+              className={cx('mt-3 w-full', exporting.busy && 'hidden')}
               // Inactive, not disabled: it stays reachable, and with a password
               // problem it says why and takes you to the field.
               inactive={!canExport}

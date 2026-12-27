@@ -547,7 +547,7 @@ if (hasPoppler) {
 }
 
 // Clearing the import error notice.
-await page.getByRole('button', { name: 'Dismiss' }).first().click()
+await page.getByRole('button', { name: 'Dismiss', exact: true }).first().click()
 check((await page.locator('[role="alert"]').count()) === 0, 'notices can be dismissed')
 await context.close()
 
@@ -2571,13 +2571,17 @@ await context.close()
     `${restoredPdf.getPageCount()} pages, ${download.suggestedFilename()}`,
   )
 
-  // Discard deletes it; the next visit offers nothing.
+  // Discard waits behind an Undo, which brings the offer back; once its
+  // notice goes, the saved copy is deleted and the next visit offers nothing.
   await p.waitForTimeout(1000)
   await p.reload({ waitUntil: 'networkidle' })
-  await p
-    .getByRole('region', { name: 'Restore your last document?' })
-    .getByRole('button', { name: 'Discard' })
-    .click()
+  const offerBox = p.getByRole('region', { name: 'Restore your last document?' })
+  await offerBox.getByRole('button', { name: 'Discard' }).click()
+  await p.getByText('Discarded the saved document.', { exact: true }).waitFor()
+  await p.getByRole('button', { name: 'Undo', exact: true }).click()
+  check(await offerBox.isVisible(), 'Undo after Discard offers the saved document again')
+  await offerBox.getByRole('button', { name: 'Discard' }).click()
+  await p.getByRole('button', { name: 'Dismiss', exact: true }).click()
   // Deleting is asynchronous: wait for IndexedDB to say it's gone, as a person
   // reopening the tab later would find it.
   const gone = await p
@@ -2674,7 +2678,7 @@ await context.close()
     'Remove blank pages takes out only the flagged pages',
     (await pageNames(p)).join(', '),
   )
-  await p.getByRole('button', { name: /^Undo/ }).click()
+  await p.getByRole('button', { name: /^Undo \(/ }).click()
   await p.waitForSelector('ol[aria-label="4 pages"]')
   check(true, 'one undo brings both blank pages back')
   await ctx.close()
