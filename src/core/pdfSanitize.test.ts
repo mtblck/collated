@@ -10,12 +10,12 @@ import {
   PDFNumber,
   PDFString,
   type PDFObject,
-  type PDFRawStream,
+  PDFRawStream,
 } from '@cantoo/pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { asset, fixture, page, settings } from '../../tests/helpers'
 import { buildPdf } from './pdf'
-import { NeedsDrawing } from './pdfSanitize'
+import { NeedsDrawing, reachesHiddenLayer } from './pdfSanitize'
 import { namesIn } from './pdfContent'
 
 const hasQpdf = (() => {
@@ -133,6 +133,33 @@ describe('namesIn', () => {
     expect(names).not.toContain('ImB')
     expect(names).not.toContain('Fake')
     expect(names).toContain('CS0')
+  })
+})
+
+describe('reachesHiddenLayer', () => {
+  const withForm = async (form: (doc: PDFDocument) => PDFObject) => {
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([612, 792])
+    const fm = doc.context.register(form(doc))
+    page.node.set(PDFName.of('Resources'), doc.context.obj({ XObject: { Fm: fm } }))
+    page.node.set(PDFName.of('Contents'), doc.context.register(doc.context.stream('/Fm Do')))
+    return reachesHiddenLayer(doc, page)
+  }
+  const formDict = { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 10, 10] }
+
+  it('copies a form it can read that marks nothing', async () => {
+    expect(await withForm((d) => d.context.stream('0 g 0 0 10 10 re f', formDict))).toBe(false)
+  })
+
+  it("draws a page whose content it can't read, rather than copy what it couldn't check", async () => {
+    expect(
+      await withForm((d) =>
+        PDFRawStream.of(
+          d.context.obj({ ...formDict, Filter: 'FlateDecode' }),
+          new Uint8Array([1, 2, 3, 4, 5]),
+        ),
+      ),
+    ).toBe(true)
   })
 })
 
