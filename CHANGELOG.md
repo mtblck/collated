@@ -66,6 +66,7 @@ it (ADR 0031).
 
 ### Fixed
 
+- Files shared to Collated from another app no longer stay on the device for good if the app never opens on them: the next time Collated opens, any over ten minutes old are deleted, and Start over deletes any still waiting (#260).
 - Check signatures is stricter about timestamps: it only takes a time from a token that is really a timestamp of what was signed (#258).
 - Some AVIF pictures, the ones that call themselves HEIF, were sent to the HEIC reader and refused with a HEIC message; they now open through the browser like other AVIFs (#204).
 - A mistyped Collated address now says the page wasn't found and links to the app and its tools, instead of quietly showing the home page (#183).

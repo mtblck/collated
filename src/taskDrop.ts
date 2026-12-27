@@ -8,7 +8,7 @@
  * Without this script, or without the Cache API, the button is a plain
  * link to the app.
  */
-import { AT_HEADER, DROP_PARAM, INBOX_CACHE, NAME_HEADER, inboxKey } from './sw/routes'
+import { DROP_PARAM, INBOX_CACHE, inboxKey, inboxResponse } from './sw/routes'
 
 const ACCEPT = 'image/*,.heic,.heif,.tif,.tiff,application/pdf,.pdf'
 
@@ -56,28 +56,17 @@ export const startTaskDrop = (doc: Document = document) => {
     setBusy(true)
     const to = new URL(button.href)
     const keys = kept.map((_, i) => inboxKey(id, i, 'drop'))
-    const at = String(Date.now())
+    const at = Date.now()
     void caches
       .open(INBOX_CACHE)
       .then((inbox) =>
-        Promise.all(
-          kept.map((file, i) =>
-            inbox.put(
-              keys[i] ?? '',
-              new Response(file, {
-                headers: {
-                  'Content-Type': file.type || 'application/octet-stream',
-                  [NAME_HEADER]: encodeURIComponent(file.name),
-                  [AT_HEADER]: at,
-                },
-              }),
-            ),
-          ),
-        ).catch(async () => {
-          // Nothing half written stays: the app opens, ready for them to choose again.
-          await Promise.all(keys.map((key) => inbox.delete(key)))
-          throw new Error('not kept')
-        }),
+        Promise.all(kept.map((file, i) => inbox.put(keys[i] ?? '', inboxResponse(file, at)))).catch(
+          async () => {
+            // Nothing half written stays: the app opens, ready for them to choose again.
+            await Promise.all(keys.map((key) => inbox.delete(key)))
+            throw new Error('not kept')
+          },
+        ),
       )
       .then(
         () => {

@@ -119,12 +119,21 @@ const inboxPrefix = (id: string, kind: InboxKind) => `/${kind}-inbox/${encodeURI
 /** The cache key for the `index`th file of share `id`; zero-padded so keys sort in order. */
 export const inboxKey = (id: string, index: number, kind: InboxKind = 'share') =>
   `${inboxPrefix(id, kind)}${String(index).padStart(4, '0')}`
-/** When a task page put a file in (ms since the epoch), so a drop never picked up can be swept. */
+/** When a file went into the inbox (ms since the epoch), so one never picked up can be swept. */
 export const AT_HEADER = 'X-Collated-At'
-/** A drop the app hasn't taken in this long never will be (the tab closed, or the app failed). */
-export const DROP_TTL = 10 * 60_000
-/** Whether a cached URL is a task page's drop, of any id. */
-export const isDrop = (url: string) => new URL(url).pathname.startsWith('/drop-inbox/')
+/** How a shared or dropped file is kept in the inbox: its type, its name, and when it came in. */
+export const inboxResponse = (file: File, at: number) =>
+  new Response(file, {
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      [NAME_HEADER]: encodeURIComponent(file.name),
+      [AT_HEADER]: String(at),
+    },
+  })
+/** Inbox files the app hasn't taken in this long never will be (the tab closed, or the app failed). */
+export const INBOX_TTL = 10 * 60_000
+/** Whether a cached URL is a share's or a task page's file, of any id. */
+export const isInboxFile = (url: string) => /^\/(share|drop)-inbox\//.test(new URL(url).pathname)
 /** Whether a cached URL belongs to share `id`. */
 export const inInbox = (id: string, url: string, kind: InboxKind = 'share') =>
   new URL(url).pathname.startsWith(inboxPrefix(id, kind))
