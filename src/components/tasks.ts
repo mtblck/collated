@@ -3,9 +3,9 @@
  * ("jpg to pdf", "sign pdf"), each with a short how-to, built by
  * docs-site.ts. They all open the same app, at `?task=<slug>`, which tailors
  * the landing view's drop target and, once files are in, readies what the
- * task needs (`ready`). Plain data, so the build, the app and the tests
- * share one copy: what the app needs is core/taskCatalog.ts, the pages' own
- * copy is here. Every claim here must stay true to the app.
+ * task needs (`ready`). Plain data: the build and the tests read it; the
+ * app reads only core/taskCatalog.ts, which holds what it needs of each
+ * task. Every claim here must stay true to the app.
  */
 import { TASK_CATALOG, type TaskEntry } from '../core/taskCatalog'
 

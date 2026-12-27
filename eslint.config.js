@@ -34,7 +34,7 @@ export default tseslint.config(
   {
     // pdf-lib is ~240 KB gzipped and only needed to export: keep it in the
     // worker. Importing it (or core/pdf, or splitBuild and its fflate) from UI
-    // code puts it in the main bundle.
+    // code puts it in the main bundle. Likewise the task pages' copy (#292).
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
       'src/core/pdf.ts',
@@ -52,6 +52,7 @@ export default tseslint.config(
       'src/core/commentKeep.ts',
       'src/core/splitBuild.ts',
       'src/**/*.test.ts',
+      'src/**/*.test.tsx',
       'src/export/pdf.worker.ts',
     ],
     rules: {
@@ -65,6 +66,13 @@ export default tseslint.config(
                 '/core/build/|^\\./build/|/core/(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf|formKeep|pdfSign|markupPdf|commentPdf|commentKeep)$|^\\./(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf|formKeep|pdfSign|markupPdf|commentPdf|commentKeep)$',
               allowTypeImports: true,
               message: 'core/pdf pulls pdf-lib into the main bundle; use it from the worker.',
+            },
+            {
+              // The task pages' copy is for the build (docs-site.ts) only.
+              regex: '/components/tasks$|^\\./tasks$',
+              allowTypeImports: true,
+              message:
+                'The app reads core/taskCatalog; components/tasks is the pages’ copy, for the build.',
             },
           ],
         },
