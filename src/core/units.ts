@@ -23,3 +23,6 @@ export const formatBytes = (bytes: number): string => {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
+
+/** "1 page", "3 pages". */
+export const pagesWord = (n: number) => `${String(n)} ${n === 1 ? 'page' : 'pages'}`
