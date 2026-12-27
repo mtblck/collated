@@ -67,6 +67,7 @@ export const DocumentBar = ({
   onTakePhoto,
   onScan,
   onExport,
+  onCancelExport,
   estimate,
   lastExport,
   password,
@@ -118,6 +119,7 @@ export const DocumentBar = ({
   /** Opens the scan camera; touch devices that allow the camera (#118). */
   onScan?: () => void
   onExport: () => void
+  onCancelExport: () => void
   estimate: number
   lastExport: { size: string; used: string; fits: boolean } | null
   password: string
@@ -174,6 +176,7 @@ export const DocumentBar = ({
       lastExport={lastExport}
       onSettings={onSettings}
       onExport={onExport}
+      onCancel={onCancelExport}
       canExport={pageCount > 0 && !exporting.busy}
       password={password}
       onPassword={onPassword}

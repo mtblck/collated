@@ -96,6 +96,14 @@ const request = (
   }
 }
 
+/** The export was stopped on purpose (Cancel): not a failure to report. */
+export class ExportCancelled extends Error {
+  constructor() {
+    super('The export was cancelled.')
+    this.name = 'ExportCancelled'
+  }
+}
+
 const START_FAILED =
   'The PDF export couldn’t start. If Collated was updated since this page was opened, reload the page and add your files again.'
 
@@ -242,9 +250,18 @@ export const exportPdf = (
     print?: Imposition
     /** Signs each PDF with a digital ID (#220). */
     sign?: ExportRequest['sign']
+    /**
+     * Cancel: the worker building is ended at once (a new one is started for
+     * the next job), nothing more is drawn or sent, and the export rejects
+     * with ExportCancelled.
+     */
+    signal?: AbortSignal
   } = {},
 ): Promise<Exported> => {
-  const { parts, outline, print } = options
+  const { parts, outline, print, signal } = options
+  const going = () => {
+    if (signal?.aborted) throw new ExportCancelled()
+  }
   const type = parts ? 'application/zip' : 'application/pdf'
   const hasPdf = [...usedAssetIds(state)].some((id) => state.assets[id]?.format === 'pdf')
   const finish = (result: Exported | { draw: string[] }) => {
@@ -257,20 +274,25 @@ export const exportPdf = (
       request(state, options.password, options.text, {}, parts, outline, print, options.sign),
       type,
       onProgress,
+      signal,
     ).then(finish)
   }
   const buildDrawn = async () => {
+    going()
     const drawn = await drawLayered(state, onProgress)
+    going()
     const first = await send(
       request(state, options.password, options.text, drawn, parts, outline, print, options.sign),
       type,
       onProgress,
+      signal,
     )
     if (!('draw' in first)) return first
     // The export's own check found pages that could hide something, which
     // the preview's didn't flag: draw those too, and build once more.
     for (const id of first.draw) {
       const asset = state.assets[id]
+      going()
       const jpeg = asset && !(id in drawn) ? await layeredImage(asset, true) : null
       if (!jpeg) throw new Error('A PDF page that hides a layer could not be drawn.')
       drawn[id] = jpeg
@@ -283,11 +305,13 @@ export const exportPdf = (
         if (jpeg) Object.assign(text, await options.readDrawn(id, jpeg))
       }
     }
+    going()
     return finish(
       await send(
         request(state, options.password, text, drawn, parts, outline, print, options.sign),
         type,
         onProgress,
+        signal,
       ),
     )
   }
@@ -301,11 +325,25 @@ const send = (
   message: ExportRequest,
   type: string,
   onProgress?: Progress,
+  signal?: AbortSignal,
 ): Promise<Exported | { draw: string[] }> => {
   return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ExportCancelled())
+      return
+    }
     const worker = takeWorker()
     let started = false
+    const cancel = () => {
+      worker.onmessage = null
+      worker.onerror = null
+      worker.terminate()
+      reject(new ExportCancelled())
+      prepareExport()
+    }
+    signal?.addEventListener('abort', cancel, { once: true })
     const release = () => {
+      signal?.removeEventListener('abort', cancel)
       giveBack(worker)
     }
     worker.onmessage = ({ data }: MessageEvent<ExportResponse>) => {
@@ -328,6 +366,7 @@ const send = (
     }
     worker.onerror = (event) => {
       // Crashed or never loaded: don't reuse it.
+      signal?.removeEventListener('abort', cancel)
       worker.terminate()
       reject(new Error(started && event.message ? event.message : START_FAILED))
     }

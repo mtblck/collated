@@ -89,6 +89,32 @@ describe('the export worker', () => {
     expect(FakeWorker.all[1]?.terminated).toBe(true)
   })
 
+  it('cancels: the build’s worker is ended, the export rejects, and a fresh one waits', async () => {
+    const { prepareExport, exportPdf, ExportCancelled } = await load()
+    prepareExport()
+    const cancel = new AbortController()
+    const exported = exportPdf(doc, undefined, { signal: cancel.signal })
+    cancel.abort()
+    await expect(exported).rejects.toBeInstanceOf(ExportCancelled)
+    expect(FakeWorker.all[0]?.terminated).toBe(true)
+    expect(FakeWorker.all).toHaveLength(2)
+    // A late answer from the ended worker changes nothing; the next export uses the new one.
+    FakeWorker.all[0]?.reply(done)
+    const later = new AbortController()
+    const next = exportPdf(doc, undefined, { signal: later.signal })
+    expect(FakeWorker.all).toHaveLength(2)
+    FakeWorker.all[1]?.reply(done)
+    await expect(next).resolves.toMatchObject({ fits: true })
+    later.abort() // that one is over: its kept worker isn't ended
+    expect(FakeWorker.all[1]?.terminated).toBe(false)
+    expect(FakeWorker.all).toHaveLength(2)
+    // Cancelled before it starts: nothing is sent.
+    await expect(exportPdf(doc, undefined, { signal: cancel.signal })).rejects.toBeInstanceOf(
+      ExportCancelled,
+    )
+    expect(FakeWorker.all[1]?.posted).toHaveLength(1)
+  })
+
   it('sends the parts of a split export and answers with a ZIP (#66)', async () => {
     const { exportPdf } = await load()
     const parts = [
