@@ -4077,6 +4077,10 @@ await context.close()
   const deskEditor = d.getByRole('dialog', { name: 'Sign page 1' })
   const typed = deskEditor.getByRole('button', { name: 'Signature 1', exact: true })
   await typed.waitFor()
+  // The new mark takes focus as it's placed; keys pressed before then go nowhere.
+  await d.waitForFunction((el) => document.activeElement === el, await typed.elementHandle(), {
+    timeout: 5_000,
+  })
   await d.keyboard.press('Shift+ArrowUp')
   await d.keyboard.press('+')
   await d.keyboard.press(']')
