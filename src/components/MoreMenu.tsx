@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import type { DuplexGroups, SortKey } from '../core/order'
+import { pagesWord } from '../core/units'
 import { cx } from './cx'
 import { Button, checkBox, checkRow } from './controls'
 import {
@@ -23,7 +24,6 @@ import { DOCS_URL, PRIVACY_URL, SOURCE_URL, SUPPORT_URL } from './links'
 import { POPOVER_PANEL, closeOwnPopover, useCloseOnFocusOut } from './popover'
 import { useTheme } from './theme'
 import { TOOLBAR_ITEM } from './toolbarItem'
-import { pagesWord } from '../core/units'
 
 const ITEM =
   'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm pointer-coarse:min-h-11 text-ink hover:bg-ink/5 aria-disabled:text-ink-faint aria-disabled:hover:bg-transparent'

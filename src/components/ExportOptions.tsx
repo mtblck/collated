@@ -1,4 +1,4 @@
-import { useId, useRef } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { Settings, Watermark } from '../core/model'
 import {
   IMAGE_TYPES,
@@ -15,18 +15,18 @@ import { cx } from './cx'
 import type { ExportState } from './DocumentBar'
 import { DownloadIcon, LockIcon } from './Icons'
 import { MarginTextOptions } from './MarginTextOptions'
-import { DocumentInfo } from './DocumentInfo'
-import { KeepCommentsOption, KeepFormOption } from './KeepOptions'
-import { OcrOption, TextLanguage } from './OcrOptions'
-import { PageNumberOptions } from './PageNumberOptions'
-import { QualityChoice, SizeLimit } from './QualityOptions'
-import { ArchiveOption, PasswordOption } from './ProtectOptions'
-import { WatermarkOptions } from './WatermarkOptions'
 import { NumberField } from './NumberField'
 import { PrintLayout } from './PrintLayout'
 import { POPOVER_FRAME, POPOVER_WIDTH, closeOwnPopover, useCloseOnFocusOut } from './popover'
 import { ExportProgress } from './ExportProgress'
 import { TOOLBAR_ITEM } from './toolbarItem'
+import { DocumentInfo } from './DocumentInfo'
+import { KeepCommentsOption, KeepFormOption } from './KeepOptions'
+import { OcrOption, TextLanguage } from './OcrOptions'
+import { PageNumberOptions } from './PageNumberOptions'
+import { ArchiveOption, PasswordOption } from './ProtectOptions'
+import { QualityChoice, SizeLimit } from './QualityOptions'
+import { WatermarkOptions } from './WatermarkOptions'
 
 const FORMATS: readonly { value: ExportFormat; label: string }[] = [
   { value: 'pdf', label: 'PDF' },
@@ -39,8 +39,6 @@ const FORMATS: readonly { value: ExportFormat; label: string }[] = [
 
 /** Images are one file per page and text one file in all, so only these choose their pages. */
 const IMAGE_MODES: readonly SplitMode[] = ['all', 'selection']
-
-/** "1 page", "3 pages". */
 
 /**
  * What the export makes, as the dock shows it on a phone: the number alone
@@ -75,7 +73,6 @@ const progress = (exporting: ExportState) =>
         ? `Shrinking, try ${String(exporting.attempt)} · ${String(exporting.done)}/${String(exporting.total)}…`
         : `Building ${String(exporting.done)}/${String(exporting.total)}…`
 
-/** The document properties besides the title (#211), in the order readers list them. */
 /**
  * Export, in one place (#49): the toolbar button says what will be exported
  * and opens everything about the file — its title and name, image quality,
@@ -166,6 +163,7 @@ export const ExportOptions = ({
   const id = useId()
   const panelId = givenPanelId ?? `${id}-export-options`
   const passwordId = `${panelId}-password`
+  const [showPassword, setShowPassword] = useState(false)
   const panel = useRef<HTMLDivElement>(null)
 
   useCloseOnFocusOut(panel, panelId)
@@ -566,6 +564,8 @@ export const ExportOptions = ({
                 password={password}
                 onPassword={onPassword}
                 passwordError={passwordError}
+                showPassword={showPassword}
+                onShowPassword={setShowPassword}
               />
             )}
             {!paged && signing && <SignWithId {...signing} />}

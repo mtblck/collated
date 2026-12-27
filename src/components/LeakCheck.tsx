@@ -1,9 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { boxesFor, isDealtWith, type LeakKind } from '../core/leaks'
 import type { Redaction } from '../core/model'
+import { pagesWord } from '../core/units'
 import { leakKey, type LeakState, type LeakTarget } from '../hooks/useLeakCheck'
 import { Button } from './controls'
-import { pagesWord } from '../core/units'
 
 /** A change for App to make: the boxes a picture gets, as `transformPages` takes them. */
 export interface LeakPatch {

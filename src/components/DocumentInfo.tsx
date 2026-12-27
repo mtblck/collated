@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Settings } from '../core/model'
 import { ArrowRightIcon } from './Icons'
 
+/** The document properties besides the title (#211), in the order readers list them. */
 const DETAILS = [
   { key: 'author', label: 'Author', placeholder: 'Your name' },
   { key: 'subject', label: 'Subject', placeholder: 'What it’s about' },

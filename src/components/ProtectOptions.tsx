@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Button, checkBox, checkRow } from './controls'
 import { cx } from './cx'
 
@@ -48,6 +47,8 @@ export const PasswordOption = ({
   password,
   onPassword,
   passwordError,
+  showPassword,
+  onShowPassword,
 }: {
   /** The field's id; `${passwordId}-hint` and `-error` describe it. */
   passwordId: string
@@ -58,8 +59,10 @@ export const PasswordOption = ({
   onPassword: (password: string) => void
   /** Why the password can't be used, shown under the field. */
   passwordError: string | null
+  /** Shown as typed; kept by the panel, so a format that hides the field doesn't reset it. */
+  showPassword: boolean
+  onShowPassword: (shown: boolean) => void
 }) => {
-  const [showPassword, setShowPassword] = useState(false)
   if (archive)
     return (
       <div className="mt-4">
@@ -110,7 +113,7 @@ export const PasswordOption = ({
           aria-pressed={showPassword}
           aria-controls={passwordId}
           onClick={() => {
-            setShowPassword((shown) => !shown)
+            onShowPassword(!showPassword)
           }}
         >
           Show <span className="sr-only">password</span>
