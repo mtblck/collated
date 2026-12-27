@@ -10,7 +10,7 @@
  * Counts page views only: no cookies, nothing about anyone's documents (docs/privacy.md).
  */
 ;(function () {
-  if (location.hostname !== 'collatedpdf.com') return
+  if (location.hostname !== 'collatedpdf.com' && location.hostname !== 'www.collatedpdf.com') return
   if (navigator.webdriver) return
   var asked = new URLSearchParams(location.search).get('mb-ignore')
   var optedOut = false

@@ -17,8 +17,9 @@ nothing third-party loaded (ADR 0014's context), with CSP `script-src 'self'`.
 ## Decision
 
 Load Vercel Web Analytics from Collated's own origin
-(`/_vercel/insights/script.js`, via `public/analytics.js`, skipped on
-localhost). It sets no cookies, stores nothing in the browser, and tells
+(`/_vercel/insights/script.js`, via `public/analytics.js`, loaded only on
+collatedpdf.com, never in an automated browser or on a device opted out with
+`?mb-ignore`: the same rules as ADR 0036's counter, since #261). It sets no cookies, stores nothing in the browser, and tells
 repeat visits apart within a day by a request hash Vercel discards. It never
 sees files or anything typed. The app counts views; the docs pages don't load it.
 Google Analytics and other third-party trackers were ruled out (cookies,

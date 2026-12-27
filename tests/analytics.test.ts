@@ -31,6 +31,7 @@ describe('Vercel Web Analytics (ADR 0015) keeps to peepless’s rules (ADR 0036)
   it('loads on collatedpdf.com', () => {
     expect(loads('https://collatedpdf.com/')).toBe(true)
     expect(loads('https://collatedpdf.com/jpg-to-pdf/?task=x')).toBe(true)
+    expect(loads('https://www.collatedpdf.com/')).toBe(true)
   })
 
   it('never anywhere else: localhost, previews, other hosts', () => {
@@ -48,5 +49,6 @@ describe('Vercel Web Analytics (ADR 0015) keeps to peepless’s rules (ADR 0036)
     expect(loads('https://collatedpdf.com/', { stored: '1' })).toBe(false)
     expect(loads('https://collatedpdf.com/?mb-ignore=off', { stored: '1' })).toBe(true)
     expect(loads('https://collatedpdf.com/', { storageThrows: true })).toBe(true)
+    expect(loads('https://collatedpdf.com/?mb-ignore', { storageThrows: true })).toBe(false)
   })
 })
