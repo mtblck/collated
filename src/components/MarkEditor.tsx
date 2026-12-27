@@ -3,7 +3,6 @@ import type { SheetLayout } from '../core/geometry'
 import {
   LABEL_MAX_LENGTH,
   LABEL_WORDS,
-  MARK_ANGLE_LIMIT,
   TEXT_MAX_LENGTH,
   cleanMark,
   FIELD_KIND_NAMES,
@@ -29,7 +28,6 @@ import {
   withSize,
 } from '../core/marks'
 import {
-  HIGHLIGHT_COLOURS,
   PEN_COLOURS,
   COMMENT_MAX_LENGTH,
   inkFrom,
@@ -46,15 +44,13 @@ import { assetStore } from '../import/assetStore'
 import { PICTURE_TYPES, pictureFromFile, type PictureBytes } from '../import/pictureMark'
 import type { SavedSignature, SignatureStore } from '../state/signatureStore'
 import { Button, IconButton } from './controls'
+import { MarkActions } from './MarkActions'
+import { coloursFor, turnable } from './markRules'
 import {
   CalendarIcon,
   CheckIcon,
   CrossMarkIcon,
-  MinusIcon,
   PictureIcon,
-  PlusIcon,
-  RotateLeftIcon,
-  RotateRightIcon,
   SignIcon,
   StampIcon,
   FieldIcon,
@@ -62,7 +58,6 @@ import {
   NoteIcon,
   PenIcon,
   TextIcon,
-  TrashIcon,
 } from './Icons'
 import { PagePreview } from './PagePreview'
 import { SignatureMaker } from './SignatureMaker'
@@ -132,14 +127,6 @@ const KIND_NAMES: Record<Mark['kind'], string> = {
   note: 'Note',
   ink: 'Pen drawing',
 }
-
-/** Marks sized by a width and a height apart, from their corner: fields and highlights. */
-const twoSided = (mark: Mark) => isFieldMark(mark) || mark.kind === 'highlight'
-/** Marks that can be turned: not fields, highlights or notes, which PDF readers keep level. */
-const turnable = (mark: Mark) => !twoSided(mark) && mark.kind !== 'note'
-/** The colours a mark can take: highlighter colours for highlights and notes, pen colours for the rest. */
-const coloursFor = (mark: Mark) =>
-  mark.kind === 'highlight' || mark.kind === 'note' ? HIGHLIGHT_COLOURS : PEN_COLOURS
 
 /**
  * The part of the screen the page can use: on a phone, the on-screen
@@ -248,6 +235,14 @@ export const MarkEditor = ({
   // Signing an empty page starts by making or picking a signature.
   const [making, setMaking] = useState(start === 'sign' && initial.length === 0)
   const visible = useVisibleHeight()
+  // When the keyboard comes up, what's being typed in may have scrolled out of
+  // the smaller editor: bring it back.
+  const keyboardUp = visible !== null
+  useEffect(() => {
+    const typing = document.activeElement
+    if (keyboardUp && typing instanceof HTMLElement && dialog.current?.contains(typing))
+      typing.scrollIntoView({ block: 'nearest' })
+  }, [keyboardUp])
   const [announcement, setAnnouncement] = useState('')
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef<Gesture | null>(null)
@@ -722,8 +717,15 @@ export const MarkEditor = ({
       }}
     >
       {/* On a short, wide screen: the page on the left, the tools and Apply beside it. */}
-      <div className="flex h-full flex-col gap-3 p-4 sm:gap-4 sm:p-6 short-wide:grid short-wide:grid-cols-[1fr_min(22rem,45%)] short-wide:grid-rows-[auto_minmax(0,1fr)_auto]">
-        <div className="short-wide:col-span-2">
+      {/* Not while typing: above the keyboard the text box needs the column's room. */}
+      <div
+        className={cx(
+          'flex h-full flex-col gap-3 p-4 sm:gap-4 sm:p-6',
+          !visible &&
+            'short-wide:grid short-wide:grid-cols-[1fr_min(22rem,45%)] short-wide:grid-rows-[auto_minmax(0,1fr)_auto]',
+        )}
+      >
+        <div className={cx(!visible && 'short-wide:col-span-2')}>
           <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight">
             {title}
           </h2>
@@ -731,7 +733,7 @@ export const MarkEditor = ({
           <p
             id={`${id}-help`}
             className={cx(
-              'mt-1 text-sm text-ink-muted short-wide:sr-only [@media(max-height:30rem)]:sr-only',
+              'mt-1 text-sm text-ink-muted [@media(max-height:30rem)]:sr-only',
               visible && 'sr-only',
             )}
           >
@@ -747,12 +749,21 @@ export const MarkEditor = ({
         </div>
 
         {/* On a short screen (or zoomed in) the page keeps its height and this part scrolls. */}
-        <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-1 sm:gap-4 short-wide:contents">
+        <div
+          className={cx(
+            // Room for the focus rings (2px at a 3px offset), which the scrolling clips.
+            '-m-1.5 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-1.5 sm:gap-4',
+            !visible && 'short-wide:contents',
+          )}
+        >
           <div
             className={cx(
-              'relative flex-1 rounded-xl bg-paper-sunk p-3 sm:p-5 short-wide:row-span-2 short-wide:min-h-0',
-              // Above a phone's keyboard the text box needs the room.
-              visible ? 'min-h-0' : 'min-h-[max(10rem,45dvh)]',
+              'relative flex-1 rounded-xl bg-paper-sunk p-3 sm:p-5',
+              // Above a phone's keyboard the text box needs the room. Never
+              // taller than the part that scrolls, so the page can be seen whole.
+              visible
+                ? 'min-h-0'
+                : 'min-h-[min(max(10rem,45dvh),100%)] short-wide:row-span-2 short-wide:min-h-0',
             )}
           >
             <PagePreview
@@ -867,7 +878,11 @@ export const MarkEditor = ({
           </div>
           <div
             data-mark-tools
-            className="flex flex-col gap-3 sm:gap-4 short-wide:-m-1 short-wide:min-h-0 short-wide:overflow-y-auto short-wide:overscroll-contain short-wide:p-1"
+            className={cx(
+              'flex flex-col gap-3 sm:gap-4',
+              !visible &&
+                'short-wide:-m-1.5 short-wide:min-h-0 short-wide:overflow-y-auto short-wide:overscroll-contain short-wide:p-1.5',
+            )}
           >
             <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
               {announcement}
@@ -1254,111 +1269,39 @@ export const MarkEditor = ({
           </div>
         </div>
         {/* Outside the scrolling part, so Cancel and Apply are always in view. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="flex flex-wrap gap-1"
-            role="group"
-            aria-label={current ? nameOf(current.id) : 'Selected'}
-          >
-            <IconButton
-              label="Smaller"
-              disabled={!current || atMin(current)}
-              onClick={() => {
-                if (current) resize(current.id, 1 / SIZE_STEP)
-              }}
-            >
-              <MinusIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label="Larger"
-              disabled={!current || atMax(current)}
-              onClick={() => {
-                if (current) resize(current.id, SIZE_STEP)
-              }}
-            >
-              <PlusIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label="Turn left"
-              disabled={!current || !turnable(current) || current.angle <= -MARK_ANGLE_LIMIT}
-              onClick={() => {
-                if (current) turn(current.id, -TURN_STEP)
-              }}
-            >
-              <RotateLeftIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label="Turn right"
-              disabled={!current || !turnable(current) || current.angle >= MARK_ANGLE_LIMIT}
-              onClick={() => {
-                if (current) turn(current.id, TURN_STEP)
-              }}
-            >
-              <RotateRightIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label={current ? `Remove ${nameOf(current.id).toLowerCase()}` : 'Remove'}
-              disabled={!current}
-              onClick={() => {
-                if (current) remove(current.id)
-              }}
-            >
-              <TrashIcon width={16} height={16} />
-            </IconButton>
-          </div>
-          {current && (hasColour(current) || isCommentMark(current)) && (
-            <div className="flex gap-1" role="radiogroup" aria-label="Colour">
-              {coloursFor(current).map((colour) => (
-                <button
-                  key={colour.hex}
-                  type="button"
-                  role="radio"
-                  aria-checked={current.colour === colour.hex}
-                  aria-label={colour.name}
-                  title={colour.name}
-                  className={cx(
-                    'flex size-9 items-center justify-center rounded-full',
-                    current.colour === colour.hex && 'ring-2 ring-accent',
-                  )}
-                  onClick={() => {
-                    update(current.id, (m) => ({ ...m, colour: colour.hex }), false)
-                    announce(`${nameOf(current.id)} in ${colour.name.toLowerCase()}.`)
-                  }}
-                >
-                  <span
-                    className="block size-5 rounded-full border border-paper"
-                    style={{ background: colour.hex }}
-                  />
-                </button>
-              ))}
-            </div>
-          )}
-          <div className="ml-auto flex gap-2">
-            <Button
-              onClick={() => {
-                dialog.current?.close()
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              inactive={problems.length > 0}
-              {...(problems.length ? { 'aria-describedby': `${id}-problem` } : {})}
-              onClick={() => {
-                const kept = marks.filter((m) => markReady(m, all))
-                const used = new Set(kept.flatMap((m) => (isImageMark(m) ? [m.assetId] : [])))
-                onApply(
-                  kept,
-                  Object.values(added).filter((a) => used.has(a.id)),
-                )
-                dialog.current?.close()
-              }}
-            >
-              Apply
-            </Button>
-          </div>
-        </div>
+        <MarkActions
+          mark={current}
+          name={current ? nameOf(current.id) : 'Selected'}
+          atMin={!!current && atMin(current)}
+          atMax={!!current && atMax(current)}
+          onResize={(larger) => {
+            if (current) resize(current.id, larger ? SIZE_STEP : 1 / SIZE_STEP)
+          }}
+          onTurn={(by) => {
+            if (current) turn(current.id, by * TURN_STEP)
+          }}
+          onRemove={() => {
+            if (current) remove(current.id)
+          }}
+          onColour={(colour) => {
+            if (!current) return
+            update(current.id, (m) => ({ ...m, colour: colour.hex }), false)
+            announce(`${nameOf(current.id)} in ${colour.name.toLowerCase()}.`)
+          }}
+          problem={problems.length ? `${id}-problem` : undefined}
+          onCancel={() => {
+            dialog.current?.close()
+          }}
+          onApply={() => {
+            const kept = marks.filter((m) => markReady(m, all))
+            const used = new Set(kept.flatMap((m) => (isImageMark(m) ? [m.assetId] : [])))
+            onApply(
+              kept,
+              Object.values(added).filter((a) => used.has(a.id)),
+            )
+            dialog.current?.close()
+          }}
+        />
       </div>
       {making && (
         <SignatureMaker

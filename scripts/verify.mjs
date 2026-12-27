@@ -5817,18 +5817,19 @@ for (const [label, viewport] of [
     const editor = p.getByRole('dialog', { name: /^Fill and sign/ })
     await editor.waitFor()
     const inside = await editor.evaluate((d, i) => {
-      // What's on screen: on a short screen the tools scroll (step 86).
-      const boxes = [...d.querySelectorAll('h2, button, [data-mark-stage]')]
-        .filter((e) => e.checkVisibility() && !e.closest('[data-mark-tools] fieldset'))
-        .map((e) => e.getBoundingClientRect())
-        .filter((r) => r.width > 0)
-      return boxes.every(
-        (r) =>
-          r.top >= i.top - 0.5 &&
-          r.left >= i.left - 0.5 &&
-          r.right <= innerWidth - i.right + 0.5 &&
-          r.bottom <= innerHeight - i.bottom + 0.5,
+      // The tools can scroll up and down on a short screen (step 86), so
+      // only their sides are held to the insets; everything else, all four.
+      const all = [...d.querySelectorAll('h2, button, [data-mark-stage]')].filter((e) =>
+        e.checkVisibility(),
       )
+      const scrolls = (e) => !!e.closest('[data-mark-tools] fieldset')
+      const box = (e) => e.getBoundingClientRect()
+      const sides = (r) => r.left >= i.left - 0.5 && r.right <= innerWidth - i.right + 0.5
+      const ends = (r) => r.top >= i.top - 0.5 && r.bottom <= innerHeight - i.bottom + 0.5
+      return all.every((e) => {
+        const r = box(e)
+        return r.width === 0 || (sides(r) && (scrolls(e) || ends(r)))
+      })
     }, insets)
     check(inside, `the fill and sign editor keeps inside the safe area, ${side}`)
     await context.close()
@@ -8680,14 +8681,48 @@ for (const viewport of [
 
 // 86. Fill and sign on short screens (#121, audit 2026-12): on small phones,
 //     a phone on its side and a laptop zoomed to 200% (640×400) and 400%
-//     (320×256), the page is drawn at a usable size, Cancel and Apply are on
-//     screen without scrolling (they stay put while the tools scroll, with
-//     the tools beside the page on a short, wide screen), every tool can be
-//     scrolled to, nothing scrolls sideways, and axe is clean. On touch the
-//     keyboard keys aren't shown, but they are still read out.
+//     (320×256), the page is drawn at a usable size and can be seen whole,
+//     Cancel and Apply are on screen without scrolling (with a text mark
+//     selected too, when the last row wraps), every tool can be scrolled to
+//     and tapped, nothing scrolls sideways, and axe is clean; on its side the
+//     tools sit beside the page, but with the on-screen keyboard up the text
+//     box being typed in stays in view. On touch the keys aren't shown, but
+//     they are still read out.
+/** What of `el` can be seen: its box cut by every scrolling ancestor and the window. */
+const seen = (el) => {
+  let { top, bottom, left, right } = el.getBoundingClientRect()
+  // Up to the modal dialog: it's in the top layer, clipped by nothing outside it.
+  for (let a = el.parentElement; a; a = a.matches('dialog:modal') ? null : a.parentElement) {
+    const style = getComputedStyle(a)
+    if (style.display === 'contents' || !/auto|scroll|hidden/.test(style.overflowY)) continue
+    const r = a.getBoundingClientRect()
+    top = Math.max(top, r.top)
+    bottom = Math.min(bottom, r.bottom)
+    left = Math.max(left, r.left)
+    right = Math.min(right, r.right)
+  }
+  top = Math.max(top, 0)
+  bottom = Math.min(bottom, innerHeight)
+  return {
+    height: Math.max(0, bottom - top),
+    width: Math.max(0, right - left),
+    top,
+    left,
+    right,
+    bottom,
+  }
+}
+/** Whether a tap at the middle of what can be seen of `el` reaches it. */
+const tappable = (el) => {
+  const v = seen(el)
+  if (v.height < 1 || v.width < 1) return false
+  const hit = document.elementFromPoint((v.left + v.right) / 2, (v.top + v.bottom) / 2)
+  return !!hit && (hit === el || el.contains(hit))
+}
 for (const [width, height, touch, least] of [
-  [320, 256, false, 120],
+  [320, 256, false, 60],
   [640, 400, false, 200],
+  [1280, 800, false, 400],
   [320, 568, true, 200],
   [375, 667, true, 240],
   [844, 390, true, 200],
@@ -8706,50 +8741,90 @@ for (const [width, height, touch, least] of [
   const editor = p.getByRole('dialog', { name: /^Fill and sign/ })
   await editor.waitFor()
   await p.waitForTimeout(300)
-  const shown = await editor.evaluate((d) => {
-    const stage = d.querySelector('[data-mark-stage]')?.getBoundingClientRect()
-    const buttons = [...d.querySelectorAll('button')]
-    const at = (name) => buttons.find((b) => b.textContent === name)?.getBoundingClientRect()
-    const onScreen = (r) => !!r && r.top >= 0 && r.bottom <= innerHeight + 0.5
-    const help = d.querySelector(`#${CSS.escape(d.getAttribute('aria-describedby') ?? '')}`)
-    const keys = [...(help?.querySelectorAll('span') ?? [])].find((e) =>
-      e.textContent.startsWith('Keys:'),
-    )
-    return {
-      stage: stage ? Math.round(stage.height) : 0,
-      apply: onScreen(at('Apply')),
-      cancel: onScreen(at('Cancel')),
-      sideways: document.documentElement.scrollWidth > innerWidth,
-      keysShown: !!keys && keys.getBoundingClientRect().width > 1,
-      keysRead: !!help?.textContent.includes('Keys: arrows move'),
-    }
-  })
+  // The helpers, in the page under the same names (evaluate's code is sent as text).
+  await p.evaluate(`window.seen = ${seen.toString()}; window.tappable = ${tappable.toString()}`)
+  const measure = () =>
+    editor.evaluate((d) => {
+      const stage = d.querySelector('[data-mark-stage]')
+      const page = stage?.getBoundingClientRect()
+      const buttons = [...d.querySelectorAll('button')]
+      const at = (name) => buttons.find((b) => b.textContent === name)
+      const help = d.querySelector(`#${CSS.escape(d.getAttribute('aria-describedby') ?? '')}`)
+      const keys = [...(help?.querySelectorAll('span') ?? [])].find((e) =>
+        e.textContent.startsWith('Keys:'),
+      )
+      const shownBox = (el) => !!el && el.getBoundingClientRect().width > 1
+      const text = d.querySelector('[data-mark-text]')
+      return {
+        page: page ? Math.round(page.height) : 0,
+        pageSeen: stage ? Math.round(seen(stage).height) : 0,
+        apply: !!at('Apply') && tappable(at('Apply')),
+        cancel: !!at('Cancel') && tappable(at('Cancel')),
+        sideways: document.documentElement.scrollWidth > innerWidth,
+        keysShown: shownBox(help) && shownBox(keys),
+        keysRead: !!help?.textContent.includes('Keys: arrows move'),
+        text: text ? Math.round(seen(text).height) : null,
+        textTappable: text ? tappable(text) : null,
+      }
+    })
+  const shown = await measure()
   check(
-    shown.stage >= least && !shown.sideways,
-    `Fill and sign draws the page at least ${String(least)}px tall and nothing scrolls sideways, ${size}`,
+    shown.pageSeen >= least && shown.pageSeen >= shown.page - 1 && !shown.sideways,
+    `Fill and sign shows the whole page, at least ${String(least)}px tall, and nothing scrolls sideways, ${size}`,
     JSON.stringify(shown),
   )
-  if (height >= 300)
-    check(
-      shown.apply && shown.cancel,
-      `Cancel and Apply are on screen, ${size}`,
-      JSON.stringify(shown),
-    )
   check(
-    shown.keysRead && shown.keysShown === !touch,
-    `the editor's keys are read out, and shown only without touch, ${size}`,
+    shown.apply && shown.cancel,
+    `Cancel and Apply are on screen, ${size}`,
     JSON.stringify(shown),
   )
-  // Every tool can be reached: the last one scrolls into view.
+  check(
+    // A short screen hides the whole help for room (still read out).
+    shown.keysRead && shown.keysShown === (!touch && height > 480),
+    `the editor's keys are read out, and shown only without touch and with room, ${size}`,
+    JSON.stringify(shown),
+  )
+  // Every tool can be reached: the last one scrolls into view and takes a tap.
   const pen = editor.getByRole('button', { name: 'Pen' })
   await pen.scrollIntoViewIfNeeded()
-  const penBox = await pen.boundingBox()
   check(
-    !!penBox && penBox.y >= 0 && penBox.y + penBox.height <= height + 0.5,
-    `every tool can be scrolled to, ${size}`,
+    await pen.evaluate((el) => tappable(el)),
+    `every tool can be scrolled to and tapped, ${size}`,
   )
   await p.screenshot({ path: join(shots, `fill-sign-short-${size}.png`) })
   await axe(p, `Fill and sign, ${size}`)
+  // A text mark selected: its colours make the last row wrap.
+  await editor.getByRole('button', { name: 'Text', exact: true }).click()
+  await editor.getByLabel('Text 1: what it says').fill('Avery Quinn')
+  const selected = await measure()
+  check(
+    selected.apply && selected.cancel,
+    `Cancel and Apply are on screen with a text mark selected, ${size}`,
+    JSON.stringify(selected),
+  )
+  if (touch) {
+    // The on-screen keyboard takes half the height.
+    await p.evaluate(
+      (h) => {
+        const vv = window.visualViewport
+        Object.defineProperty(vv, 'height', { configurable: true, get: () => h })
+        vv.dispatchEvent(new Event('resize'))
+      },
+      Math.round(height / 2),
+    )
+    await editor.getByLabel('Text 1: what it says').focus()
+    let typing = await measure()
+    for (let i = 0; i < 20 && !typing.textTappable; i++) {
+      await p.waitForTimeout(100)
+      typing = await measure()
+    }
+    check(
+      (typing.text ?? 0) >= 30 && typing.textTappable === true,
+      `with the keyboard up, the text box being typed in stays in view, ${size}`,
+      JSON.stringify(typing),
+    )
+    await p.screenshot({ path: join(shots, `fill-sign-short-keyboard-${size}.png`) })
+  }
   await context.close()
 }
 
