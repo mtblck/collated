@@ -80,6 +80,24 @@ export default tseslint.config(
     },
   },
   {
+    // A file past 600 lines of code is doing too much: split it rather than
+    // raise this. The few already past it may not grow (audit 2026-12),
+    // and come down as they're split; tests and the task pages' copy are exempt.
+    files: ['src/**/*.{ts,tsx}', 'docs-site.ts'],
+    ignores: ['src/**/*.test.{ts,tsx}', 'src/components/tasks.ts'],
+    rules: { 'max-lines': ['error', { max: 600, skipBlankLines: true, skipComments: true }] },
+  },
+  ...Object.entries({
+    'src/App.tsx': 1630,
+    'src/components/MarkEditor.tsx': 920,
+    'src/components/Chrome.tsx': 740,
+    'docs-site.ts': 655,
+    'src/components/PdfCompare.tsx': 645,
+  }).map(([file, max]) => ({
+    files: [file],
+    rules: { 'max-lines': ['error', { max, skipBlankLines: true, skipComments: true }] },
+  })),
+  {
     files: ['**/*.{js,mjs}'],
     extends: [js.configs.recommended],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
