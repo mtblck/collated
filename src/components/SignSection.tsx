@@ -7,7 +7,7 @@ import type { WatermarkMark } from '../core/watermark'
 import { deviceSignatures } from '../state/signatureStore'
 import { Button } from './controls'
 import { SignIcon, TextIcon } from './Icons'
-import { MarkEditor } from './MarkEditor'
+import { MarkEditor } from './lazyEditors'
 
 /**
  * The Fill and sign part of a page's panel: opens the editor that puts

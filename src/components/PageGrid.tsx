@@ -54,6 +54,7 @@ interface CardProps {
   onRemove: (id: string) => void
 }
 
+/** A page in the grid. Off screen it isn't laid out or painted (content-visibility, #263); -m-3 p-3 gives shadows room. */
 const PageCard = memo(function PageCard({
   page,
   like,
@@ -108,7 +109,7 @@ const PageCard = memo(function PageCard({
     <li
       ref={ref}
       className={cx(
-        'group relative flex min-w-0 flex-col transition-opacity',
+        'group relative -m-3 flex min-w-0 flex-col p-3 transition-opacity [contain-intrinsic-size:auto_14.5rem] [content-visibility:auto] sm:[contain-intrinsic-size:auto_18rem]',
         isDragging && 'z-10 opacity-90',
         carried && 'opacity-40',
       )}
@@ -117,7 +118,8 @@ const PageCard = memo(function PageCard({
       <div
         className={cx(
           'relative rounded-2xl p-3 transition-colors hover:bg-ink/[0.04]',
-          dropTarget && 'bg-accent-dim outline-2 outline-accent outline-dashed hover:bg-accent-dim',
+          dropTarget &&
+            'bg-accent-dim outline-2 -outline-offset-2 outline-accent outline-dashed hover:bg-accent-dim',
         )}
       >
         <button

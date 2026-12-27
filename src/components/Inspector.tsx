@@ -20,12 +20,10 @@ import {
   RedactIcon,
 } from './Icons'
 import { usePageThumb } from '../hooks/usePageThumb'
-import { CropEditor } from './CropEditor'
-import { RedactEditor } from './RedactEditor'
 import { pageCovers } from '../core/redact'
 import { placedMarks } from '../core/marks'
 import { SignSection } from './SignSection'
-import { PageViewer } from './PageViewer'
+import { CropEditor, PageViewer, RedactEditor } from './lazyEditors'
 import { detailImage } from '../lib/detailImage'
 import { PagePreview } from './PagePreview'
 import { SectionField } from './SectionField'

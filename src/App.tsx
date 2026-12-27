@@ -36,6 +36,9 @@ import { compressionFor, estimateBytes } from './core/compression'
 import type { Skew } from './core/deskew'
 import { skewOf } from './lib/skew'
 import { looksBlank } from './lib/blank'
+import { useStable } from './hooks/useStable'
+import { ScanCamera } from './components/lazyEditors'
+import { editorLoaders, preloadEditors, reportEditorFailuresTo } from './components/editorLoaders'
 import { useBlankPages } from './hooks/useBlankPages'
 import { paperInFrame, paperOf } from './lib/paper'
 import { pageOrientation } from './lib/orientation'
@@ -79,7 +82,6 @@ import { BlankPagesBar } from './components/BlankPagesBar'
 import { PdfPasswordPrompt } from './components/PdfPasswordPrompt'
 import { SaveImages } from './components/SaveImages'
 import { ShareConfirm } from './components/ShareConfirm'
-import { ScanCamera } from './components/ScanCamera'
 import { canScan } from './lib/camera'
 import { taskFrom, type Task } from './components/tasks'
 import { CHECK_READY, EXPORT_READY, SETTINGS_READY, TOOL_READY } from './state/taskReady'
@@ -606,7 +608,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [hasPages])
   useEffect(() => {
     if (hasPages) deps.prepareExport()
-  }, [deps, hasPages])
+    if (hasPages) preloadEditors()
+    // The camera can open from the landing page, before there are pages.
+    else if (touch && deps.canScan) void editorLoaders.camera().catch(() => undefined)
+  }, [deps, hasPages, touch])
 
   useLayoutEffect(() => {
     const pending = focusRequest
@@ -634,6 +639,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     // A problem outranks asking for support.
     setSupportNote(false)
   }, [])
+  useEffect(() => reportEditorFailuresTo(notify), [notify])
 
   // Is there a document from last time to offer?
   useEffect(() => {
@@ -925,17 +931,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     },
     [announce, pages.length],
   )
-  const onSelect = useCallback(
-    (id: string, mode: PickMode) => {
-      const next = pick(pages, selection, id, mode)
-      setSelection(next)
-      // A plain click shows the page in the inspector, which says enough;
-      // below lg that opens the inspector's sheet.
-      if (mode !== 'only') announceSelection(next)
-      else if (narrow) setSheetFor(id)
-    },
-    [announceSelection, narrow, pages, selection],
-  )
+  const onSelect = useStable((id: string, mode: PickMode) => {
+    const next = pick(pages, selection, id, mode)
+    setSelection(next)
+    // A plain click shows the page in the inspector, which says enough;
+    // below lg that opens the inspector's sheet.
+    if (mode !== 'only') announceSelection(next)
+    else if (narrow) setSheetFor(id)
+  })
   const clearGroup = useCallback(() => {
     // Back to the page last picked, so the inspector (and focus in it) stays.
     const keep = selection.anchor ?? selection.ids[0] ?? null
@@ -1534,33 +1537,27 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     },
     [act],
   )
-  const onRemove = useCallback(
-    (id: string) => {
-      const index = pages.findIndex((p) => p.id === id)
-      const rest = pages.filter((p) => p.id !== id)
-      // The next page takes its place (else the previous); focus goes to it,
-      // and so does the selection if the removed page had it.
-      const neighbour = rest[Math.min(index, rest.length - 1)]
-      act({ type: 'removePage', id })
-      if (selection.ids.length === 1 && selection.ids[0] === id) selectOnly(neighbour?.id ?? null)
-      requestFocus(neighbour?.id ?? null, true)
-      announce(`Removed page ${index + 1}. Undo to bring it back.`)
-    },
-    [act, announce, pages, requestFocus, selectOnly, selection],
-  )
+  const onRemove = useStable((id: string) => {
+    const index = pages.findIndex((p) => p.id === id)
+    const rest = pages.filter((p) => p.id !== id)
+    // The next page takes its place (else the previous); focus goes to it,
+    // and so does the selection if the removed page had it.
+    const neighbour = rest[Math.min(index, rest.length - 1)]
+    act({ type: 'removePage', id })
+    if (selection.ids.length === 1 && selection.ids[0] === id) selectOnly(neighbour?.id ?? null)
+    requestFocus(neighbour?.id ?? null, true)
+    announce(`Removed page ${index + 1}. Undo to bring it back.`)
+  })
   const onMove = useCallback(
     (from: number, to: number) => {
       act({ type: 'movePage', from, to })
     },
     [act],
   )
-  const onMoveSelected = useCallback(
-    (from: number, to: number) => {
-      const at = blockDropIndex(pages, selection.ids, from, to)
-      act({ type: 'movePages', ids: selection.ids, at })
-    },
-    [act, pages, selection.ids],
-  )
+  const onMoveSelected = useStable((from: number, to: number) => {
+    const at = blockDropIndex(pages, selection.ids, from, to)
+    act({ type: 'movePages', ids: selection.ids, at })
+  })
   const onSettings = useCallback(
     (patch: Partial<Settings>, coalesce?: string) => {
       // Typing a title shouldn't create an undo step per keystroke.
