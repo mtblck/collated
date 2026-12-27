@@ -121,6 +121,15 @@ export const inboxKey = (id: string, index: number, kind: InboxKind = 'share') =
   `${inboxPrefix(id, kind)}${String(index).padStart(4, '0')}`
 /** When a file went into the inbox (ms since the epoch), so one never picked up can be swept. */
 export const AT_HEADER = 'X-Collated-At'
+/** How a shared or dropped file is kept in the inbox: its type, its name, and when it came in. */
+export const inboxResponse = (file: File, at: number) =>
+  new Response(file, {
+    headers: {
+      'Content-Type': file.type || 'application/octet-stream',
+      [NAME_HEADER]: encodeURIComponent(file.name),
+      [AT_HEADER]: String(at),
+    },
+  })
 /** Inbox files the app hasn't taken in this long never will be (the tab closed, or the app failed). */
 export const INBOX_TTL = 10 * 60_000
 /** Whether a cached URL is a share's or a task page's file, of any id. */

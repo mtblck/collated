@@ -1,8 +1,13 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
+  AT_HEADER,
   INBOX_CACHE,
+  NAME_HEADER,
   inInbox,
   inboxKey,
+  inboxResponse,
+  isInboxFile,
   offlinePage,
   onDemandCache,
   routeFor,
@@ -80,5 +85,25 @@ describe('service worker routes (#73)', () => {
       inboxKey('a', 10),
     ])
     expect(inInbox('a', `${ORIGIN}${inboxKey('ab', 0)}`)).toBe(false)
+  })
+})
+
+describe('inbox files (#73, #185; ADR 0060)', () => {
+  it('keep their type, name and when they came in, so a stale one can be swept', async () => {
+    const file = new File(['x'], 'Lease – signed.pdf', { type: 'application/pdf' })
+    const response = inboxResponse(file, 1234)
+    expect(response.headers.get('Content-Type')).toBe('application/pdf')
+    expect(decodeURIComponent(response.headers.get(NAME_HEADER) ?? '')).toBe('Lease – signed.pdf')
+    expect(response.headers.get(AT_HEADER)).toBe('1234')
+    expect(await response.text()).toBe('x')
+    expect(inboxResponse(new File([''], 'a'), 1).headers.get('Content-Type')).toBe(
+      'application/octet-stream',
+    )
+  })
+
+  it('are told apart from the rest of the cache', () => {
+    expect(isInboxFile(`https://x.test${inboxKey('a', 0)}`)).toBe(true)
+    expect(isInboxFile(`https://x.test${inboxKey('a', 0, 'drop')}`)).toBe(true)
+    expect(isInboxFile('https://x.test/assets/app.js')).toBe(false)
   })
 })

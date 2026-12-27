@@ -215,11 +215,11 @@ describe('files arriving from outside (#73)', () => {
     await inbox.put(inboxKey('bad', 1), new Response('y'))
     const match = inbox.match.bind(inbox)
     let calls = 0
-    inbox.match = (async (...args: Parameters<Cache['match']>) => {
+    inbox.match = async (...args: Parameters<Cache['match']>) => {
       calls += 1
       if (calls === 2) throw new Error('unreadable')
       return match(...args)
-    })
+    }
     await expect(takeShared('bad', storage)).rejects.toThrow('unreadable')
     expect(await inbox.keys()).toEqual([])
   })

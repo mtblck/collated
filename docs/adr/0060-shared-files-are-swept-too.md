@@ -6,6 +6,7 @@ public: false
 
 - **Status:** Accepted
 - **Date:** 2026-12-27
+- **Amends:** [0007](0007-installable-offline-app.md), [0039](0039-task-pages-hand-files-to-the-app.md) (`sweepDrops` is now `sweepInbox`)
 - **PR:** <https://github.com/mtblck/collated/pull/260>
 
 ## Context
@@ -27,6 +28,6 @@ the whole inbox cache.
 
 ## Consequences
 
-Nothing shared to Collated outlives ten minutes unless the app is taking it.
+No shared file outlives the next start of the app by more than ten minutes, and Start over removes any at once.
 A share or drop on its way in another tab at the moment of Start over is lost;
 that tab says it found nothing to add.

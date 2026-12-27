@@ -244,6 +244,8 @@ export interface AppDeps {
   prepareExport: () => void
   /** The document kept on this device across a reload (#74). */
   work: WorkStore
+  /** Deletes files shared or dropped that never made it in (#73, #185; ADR 0060). */
+  clearInbox: () => Promise<void>
   /** Files shared to Collated or opened with it (#73); returns the unsubscribe. */
   incoming: (fn: (incoming: Incoming) => void) => () => void
   /** The time, for when the support note last showed. */
@@ -296,6 +298,7 @@ const defaultDeps = (): AppDeps => ({
   locale: navigator.language,
   prepareExport,
   work: deviceWorkStore(),
+  clearInbox: () => ('caches' in window ? clearInbox(window.caches) : Promise.resolve()),
   now: () => Date.now(),
   incoming: listenForIncoming,
   leave: (href) => {
@@ -2161,8 +2164,6 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     reset(loadSettings(deps.storage, deps.locale))
     tooBig.current = false
     void deps.work.clear()
-    // Files shared or dropped that never made it in (#73, #185).
-    if ('caches' in window) void clearInbox(window.caches).catch(console.error)
     assetStore.clear()
     forgetPageThumbs()
     forgetPageWords()
@@ -2182,8 +2183,12 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     announce(
       `Started over: removed ${plural(count, 'page')} and the undo history. Add files to begin again.`,
     )
+    // Last, and never in the way of the rest: files shared or dropped that never made it in.
+    const clearInboxNow = deps.clearInbox
+    void Promise.resolve().then(clearInboxNow).catch(console.error)
   }, [
     announce,
+    deps.clearInbox,
     deps.locale,
     deps.storage,
     deps.work,

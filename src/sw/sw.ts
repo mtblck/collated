@@ -7,11 +7,10 @@
  * The strategy itself is in routes.ts.
  */
 import {
-  AT_HEADER,
   INBOX_CACHE,
-  NAME_HEADER,
   SHARE_PARAM,
   inboxKey,
+  inboxResponse,
   offlinePage,
   onDemandCache,
   routeFor,
@@ -149,25 +148,12 @@ const onDemand = async (request: Request) => {
 const share = async (request: Request) => {
   const id = crypto.randomUUID()
   // When they came in, so files the app never takes are swept (lib/incoming.ts).
-  const at = String(Date.now())
+  const at = Date.now()
   try {
     const form = await request.formData()
     const files = form.getAll('files').filter((f): f is File => f instanceof File && f.size > 0)
     const inbox = await caches.open(INBOX_CACHE)
-    await Promise.all(
-      files.map((file, i) =>
-        inbox.put(
-          inboxKey(id, i),
-          new Response(file, {
-            headers: {
-              'Content-Type': file.type || 'application/octet-stream',
-              [NAME_HEADER]: encodeURIComponent(file.name),
-              [AT_HEADER]: at,
-            },
-          }),
-        ),
-      ),
-    )
+    await Promise.all(files.map((file, i) => inbox.put(inboxKey(id, i), inboxResponse(file, at))))
   } catch (error) {
     // The app still opens; it finds nothing to add and says so.
     console.error(error)
