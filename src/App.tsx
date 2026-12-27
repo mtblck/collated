@@ -10,6 +10,7 @@ import type { Skew } from './core/deskew'
 import { skewOf } from './lib/skew'
 import { looksBlank } from './lib/blank'
 import { useStable } from './hooks/useStable'
+import { useReadFiles } from './hooks/useReadFiles'
 import { useUndoNotice } from './hooks/useUndoNotice'
 import { Notices } from './components/Notices'
 import { useNotices } from './hooks/useNotices'
@@ -76,7 +77,6 @@ import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages
 import { pdfToExcel, pdfToText, pdfToWord } from './export/lazyDocuments'
 import { download as saveFile, exportPdf, prepareExport } from './export/exportPdf'
 import { trackAll, trackOnce } from './lib/track'
-import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
 import { clearInbox, listenForIncoming, type Incoming } from './lib/incoming'
 import { sentLog } from './lib/sentLog'
 import { SentDialog } from './components/SentReport'
@@ -85,7 +85,7 @@ import { FormFill } from './components/FormFill'
 import type { Answers, FormField } from './core/formFields'
 import { useReports, type Report } from './hooks/useReports'
 import { assetStore } from './import/assetStore'
-import { ImportError, importFile, type ImportOptions, type Imported } from './import/importFile'
+import { importFile, type ImportOptions, type Imported } from './import/importFile'
 import {
   loadKeepWork,
   loadScanAuto,
@@ -310,25 +310,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const selectOnly = useCallback((id: string | null) => {
     setSelection(id ? { ids: [id], anchor: id } : EMPTY_SELECTION)
   }, [])
-  const [importing, setImporting] = useState<{
-    file: number
-    files: number
-    /** Pages read so far of a multi-page PDF. */
-    pages?: { done: number; total: number }
-  } | null>(null)
   // In memory only: never in settings, storage or undo history.
   const [password, setPassword] = useState('')
-  /**
-   * A PDF being added that needs its password (#114). What's typed goes
-   * straight to pdf.js and is forgotten once the file is open.
-   */
-  const [locked, setLocked] = useState<{
-    name: string
-    wrong: boolean
-    /** Counts the asks, so a retry opens a fresh, empty prompt. */
-    ask: number
-    answer: (password: string | null) => void
-  } | null>(null)
   /** Which pages to export, and into how many files (#66). Per document, so not saved. */
   const [split, setSplit] = useState<SplitOptions>(DEFAULT_SPLIT)
   const [status, setStatus] = useState('')
@@ -444,6 +427,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [railKey])
   /** Bumped by Start over, so work started before it doesn't land after it. */
   const generation = useRef(0)
+  const { importing, locked, readFiles } = useReadFiles({
+    importFile: deps.importFile,
+    newId: deps.newId,
+    generationRef: generation,
+  })
   /**
    * Where focus goes after a change that may remove the focused control:
    * a page's select button (else the add/choose button). `always` moves it
@@ -617,57 +605,10 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       // its Undo ends here too: the new document replaces the saved one.
       setOffer(null)
       endDiscardWait()
-      setImporting({ file: 1, files: files.length })
       setStatus(`Reading ${plural(files.length, 'file')}…`)
-      const added: Asset[] = []
-      const cropped: Record<string, Quad> = {}
-      const failed: string[] = []
-      const started = generation.current
-      // One at a time: decoding several 12-megapixel photos at once can
-      // exhaust memory on a phone.
-      for (const [i, file] of files.entries()) {
-        try {
-          setImporting({ file: i + 1, files: files.length })
-          let asks = 0
-          const imported = await deps.importFile(file, deps.newId, {
-            onPage: (done, total) => {
-              setImporting({ file: i + 1, files: files.length, pages: { done, total } })
-            },
-            askPassword: (wrong) =>
-              new Promise((resolve) => {
-                setLocked({
-                  name: file.name || 'this PDF',
-                  wrong,
-                  ask: ++asks,
-                  answer: (given) => {
-                    setLocked(null)
-                    resolve(given)
-                  },
-                })
-              }),
-          })
-          if (generation.current !== started) break
-          for (const { id, bytes } of imported.files) assetStore.putBytes(id, bytes)
-          added.push(...imported.assets)
-          const crop = corners?.[i]
-          const only = imported.assets.length === 1 ? imported.assets[0] : undefined
-          if (crop && only) cropped[only.id] = crop
-        } catch (error) {
-          // Expected failures (unsupported file, password) are ImportErrors
-          // with a message for the person; anything else is a bug, so keep
-          // its details in the console for reports.
-          if (!(error instanceof ImportError)) console.error(error)
-          const reason =
-            error instanceof ImportError
-              ? error.message
-              : isStaleBuild(error)
-                ? STALE_BUILD_MESSAGE
-                : 'It could not be read as an image or PDF.'
-          failed.push(`${file.name || 'A file'}: ${reason}`)
-        }
-      }
-      setImporting(null)
-      if (generation.current !== started) return
+      const read = await readFiles(files, corners)
+      if (!read) return
+      const { added, cropped, failed } = read
       let ready: Task['ready']
       /** The form task's PDF has no fields (#216): said instead of its button. */
       let noForm = false
@@ -746,7 +687,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           .join(' '),
       )
     },
-    [act, deps, endDiscardWait, forgetTask, notify],
+    [act, deps, endDiscardWait, forgetTask, notify, readFiles],
   )
 
   // Drop anywhere, paste anywhere, and keyboard undo/redo.
