@@ -38,6 +38,7 @@ export default tseslint.config(
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
       'src/core/pdf.ts',
+      'src/core/build/*.ts',
       'src/core/pdfSanitize.ts',
       'src/core/pdfImages.ts',
       'src/core/pdfUnlock.ts',
@@ -61,7 +62,7 @@ export default tseslint.config(
           patterns: [
             {
               regex:
-                '/core/(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf|formKeep|pdfSign|markupPdf|commentPdf|commentKeep)$|^\\./(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf|formKeep|pdfSign|markupPdf|commentPdf|commentKeep)$',
+                '/core/build/|^\\./build/|/core/(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf|formKeep|pdfSign|markupPdf|commentPdf|commentKeep)$|^\\./(pdf(Sanitize|Unlock|Images|a)?|splitBuild|glyphless|imposePdf|formKeep|pdfSign|markupPdf|commentPdf|commentKeep)$',
               allowTypeImports: true,
               message: 'core/pdf pulls pdf-lib into the main bundle; use it from the worker.',
             },
