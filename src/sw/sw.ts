@@ -14,13 +14,12 @@ import {
   offlinePage,
   onDemandCache,
   routeFor,
-  isHashed,
-  olderShells,
   sentReport,
   shellCache,
   staleCaches,
   type SwManifest,
 } from './routes'
+import { fillShell } from './install'
 
 declare const __SW_MANIFEST__: SwManifest
 const manifest = __SW_MANIFEST__
@@ -58,32 +57,7 @@ const PAGE_TIMEOUT_MS = 4000
 scope.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
-      const name = shellCache(manifest)
-      const cache = await caches.open(name)
-      const older = await Promise.all(
-        olderShells(manifest, await caches.keys()).map((old) => caches.open(old)),
-      )
-      // A file the last build had under the same hashed name is the same file:
-      // copied over, not downloaded again. The rest are fetched (`cache:
-      // 'reload'` skips the HTTP cache, so they match this build). If any
-      // fails, the half-filled shell goes and the install fails, as before.
-      try {
-        const copied = await Promise.all(
-          manifest.shell.map(async (path) => {
-            if (!isHashed(path)) return false
-            for (const old of older) {
-              const kept = await old.match(path)
-              if (kept) return cache.put(path, kept).then(() => true)
-            }
-            return false
-          }),
-        )
-        const fetched = manifest.shell.filter((_, i) => !copied[i])
-        await cache.addAll(fetched.map((path) => new Request(path, { cache: 'reload' })))
-      } catch (error) {
-        await caches.delete(name)
-        throw error
-      }
+      await fillShell(manifest, caches, scope.location.origin)
       // A new build takes over at once. Pages load from the network first, so
       // an open tab is already on the newest build or about to be; one still on
       // an older one meets the stale-build message (#42) as without a worker.
