@@ -782,18 +782,24 @@ describe('App', () => {
 
     it('Start over deletes the saved copy', async () => {
       const { backend, visit } = device()
-      const { user, upload } = visit()
+      const clearInbox = vi.fn(() => Promise.resolve())
+      const { user, upload } = visit({ clearInbox })
       await upload('a.jpg')
       await saved(backend)
       await user.click(screen.getByRole('button', { name: 'More' }))
       await user.click(screen.getByRole('button', { name: 'Start over…', hidden: true }))
       const dialog = screen.getByRole('dialog', { name: 'Start over?' })
       expect(dialog).toHaveAccessibleDescription(/deletes the copy kept on this device/)
+      expect(clearInbox).not.toHaveBeenCalled()
       await user.click(within(dialog).getByRole('button', { name: 'Start over' }))
       await waitFor(async () => {
         expect(await backend.getDoc()).toBeUndefined()
       })
       expect(backend.bytes.size).toBe(0)
+      // And whatever was shared or dropped that never made it in (ADR 0060).
+      await waitFor(() => {
+        expect(clearInbox).toHaveBeenCalledOnce()
+      })
     })
 
     describe('the wordmark goes back to the landing view', () => {
