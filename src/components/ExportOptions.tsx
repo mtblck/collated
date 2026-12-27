@@ -20,7 +20,7 @@ import { describePlan, type Plan, type SplitMode, type SplitOptions } from '../c
 import { formatBytes } from '../core/units'
 import { WATERMARK_OPACITY_MIN, unsupportedCharacters } from '../core/watermark'
 import { SignWithId, type SigningProps } from './SignWithId'
-import { Button } from './controls'
+import { Button, checkBox, checkRow } from './controls'
 import { cx } from './cx'
 import type { ExportState } from './DocumentBar'
 import { ArrowRightIcon, DownloadIcon, LockIcon } from './Icons'
@@ -651,10 +651,10 @@ export const ExportOptions = ({
 
             {!paged && (
               <div className="mt-5 border-t border-rule pt-4">
-                <label className="flex items-start gap-2 text-sm">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)]"
+                    className={checkBox}
                     checked={settings.ocr}
                     aria-describedby={`${id}-ocr-hint`}
                     onChange={(event) => {
@@ -697,10 +697,10 @@ export const ExportOptions = ({
             {!text && (
               <>
                 <div className="mt-4">
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className={checkRow}>
                     <input
                       type="checkbox"
-                      className="accent-[var(--c-ink)]"
+                      className={checkBox}
                       checked={settings.pageNumbers.show}
                       onChange={(event) => {
                         onSettings({
@@ -793,10 +793,10 @@ export const ExportOptions = ({
 
             {!paged && (
               <div className="mt-4">
-                <label className="flex items-start gap-2 text-sm">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)]"
+                    className={checkBox}
                     checked={settings.bookmarkFiles}
                     aria-describedby={`${id}-bookmarks-hint`}
                     onChange={(event) => {
@@ -815,10 +815,10 @@ export const ExportOptions = ({
 
             {!text && (
               <div className="mt-4">
-                <label className="flex items-center gap-2 text-sm">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="accent-[var(--c-ink)]"
+                    className={checkBox}
                     checked={watermark.show}
                     onChange={(event) => {
                       setWatermark({ show: event.target.checked })
@@ -1000,10 +1000,10 @@ export const ExportOptions = ({
                       </p>
                     </fieldset>
                     <div>
-                      <label className="flex items-start gap-2 text-sm">
+                      <label className={checkRow}>
                         <input
                           type="checkbox"
-                          className="mt-0.5 accent-[var(--c-ink)]"
+                          className={checkBox}
                           checked={watermark.flatten}
                           aria-describedby={`${id}-wm-flatten-hint`}
                           onChange={(event) => {
@@ -1024,10 +1024,10 @@ export const ExportOptions = ({
 
             {!paged && hasForm && (
               <div className="mt-5 border-t border-rule pt-4">
-                <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5"
+                    className={checkBox}
                     checked={keepForm}
                     aria-describedby={`${id}-keep-form-hint`}
                     data-keep-form
@@ -1047,10 +1047,10 @@ export const ExportOptions = ({
 
             {!paged && hasComments && (
               <div className="mt-5 border-t border-rule pt-4">
-                <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5"
+                    className={checkBox}
                     checked={keepComments}
                     aria-describedby={`${id}-keep-comments-hint`}
                     data-keep-comments
@@ -1070,11 +1070,10 @@ export const ExportOptions = ({
 
             {!paged && (
               <div className="mt-5 border-t border-rule pt-4">
-                {/* The row is the target: 44px tall on touch screens. */}
-                <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5"
+                    className={checkBox}
                     checked={archive}
                     aria-describedby={`${id}-pdfa-hint`}
                     onChange={(event) => {

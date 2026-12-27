@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import type { DuplexGroups, SortKey } from '../core/order'
 import { cx } from './cx'
-import { Button } from './controls'
+import { Button, checkBox, checkRow } from './controls'
 import {
   InterleaveIcon,
   LockIcon,
@@ -360,14 +360,19 @@ export const MoreMenu = ({
               <span
                 aria-hidden="true"
                 className={cx(
-                  'relative h-[18px] w-8 shrink-0 rounded-full transition-colors',
-                  keepWork ? 'bg-accent' : 'bg-control',
+                  // Forced colours drop both fills, so the track and knob take system colours.
+                  'relative h-[18px] w-8 shrink-0 rounded-full transition-colors forced-colors:border forced-colors:border-[ButtonText] forced-colors:forced-color-adjust-none',
+                  keepWork
+                    ? 'bg-accent forced-colors:bg-[Highlight]'
+                    : 'bg-control forced-colors:bg-[Canvas]',
                 )}
               >
                 <span
                   className={cx(
-                    'absolute top-0.5 left-0.5 size-3.5 rounded-full bg-paper transition-transform',
-                    keepWork && 'translate-x-3.5',
+                    'absolute top-0.5 left-0.5 size-3.5 rounded-full bg-paper transition-transform forced-colors:top-px forced-colors:left-px',
+                    keepWork
+                      ? 'translate-x-3.5 forced-colors:bg-[HighlightText]'
+                      : 'forced-colors:bg-[ButtonText]',
                   )}
                 />
               </span>
@@ -451,10 +456,10 @@ export const MoreMenu = ({
               <p>The counts differ, so the extra pages will go at the end.</p>
             )}
           </div>
-          <label className="flex items-start gap-2 text-sm">
+          <label className={checkRow}>
             <input
               type="checkbox"
-              className="mt-0.5 accent-[var(--c-ink)]"
+              className={checkBox}
               checked={backsReversed}
               onChange={(event) => {
                 setBacksReversed(event.target.checked)

@@ -147,6 +147,9 @@ export const Segmented = <T extends string>({
             className={cx(
               'relative flex flex-1 items-center justify-center rounded-[0.4375rem] px-3 text-sm whitespace-nowrap transition-colors pointer-coarse:min-w-11',
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
+              // In forced colours the fill is dropped, so the chosen one takes the system's.
+              value === option.value &&
+                'forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
               disabled
                 ? value === option.value
                   ? 'bg-ink/15 text-ink-muted'
@@ -180,3 +183,11 @@ export const FieldLabel = ({ htmlFor, children }: { htmlFor: string; children: R
     {children}
   </label>
 )
+
+/**
+ * A checkbox and its words as one row. The row is the target: 44px tall on
+ * touch screens (ADR 0034), with a larger box, like the Button sizes.
+ */
+export const checkRow =
+  'flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center'
+export const checkBox = 'mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5'
