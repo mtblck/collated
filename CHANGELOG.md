@@ -55,6 +55,7 @@ it (ADR 0031).
 
 ### Changed
 
+- Collated starts with about 36 kB less code, as Word, Excel and text export load when first used, and the export worker is about 83 kB smaller (#274).
 - On a phone, each task page’s button is on the first screen, above the strip that says nothing is uploaded (#269).
 - Tapping a page is quicker in long documents (about three times faster at 200 pages on a phone), and the app has less code to start up: the page editors and the scan camera load ahead, in the background, once they could be needed (#263).
 - The docs, tool pages and the page-not-found page have the home page's header: the privacy note, Docs, Source and the light and dark switch, in the same places (#195).

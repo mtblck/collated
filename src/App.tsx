@@ -103,9 +103,7 @@ import { imposition, type Imposition } from './core/impose'
 import { localeDefaults } from './core/pageSizes'
 import { DEFAULT_SPLIT, pagesUsed, planExport, type SplitOptions } from './core/split'
 import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages'
-import { pdfToText } from './export/exportText'
-import { pdfToWord } from './export/exportWord'
-import { pdfToExcel } from './export/exportExcel'
+import { pdfToExcel, pdfToText, pdfToWord } from './export/lazyDocuments'
 import { NO_BATES, NO_HEADER_FOOTER } from './core/margins'
 import {
   download as saveFile,
