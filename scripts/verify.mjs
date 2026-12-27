@@ -8694,7 +8694,7 @@ const seen = (el) => {
   // Up to the modal dialog: it's in the top layer, clipped by nothing outside it.
   for (let a = el.parentElement; a; a = a.matches('dialog:modal') ? null : a.parentElement) {
     const style = getComputedStyle(a)
-    if (style.display === 'contents' || !/auto|scroll|hidden/.test(style.overflowY)) continue
+    if (style.display === 'contents' || !/auto|scroll|hidden|clip/.test(style.overflowY)) continue
     const r = a.getBoundingClientRect()
     top = Math.max(top, r.top)
     bottom = Math.min(bottom, r.bottom)
@@ -8703,6 +8703,8 @@ const seen = (el) => {
   }
   top = Math.max(top, 0)
   bottom = Math.min(bottom, innerHeight)
+  left = Math.max(left, 0)
+  right = Math.min(right, innerWidth)
   return {
     height: Math.max(0, bottom - top),
     width: Math.max(0, right - left),
@@ -8791,6 +8793,21 @@ for (const [width, height, touch, least] of [
     await pen.evaluate((el) => tappable(el)),
     `every tool can be scrolled to and tapped, ${size}`,
   )
+  if (!touch) {
+    // Focused from the keyboard, Pen scrolls into view with room for its ring.
+    await pen.focus()
+    check(
+      await pen.evaluate((el) => {
+        // The ring reaches 5px out (2px at a 3px offset): the scroller must show that much.
+        const r = el.getBoundingClientRect()
+        let a = el.parentElement
+        while (a && getComputedStyle(a).overflowY !== 'auto') a = a.parentElement
+        const scroller = a?.getBoundingClientRect()
+        return !!scroller && scroller.bottom >= r.bottom + 5 && scroller.top <= r.top - 5
+      }),
+      `a focused tool's ring isn't cut off by the scrolling, ${size}`,
+    )
+  }
   await p.screenshot({ path: join(shots, `fill-sign-short-${size}.png`) })
   await axe(p, `Fill and sign, ${size}`)
   // A text mark selected: its colours make the last row wrap.

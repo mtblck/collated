@@ -751,8 +751,9 @@ export const MarkEditor = ({
         {/* On a short screen (or zoomed in) the page keeps its height and this part scrolls. */}
         <div
           className={cx(
-            // Room for the focus rings (2px at a 3px offset), which the scrolling clips.
-            '-m-1.5 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-1.5 sm:gap-4',
+            // Room for the focus rings (2px at a 3px offset), which the scrolling clips,
+            // kept when a control is scrolled into view too.
+            '-m-1.5 flex min-h-0 flex-1 scroll-py-1.5 flex-col gap-3 overflow-y-auto overscroll-contain p-1.5 sm:gap-4',
             !visible && 'short-wide:contents',
           )}
         >
@@ -881,7 +882,7 @@ export const MarkEditor = ({
             className={cx(
               'flex flex-col gap-3 sm:gap-4',
               !visible &&
-                'short-wide:-m-1.5 short-wide:min-h-0 short-wide:overflow-y-auto short-wide:overscroll-contain short-wide:p-1.5',
+                'short-wide:-m-1.5 short-wide:min-h-0 short-wide:scroll-py-1.5 short-wide:overflow-y-auto short-wide:overscroll-contain short-wide:p-1.5',
             )}
           >
             <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
