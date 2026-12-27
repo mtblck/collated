@@ -25,7 +25,10 @@ export const TESSERACT_CORE_LICENSES = [
   'giflib.txt',
   'openlibm.txt',
 ] as const
-/** Packages whose notice ships as `<name>-LICENSE.txt`, with the file it's in. */
+/** Where a package's notice ships: `@scope/name` as `scope-name-LICENSE.txt`. */
+export const noticeName = (pkg: string) => `${pkg.replace('/', '-').replace('@', '')}-LICENSE.txt`
+
+/** Packages whose notice ships as `noticeName(pkg)`, with the file it's in. */
 export const NOTICE_PACKAGES: readonly (readonly [string, string])[] = [
   ['react', 'LICENSE'],
   ['react-dom', 'LICENSE'],
@@ -78,13 +81,10 @@ export const LICENSE_FILES: Record<string, string> = {
     'LICENSE',
   ),
   'peculiar-utils-LICENSE.txt': fromPackage('@peculiar/utils', 'LICENSE'),
-  // MIT and 0BSD notices for the code in the app and its export worker: the
+  // MIT and 0BSD notices for the code in the app and its workers: the
   // minifier drops the copyright comments, so the texts ship here instead.
   ...Object.fromEntries(
-    NOTICE_PACKAGES.map(([pkg, file]) => [
-      `${pkg.replace('/', '-').replace('@', '')}-LICENSE.txt`,
-      fromPackage(pkg, file),
-    ]),
+    NOTICE_PACKAGES.map(([pkg, file]) => [noticeName(pkg), fromPackage(pkg, file)]),
   ),
   // The interface's typefaces (src/assets/fonts), vendored.
   'geist-OFL.txt': vendored('geist-OFL.txt'),

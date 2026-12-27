@@ -202,7 +202,7 @@ Words under 40% confidence are dropped as noise, unless every letter in them is 
 
 Everything is self-hosted under `ocr/` by a small Vite plugin. Otherwise tesseract.js fetches from a CDN and starts a `blob:` worker, both refused by the CSP (it runs with `workerBlobURL: false`).
 
-First use downloads one engine variant (about 1.5–1.8 MB gzipped) and the chosen language's "best_int" data (0.4–3.7 MB gzipped). `core/ocrLanguages.ts` lists them (ADR 0011).
+First use downloads one engine variant (about 1.5 MB gzipped) and the chosen language's "best_int" data (0.4–3.8 MB gzipped). `core/ocrLanguages.ts` lists them (ADR 0011).
 
 **Auto-rotate pages** uses Tesseract's orientation detection, which only the legacy engine has. So it starts a second worker on a legacy variant (~1.8 MB gzipped) with the `osd` data (4.3 MB); see ADR 0004.
 

@@ -10,7 +10,7 @@ licence texts that must travel with them are published with the site under
 [UTIF.js's](https://collatedpdf.com/licenses/UTIF-LICENSE.txt) and [pako's](https://collatedpdf.com/licenses/pako-LICENSE.txt) MIT notices,
 [PKI.js's](https://collatedpdf.com/licenses/pkijs-LICENSE.txt), [asn1js's](https://collatedpdf.com/licenses/asn1js-LICENSE.txt) and [bytestreamjs's](https://collatedpdf.com/licenses/bytestreamjs-LICENSE.txt) BSD-3-Clause notices,
 [@noble/hashes's](https://collatedpdf.com/licenses/noble-hashes-LICENSE.txt) and [@peculiar/utils's](https://collatedpdf.com/licenses/peculiar-utils-LICENSE.txt) MIT notices,
-the MIT (and tslib's 0BSD) notice of every library in the app and its export worker, as `<name>-LICENSE.txt`
+the MIT (and tslib's 0BSD) notice of every library in the app and its workers, as `<name>-LICENSE.txt`
 (for example [React's](https://collatedpdf.com/licenses/react-LICENSE.txt) and [pdf-lib's](https://collatedpdf.com/licenses/cantoo-pdf-lib-LICENSE.txt); the list is `NOTICE_PACKAGES` in `licenses.ts`),
 the [Geist](https://collatedpdf.com/licenses/geist-OFL.txt) and [Dancing Script](https://collatedpdf.com/licenses/dancing-script-OFL.txt) font licences,
 [the OCR worker's bundled notices](https://collatedpdf.com/licenses/tesseract-worker-NOTICES.txt),

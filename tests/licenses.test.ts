@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { createRequire } from 'node:module'
-import { LICENSE_FILES, NOTICE_PACKAGES, TESSERACT_CORE_LICENSES } from '../licenses'
+import { LICENSE_FILES, NOTICE_PACKAGES, TESSERACT_CORE_LICENSES, noticeName } from '../licenses'
 
 describe('shipped licence texts', () => {
   it('resolve to the upstream texts', () => {
@@ -44,8 +44,7 @@ describe('shipped licence texts', () => {
 describe('notices for the bundled libraries', () => {
   it('ship each one’s own licence text', () => {
     for (const [pkg] of NOTICE_PACKAGES) {
-      const name = `${pkg.replace('/', '-').replace('@', '')}-LICENSE.txt`
-      const text = readFileSync(LICENSE_FILES[name] ?? '', 'utf8')
+      const text = readFileSync(LICENSE_FILES[noticeName(pkg)] ?? '', 'utf8')
       expect(text, pkg).toMatch(/Permission (is hereby granted|to use, copy)/)
     }
     expect(readFileSync(LICENSE_FILES['geist-OFL.txt'] ?? '', 'utf8')).toContain('Vercel')
@@ -54,14 +53,47 @@ describe('notices for the bundled libraries', () => {
     )
   })
 
-  it('cover every runtime dependency', () => {
-    const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8')) as {
-      dependencies: Record<string, string>
+  it('cover every runtime package, the ones pulled in by others too', () => {
+    const { packages } = JSON.parse(readFileSync('package-lock.json', 'utf8')) as {
+      packages: Record<string, { dev?: boolean }>
     }
-    // Shipped under a notice listed elsewhere in LICENSE_FILES.
-    const elsewhere = ['asn1js', 'pkijs', 'libheif-js', 'pdfjs-dist', 'tesseract.js', 'utif2']
-    for (const pkg of Object.keys(dependencies)) {
-      if (pkg.startsWith('@tesseract.js-data/') || elsewhere.includes(pkg)) continue
+    const runtime = new Set(
+      Object.entries(packages)
+        .filter(([path, entry]) => path !== '' && entry.dev !== true)
+        .map(([path]) => path.replace(/^.*node_modules\//, '')),
+    )
+    // Shipped under a notice of their own in LICENSE_FILES, or in the OCR
+    // worker's notices (tesseract-core/README.md).
+    const elsewhere = [
+      'asn1js',
+      'bytestreamjs',
+      'pkijs',
+      '@noble/hashes',
+      '@peculiar/utils',
+      'libheif-js',
+      'pdfjs-dist',
+      'tesseract.js',
+      'tesseract.js-core',
+      'utif2',
+      'pako',
+      'idb-keyval',
+      'wasm-feature-detect',
+      'zlibjs',
+      'bmp-js',
+      'is-url',
+    ]
+    // Never in the browser: Node-only optional dependencies of pdf.js and tesseract.js.
+    const nodeOnly = [
+      '@napi-rs/canvas',
+      'node-fetch',
+      'whatwg-url',
+      'tr46',
+      'webidl-conversions',
+      'opencollective-postinstall',
+    ]
+    for (const pkg of runtime) {
+      if (pkg.startsWith('@tesseract.js-data/')) continue
+      if (elsewhere.includes(pkg) || nodeOnly.includes(pkg)) continue
       expect(
         NOTICE_PACKAGES.some(([p]) => p === pkg),
         pkg,
