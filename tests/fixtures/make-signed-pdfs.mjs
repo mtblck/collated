@@ -22,6 +22,8 @@
  * - id-rsa.p12: "Ana Garcia", RSA 2048, AES-256 (OpenSSL 3's default).
  * - id-ec.p12: "Ben Okafor", P-256, AES-256, password "pässwort".
  * - id-legacy.p12: "Ana Garcia" again, Triple DES and RC2 (OpenSSL's -legacy).
+ * - id-mismatch.p12: Ana's key with Ben's certificate and not hers, password "collated"
+ *   (-nocerts -certfile, since openssl refuses a key and certificate that don't match).
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
@@ -235,6 +237,23 @@ try {
     )
   p12(ana, 'id-rsa.p12', 'collated')
   p12(ana, 'id-legacy.p12', 'collated', ['-legacy'])
+  execFileSync(
+    'openssl',
+    [
+      'pkcs12',
+      '-export',
+      '-inkey',
+      ana.key,
+      '-nocerts',
+      '-certfile',
+      ben.cert,
+      '-out',
+      join(here, 'id-mismatch.p12'),
+      '-passout',
+      'pass:collated',
+    ],
+    quiet,
+  )
   const ec = { key: join(work, 'ec.key'), cert: join(work, 'ec.pem') }
   execFileSync('openssl', ['ecparam', '-name', 'prime256v1', '-genkey', '-noout', '-out', ec.key])
   execFileSync('openssl', [

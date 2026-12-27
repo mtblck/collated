@@ -2967,6 +2967,30 @@ await context.close()
   const card = (n) => p.locator(`ol[aria-label] > li:nth-child(${n}) [data-page-select]`)
   // The number's box, as fractions of the page (y down).
   const SECRET = { x0: 60 / 612, y0: 64 / 792, x1: 300 / 612, y1: 100 / 792 }
+  /** Mean brightness (0–255) of a rectangle of a PNG, in fractions, and the PNG's size. */
+  const measure = (page, png, r) =>
+    page.evaluate(
+      async ([src, r]) => {
+        const img = new Image()
+        img.src = `data:image/png;base64,${src}`
+        await img.decode()
+        const c = document.createElement('canvas')
+        c.width = img.width
+        c.height = img.height
+        const g = c.getContext('2d')
+        g.drawImage(img, 0, 0)
+        const x = Math.ceil(r.x0 * img.width) + 1
+        const y = Math.ceil(r.y0 * img.height) + 1
+        const w = Math.floor((r.x1 - r.x0) * img.width) - 2
+        const h = Math.floor((r.y1 - r.y0) * img.height) - 2
+        const { data } = g.getImageData(x, y, w, h)
+        let sum = 0
+        for (let i = 0; i < data.length; i += 4) sum += (data[i] + data[i + 1] + data[i + 2]) / 3
+        return { width: img.width, height: img.height, mean: sum / (data.length / 4) }
+      },
+      [png, r],
+    )
+  const meanOf = async (png, r) => (await measure(p, png, r)).mean
 
   // Page 1: drag a box over the number.
   await card(1).click()
@@ -3048,29 +3072,6 @@ await context.close()
       ])
       return readFileSync(`${prefix}.png`).toString('base64')
     }
-    /** Mean brightness (0–255) of a rectangle of a PNG, in fractions. */
-    const meanOf = (png, r) =>
-      p.evaluate(
-        async ([src, r]) => {
-          const img = new Image()
-          img.src = `data:image/png;base64,${src}`
-          await img.decode()
-          const c = document.createElement('canvas')
-          c.width = img.width
-          c.height = img.height
-          const g = c.getContext('2d')
-          g.drawImage(img, 0, 0)
-          const x = Math.ceil(r.x0 * img.width) + 1
-          const y = Math.ceil(r.y0 * img.height) + 1
-          const w = Math.floor((r.x1 - r.x0) * img.width) - 2
-          const h = Math.floor((r.y1 - r.y0) * img.height) - 2
-          const { data } = g.getImageData(x, y, w, h)
-          let sum = 0
-          for (let i = 0; i < data.length; i += 4) sum += (data[i] + data[i + 1] + data[i + 2]) / 3
-          return sum / (data.length / 4)
-        },
-        [png, r],
-      )
     const page1 = render(1)
     const dark = await meanOf(page1, SECRET)
     check(dark < 10, `the PDF page's box is solid black (mean ${dark.toFixed(1)})`)
@@ -3103,6 +3104,66 @@ await context.close()
     )
   }
   await ctx.close()
+
+  // A page turned 90° first: the box is drawn where the person sees the number,
+  // and the export blacks out that same place (redactions are kept upright).
+  if (hasPoppler) {
+    const { context: turnedCtx, page: q } = await open({ viewport: { width: 1440, height: 1000 } })
+    await q.goto(URL_ROOT, { waitUntil: 'networkidle' })
+    await q.setInputFiles('[data-testid="file-input"]', [statementPath])
+    await q.waitForSelector('ol[aria-label="1 page"]', { timeout: 20_000 })
+    await q.getByRole('button', { name: 'Rotate page 1 right' }).click({ force: true })
+    const turnedPanel = q.locator('aside[aria-label="Selected page"]')
+    await q.locator('ol[aria-label] > li:nth-child(1) [data-page-select]').click()
+    await turnedPanel.getByRole('button', { name: 'Black out part of the page…' }).click()
+    const turnedEditor = q.getByRole('dialog', { name: 'Black out' })
+    await turnedEditor.waitFor()
+    // Turned right, the upright point (x, y) shows at (1 − y, x).
+    const SHOWN = { x0: 1 - SECRET.y1, y0: SECRET.x0, x1: 1 - SECRET.y0, y1: SECRET.x1 }
+    const turnedStage = turnedEditor.locator('.cursor-crosshair')
+    const atTurned = async (fx, fy) => {
+      const box = await turnedStage.boundingBox()
+      return [box.x + fx * box.width, box.y + fy * box.height]
+    }
+    await q.mouse.move(...(await atTurned(SHOWN.x0, SHOWN.y0)))
+    await q.mouse.down()
+    await q.mouse.move(...(await atTurned(SHOWN.x1, (SHOWN.y0 + SHOWN.y1) / 2)), { steps: 4 })
+    await q.mouse.move(...(await atTurned(SHOWN.x1, SHOWN.y1)), { steps: 4 })
+    await q.mouse.up()
+    check(
+      (await turnedEditor.getByRole('button', { name: 'Box 1', exact: true }).count()) === 1,
+      'dragging on the turned page draws a box',
+    )
+    await turnedEditor.getByRole('button', { name: 'Apply' }).click()
+    await turnedEditor.waitFor({ state: 'hidden' })
+    const [dl] = await Promise.all([q.waitForEvent('download', { timeout: 120_000 }), exportNow(q)])
+    const turnedOut = join(dir, 'redacted-turned.pdf')
+    await dl.saveAs(turnedOut)
+    const text = execFileSync('pdftotext', [turnedOut, '-']).toString()
+    check(
+      !text.includes('ACCOUNT') && !text.includes('12345678'),
+      'on a turned page, nothing under the box is left as text',
+      text.trim(),
+    )
+    const prefix = join(dir, 'turned')
+    execFileSync('pdftoppm', ['-png', '-r', '72', '-singlefile', turnedOut, prefix])
+    const png = readFileSync(`${prefix}.png`).toString('base64')
+    const { width, height, mean: dark } = await measure(q, png, SHOWN)
+    check(width > height, `the turned page exports sideways (${String(width)}×${String(height)})`)
+    check(
+      dark < 10,
+      `the turned page's box is solid black where it was drawn (mean ${dark.toFixed(1)})`,
+    )
+    const diff = await compareImages(
+      png,
+      (await turnedPanel.locator('.sheet').first().screenshot(sheetShot)).toString('base64'),
+    )
+    check(
+      diff.farShare < 0.03,
+      `the turned, blacked-out page matches its preview (${(diff.farShare * 100).toFixed(2)}% of pixels differ)`,
+    )
+    await turnedCtx.close()
+  }
 }
 
 // 31. Watermark (#78): on the pages as previewed, as text or burned in. ------
