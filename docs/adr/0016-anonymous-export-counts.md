@@ -4,7 +4,7 @@ public: false
 
 # 0016: Count exports through mattblack.space
 
-- **Status:** Accepted
+- **Status:** Superseded by [0036](0036-count-through-peepless.md)
 - **Date:** 2026-10-26
 - **PR:** [#103](https://github.com/mtblck/collated/pull/103)
 

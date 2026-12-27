@@ -52,4 +52,4 @@ Pages you remove stay in the page's memory so **Undo** can bring them back. On a
 
 ## Open source
 
-The [source code](https://github.com/mtblck/collated) is public (MIT licence), so all of this can be checked. Security problems: please open an issue, or report it privately through GitHub's security advisories.
+The [source code](https://github.com/mtblck/collated) is public (MIT licence), so all of this can be checked. Security problems: please report them privately through [GitHub's security advisories](https://github.com/mtblck/collated/security/advisories/new), not in a public issue (see [SECURITY.md](https://github.com/mtblck/collated/blob/main/SECURITY.md)).

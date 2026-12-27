@@ -109,7 +109,7 @@ An independent reviewer's crafted PDFs export with nothing from other pages and 
 
 ### Annotations are drawn, not carried
 
-What the page shows on top of its content (filled form fields, stamps, signatures, highlights, as pdf.js draws them for the preview) is drawn in from each annotation's own appearance. It's placed on the annotation's rectangle as the spec's appearance algorithm says. The annotations themselves (comment text, form data, actions) stay behind.
+What the page shows on top of its content (filled form fields, stamps, signatures, highlights, as pdf.js draws them for the preview) is drawn in from each annotation's own appearance. It's placed on the annotation's rectangle as the spec's appearance algorithm says. The annotations themselves (comment text, form data, actions) stay behind, unless Keep the form fillable or Keep comments rebuilds them on the output page (ADR 0050, 0057).
 
 Damaged annotations are skipped rather than failing the export. An appearance without resources gets the form's default resources (its fonts).
 
@@ -202,7 +202,7 @@ Words under 40% confidence are dropped as noise, unless every letter in them is 
 
 Everything is self-hosted under `ocr/` by a small Vite plugin. Otherwise tesseract.js fetches from a CDN and starts a `blob:` worker, both refused by the CSP (it runs with `workerBlobURL: false`).
 
-First use downloads one engine variant (~1 MB gzipped) and the chosen language's "best_int" data (0.7–3.8 MB). `core/ocrLanguages.ts` lists them (ADR 0011).
+First use downloads one engine variant (about 1.5–1.8 MB gzipped) and the chosen language's "best_int" data (0.4–3.7 MB gzipped). `core/ocrLanguages.ts` lists them (ADR 0011).
 
 **Auto-rotate pages** uses Tesseract's orientation detection, which only the legacy engine has. So it starts a second worker on a legacy variant (~1.8 MB gzipped) with the `osd` data (4.3 MB); see ADR 0004.
 
