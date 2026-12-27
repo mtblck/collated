@@ -8,15 +8,10 @@ export const loadedWorkspace = () => loaded
 
 /**
  * Loads the workspace's chunk, once: started as files come in, so it's here
- * by the time they've been read. A failed load can be tried again.
+ * by the time they've been read. A failed load stays failed (the page says
+ * to reload): trying again on each render would never let it say so.
  */
 export const loadWorkspace = () => {
-  loading ??= import('./workspaceParts').then(
-    (parts) => (loaded = parts),
-    (error: unknown) => {
-      loading = null
-      throw error
-    },
-  )
+  loading ??= import('./workspaceParts').then((parts) => (loaded = parts))
   return loading
 }

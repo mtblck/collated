@@ -1,4 +1,4 @@
-import { Component, use, type ComponentProps, type ReactNode } from 'react'
+import { Component, Suspense, use, type ComponentProps, type ReactNode } from 'react'
 import { editorFailed } from './editorLoaders'
 import type * as Parts from './workspaceParts'
 import { loadWorkspace, loadedWorkspace } from './workspaceLoader'
@@ -29,13 +29,39 @@ export class WorkspaceBoundary extends Component<
   }
 }
 
+/**
+ * Where workspace parts go: their own boundary and Suspense. The `main` one
+ * (the pages and their tools) says once if the code can't load, and shows
+ * `loading` while it comes; the header's and the dock's stay empty.
+ */
+export const WorkspaceSlot = ({
+  main = false,
+  loading = null,
+  children,
+}: {
+  main?: boolean
+  loading?: ReactNode
+  children: ReactNode
+}) => (
+  <WorkspaceBoundary
+    report={main}
+    fallback={
+      main && (
+        <p className="px-4 py-6 text-sm text-ink-muted sm:px-6 lg:px-8">
+          The page tools couldn’t load. Reload the page to try again.
+        </p>
+      )
+    }
+  >
+    <Suspense fallback={main ? <div className="px-4 py-6 sm:px-6 lg:px-8">{loading}</div> : null}>
+      {children}
+    </Suspense>
+  </WorkspaceBoundary>
+)
+
 // The workspace's components, drawn once its chunk is in: at once when it's
 // here, else waiting on the one promise under App's Suspense (a lazy() each
 // would hide the workspace again whenever one appeared for the first time).
-export const BlankInspector = (props: ComponentProps<typeof Parts.BlankInspector>) => {
-  const { BlankInspector: Loaded } = loadedWorkspace() ?? use(loadWorkspace())
-  return <Loaded {...props} />
-}
 export const BlankPagesBar = (props: ComponentProps<typeof Parts.BlankPagesBar>) => {
   const { BlankPagesBar: Loaded } = loadedWorkspace() ?? use(loadWorkspace())
   return <Loaded {...props} />
@@ -44,12 +70,8 @@ export const DocumentBar = (props: ComponentProps<typeof Parts.DocumentBar>) => 
   const { DocumentBar: Loaded } = loadedWorkspace() ?? use(loadWorkspace())
   return <Loaded {...props} />
 }
-export const GroupInspector = (props: ComponentProps<typeof Parts.GroupInspector>) => {
-  const { GroupInspector: Loaded } = loadedWorkspace() ?? use(loadWorkspace())
-  return <Loaded {...props} />
-}
-export const Inspector = (props: ComponentProps<typeof Parts.Inspector>) => {
-  const { Inspector: Loaded } = loadedWorkspace() ?? use(loadWorkspace())
+export const PageTools = (props: ComponentProps<typeof Parts.PageTools>) => {
+  const { PageTools: Loaded } = loadedWorkspace() ?? use(loadWorkspace())
   return <Loaded {...props} />
 }
 export const PageGrid = (props: ComponentProps<typeof Parts.PageGrid>) => {
@@ -58,9 +80,5 @@ export const PageGrid = (props: ComponentProps<typeof Parts.PageGrid>) => {
 }
 export const SelectionBar = (props: ComponentProps<typeof Parts.SelectionBar>) => {
   const { SelectionBar: Loaded } = loadedWorkspace() ?? use(loadWorkspace())
-  return <Loaded {...props} />
-}
-export const SheetInspector = (props: ComponentProps<typeof Parts.SheetInspector>) => {
-  const { SheetInspector: Loaded } = loadedWorkspace() ?? use(loadWorkspace())
   return <Loaded {...props} />
 }

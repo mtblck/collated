@@ -7,12 +7,19 @@ vi.mock('./workspaceParts', () => {
 })
 
 describe('loadWorkspace', () => {
-  it('tries again after a failed load, then keeps the one it got', async () => {
+  it('stays failed once a load fails, so the page can say so', async () => {
     const { loadWorkspace, loadedWorkspace } = await import('./workspaceLoader')
-    await expect(loadWorkspace()).rejects.toThrow()
+    const first = loadWorkspace()
+    await expect(first).rejects.toThrow()
+    // Not fetched again on the next render: the same failure.
+    expect(loadWorkspace()).toBe(first)
     expect(loadedWorkspace()).toBeNull()
+  })
+
+  it('loads once, and keeps what it got', async () => {
     fail = false
     vi.resetModules()
+    const { loadWorkspace, loadedWorkspace } = await import('./workspaceLoader')
     const first = loadWorkspace()
     expect(loadWorkspace()).toBe(first)
     const parts = await first
