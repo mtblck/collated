@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { fillShell, type CacheLike, type CachesLike } from './install'
-import type { SwManifest } from './routes'
+import { shellCache, type SwManifest } from './routes'
 
 const ORIGIN = 'https://collatedpdf.com'
 
@@ -85,5 +85,13 @@ describe('fillShell', () => {
     expect(stores.has('collated-shell-v2')).toBe(false)
     // The old build's shell is untouched: its worker keeps serving.
     expect(stores.get('collated-shell-v1')?.get('/assets/kept-BBBBBBBB.js')).toBe('kept')
+  })
+
+  it("keeps the live worker's cache when a build with the same shell fails", async () => {
+    const { caches, stores } = fakeCaches((path) => (path === '/' ? null : path))
+    const next = build('v1', ['/', '/assets/kept-BBBBBBBB.js'])
+    stores.set(shellCache(next), new Map([['/', 'live page']]))
+    await expect(fillShell(next, caches, ORIGIN)).rejects.toThrow('fetch failed')
+    expect(stores.get(shellCache(next))?.get('/')).toBe('live page')
   })
 })
