@@ -54,7 +54,7 @@ it (ADR 0031).
 
 ### Changed
 
-- Tapping a page is quicker in long documents (about three times faster at 200 pages on a phone), and the app downloads less to start: the page editors and the scan camera load when first opened (#PR).
+- Tapping a page is quicker in long documents (about three times faster at 200 pages on a phone), and the app downloads less to start: the page editors and the scan camera load when first opened (#263).
 - The docs, tool pages and the page-not-found page have the home page's header: the privacy note, Docs, Source and the light and dark switch, in the same places (#195).
 - Collated's pages show up faster on phones: the home page draws before the app starts, and the browser's bar matches the header. On the docs, guide and tool pages every link is big enough to tap, and the docs' contents fold above the page on a phone (#184).
 - Collated now counts visits and a few things done in it (pages added, a PDF or images saved, and whether they were searchable, a booklet, signed or blacked out) as daily totals, through the open-source peepless counter, with nothing about you or your files. The privacy notice lists exactly what is counted (#172).
