@@ -488,7 +488,7 @@ export const renderToolsPage = (css: string, fonts: readonly string[] = []): Ren
         <p class="max-w-2xl text-lg leading-relaxed text-ink-muted">Everything Collated does with PDFs, photos and scans. Each tool opens Collated ready for that job, and all of them run in your browser, so your files stay on this device.</p>
         <div data-tool-search hidden class="flex w-full max-w-md flex-col gap-2">
           <label for="tool-search" class="text-sm font-medium text-ink">Search tools</label>
-          <input id="tool-search" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-keyshortcuts="/" aria-describedby="tool-count" class="tool-search min-h-12 w-full rounded-full border border-control bg-paper px-5 text-base text-ink placeholder:text-ink-faint" placeholder="Try “combine” or “HEIC”" />
+          <input id="tool-search" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-describedby="tool-count" class="tool-search min-h-12 w-full rounded-full border border-control bg-paper px-5 text-base text-ink placeholder:text-ink-faint" placeholder="Try “combine” or “HEIC”" />
           <p id="tool-count" data-tool-count role="status" class="text-sm text-ink-muted">${String(TASKS.length)} tools</p>
         </div>
       </div>

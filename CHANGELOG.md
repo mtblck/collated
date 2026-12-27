@@ -56,6 +56,7 @@ it (ADR 0031).
 
 ### Changed
 
+- All tools no longer takes over the / key to jump to its search, so / works as usual for keyboard and speech users; tap or click the search field instead (#295).
 - When Collated updates, your browser no longer downloads app code that hasn't changed (#293).
 - Collated's app has about 15 kB less code to load: the tool pages' how-tos and questions stay on those pages (#292).
 - Collated's home page loads about a quarter less code: the page grid, page tools and export options load once you add files (#289).

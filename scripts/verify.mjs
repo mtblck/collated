@@ -6622,11 +6622,21 @@ for (const [label, viewport] of [
     check(header <= 64, `the header is one row with Tools in it, ${size}`, String(header))
     const field = p.getByRole('searchbox', { name: 'Search tools' })
     if (phone) await field.tap()
-    else await p.keyboard.press('/')
+    else await field.click()
     check(
       await field.evaluate((el) => el === document.activeElement),
-      `${phone ? 'tapping the field' : 'pressing /'} focuses the search, ${size}`,
+      `${phone ? 'tapping' : 'clicking'} the field focuses the search, ${size}`,
     )
+    if (!phone) {
+      // No single-key shortcut (WCAG 2.1.4): / types into a field as usual.
+      await p.locator('main h1').click()
+      await p.keyboard.press('/')
+      check(
+        !(await field.evaluate((el) => el === document.activeElement)),
+        `pressing / elsewhere doesn't move focus to the search, ${size}`,
+      )
+      await field.click()
+    }
     await p.keyboard.type('password')
     const shown = await cards.evaluateAll((as) =>
       as.filter((a) => a.checkVisibility()).map((a) => a.getAttribute('href')),
