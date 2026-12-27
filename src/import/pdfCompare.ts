@@ -3,7 +3,7 @@ import { runBox, toFractions, wordsOf } from '../core/leaks'
 import type { PicturePage } from '../core/markupNotes'
 import { greyOf, type Grey } from '../core/pictureDiff'
 import { pictureJobs } from './pictureJobs'
-import { loadPdfJs } from './importPdf'
+import { openPdf } from '../lib/pdfjs'
 
 /** What comparing needs from one file (#217): its words in reading order, and how many pages. */
 export interface PdfWords {
@@ -11,14 +11,15 @@ export interface PdfWords {
   words: DiffWord[]
 }
 
+/** Opens a PDF to keep open across steps; destroy `task` when done. */
 const open = async (bytes: Uint8Array) => {
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-  return { pdfjs, task, pdf: await task.promise }
+  const { pdfjs, task } = await openPdf(bytes)
+  try {
+    return { pdfjs, task, pdf: await task.promise }
+  } catch (error) {
+    void task.destroy()
+    throw error
+  }
 }
 
 /**

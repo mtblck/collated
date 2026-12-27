@@ -1,3 +1,4 @@
+import { withPdf } from '../lib/pdfjs'
 import type { PDFPageProxy, PageViewport } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { buildDocx, type DocxPicture } from '../core/docx'
 import { layoutDocument, type PictureBox } from '../core/pdfLayout'
@@ -66,28 +67,20 @@ export const pdfToWord = async (
   title: string,
   onProgress?: (done: number, total: number) => void,
 ): Promise<Blob | null> => {
-  const { loadPdfJs } = await import('../import/importPdf')
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: new Uint8Array(await pdf.arrayBuffer()),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    // Fonts' names, to tell bold and italic.
-    fontExtraProperties: true,
-    useSystemFonts: true,
-  })
-  const doc = await task.promise
-  try {
-    const { pages, pictures } = await readLayoutPages(doc, {
-      ops: pdfjs.OPS as unknown as Record<string, number>,
-      drawPictures,
-      ...(onProgress ? { onProgress } : {}),
-    })
-    const layout = layoutDocument(pages)
-    if (layout.pages.every((blocks) => blocks.length === 0)) return null
-    return new Blob([buildDocx(layout, pictures, title) as Uint8Array<ArrayBuffer>], {
-      type: WORD_TYPE,
-    })
-  } finally {
-    void task.destroy()
-  }
+  return withPdf(
+    pdf,
+    async (doc, pdfjs) => {
+      const { pages, pictures } = await readLayoutPages(doc, {
+        ops: pdfjs.OPS as unknown as Record<string, number>,
+        drawPictures,
+        ...(onProgress ? { onProgress } : {}),
+      })
+      const layout = layoutDocument(pages)
+      if (layout.pages.every((blocks) => blocks.length === 0)) return null
+      return new Blob([buildDocx(layout, pictures, title) as Uint8Array<ArrayBuffer>], {
+        type: WORD_TYPE,
+      })
+    },
+    { fontExtraProperties: true },
+  )
 }
