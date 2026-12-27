@@ -17,6 +17,7 @@ import {
 } from '@cantoo/pdf-lib'
 import { stripJp2Metadata, stripJpegMetadata } from './jpegClean'
 import { cleanContent, concat, hasInlineOC, namesIn } from './pdfContent'
+import { pdfNumber } from './pdfValues'
 
 /**
  * A copy of a source page that carries only what draws it: its content and
@@ -82,7 +83,7 @@ export const sanitizedPage = (
   return PDFPage.of(leaf, context.register(leaf), doc)
 }
 
-const fmt = (n: number) => String(Math.round(n * 1e6) / 1e6)
+const fmt = (n: number) => pdfNumber(n, 6)
 const encode = (text: string) => new TextEncoder().encode(text)
 
 /** `dict[key]`, resolved, if it is a `type`; undefined if missing or anything else. */

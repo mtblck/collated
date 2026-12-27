@@ -10,6 +10,7 @@ import {
 } from '@cantoo/pdf-lib'
 import { NOTE_ICON, type CommentShape } from './comments'
 import type { CommentMark } from './model'
+import { PRINT_FLAG, pdfNumber } from './pdfValues'
 
 /**
  * Comments (#218, ADR 0056) written into a built page: as PDF comments
@@ -19,7 +20,7 @@ import type { CommentMark } from './model'
  * into the page. Runs in the export worker (pdf-lib).
  */
 
-const fmt = (n: number) => String(Math.round(n * 1000) / 1000)
+const fmt = (n: number) => pdfNumber(n, 3)
 
 const rgb = (hex: string) => {
   const n = Number.parseInt(hex.slice(1), 16)
@@ -131,7 +132,7 @@ export const addComment = (
     Rect: drawing.rect,
     NM: PDFString.of(`collated-${mark.id}`),
     // Printed with the page, as it shows.
-    F: 4,
+    F: PRINT_FLAG,
     C: drawing.colour,
     P: page.ref,
     AP: { N: lookOf(doc, drawing) },
