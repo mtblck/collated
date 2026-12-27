@@ -3,7 +3,7 @@ import type { Asset, Mark } from '../core/model'
 /**
  * What every inspector for one page can do to it, whatever kind of page it
  * is (a picture, a combined page or a blank one): the inspectors' own action
- * types add what only their kind has. App builds these once (`usePageActions`).
+ * types add what only their kind has. App builds these once (its `pageActions` memo).
  */
 export interface PageActions {
   /** Moves it one place earlier or later. */
