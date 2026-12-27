@@ -9039,6 +9039,110 @@ for (const [width, height, touch, least] of [
   await context.close()
 }
 
+// 88. Small UX fixes (audit 2026-12): the setup summary is whole beside Add
+//     pages at 768 and 1024px; Start over's confirm is a danger button; by
+//     touch the page actions sit below the thumbnail, a PDF with a form is
+//     badged; a file that isn't an image says what to add instead; and on a
+//     short window (400% zoom) the header scrolls away.
+{
+  const { context, page: p } = await open({ viewport: { width: 768, height: 1024 } })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [
+    join(fixtures, 'doc-photo.jpg'),
+    join(fixtures, 'quad-landscape.jpg'),
+  ])
+  await p.waitForSelector('ol[aria-label="2 pages"]')
+  for (const width of [768, 1024]) {
+    await p.setViewportSize({ width, height: 1024 })
+    const summary = await p
+      .locator('button.anchor-setup span.truncate')
+      .first()
+      .evaluate((el) => ({ text: el.textContent, cut: el.scrollWidth > el.clientWidth + 1 }))
+    check(!summary.cut, `the page setup summary is whole at ${width}px`, JSON.stringify(summary))
+  }
+  await p.getByRole('button', { name: 'More' }).click()
+  await p.getByRole('button', { name: 'Start over…' }).click()
+  const confirmButton = p
+    .getByRole('dialog', { name: 'Start over?' })
+    .getByRole('button', { name: 'Start over', exact: true })
+  const [bg, danger] = await confirmButton.evaluate((el) => {
+    const probe = document.createElement('div')
+    probe.style.background = 'var(--c-danger)'
+    document.body.append(probe)
+    const want = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return [getComputedStyle(el).backgroundColor, want]
+  })
+  check(bg === danger, 'Start over’s confirm is a danger button', `${bg} vs ${danger}`)
+  await p.keyboard.press('Escape')
+  await context.close()
+}
+{
+  const { context, page: p } = await open({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [
+    join(fixtures, 'doc-photo.jpg'),
+    join(fixtures, 'form.pdf'),
+  ])
+  await p.waitForSelector('ol[aria-label="3 pages"]')
+  const card = p.locator('ol[aria-label="3 pages"] > li').first()
+  const thumb = await card.locator('[data-page-select]').boundingBox()
+  const actions = await card.getByRole('button', { name: 'Remove page 1' }).boundingBox()
+  check(
+    thumb !== null && actions !== null && actions.y >= thumb.y + thumb.height - 1,
+    'by touch, the page actions sit below the thumbnail, not over it',
+    JSON.stringify({ thumb, actions }),
+  )
+  const formCard = p.getByRole('button', { name: /^Page 2: .*, has a form to fill in/ })
+  check((await formCard.count()) === 1, 'a page with form fields says so in its name')
+  const badge = p.locator('ol[aria-label="3 pages"] > li').nth(1).locator('[data-page-badge]')
+  check(
+    (await badge.textContent()) === 'Form' && (await badge.isVisible()),
+    'and shows a Form badge on its thumbnail',
+  )
+  await p.setInputFiles('[data-testid="file-input"]', {
+    name: 'notes.txt',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('not a picture'),
+  })
+  const told = p.getByText(/notes\.txt: Not an image or PDF .* save it as one of those/)
+  await told.waitFor()
+  check(true, 'a file that isn’t an image or PDF says what to add instead')
+  await p.screenshot({ path: join(shots, 'small-ux-phone.png') })
+
+  // 400% zoom of a 1280×1024 window: the header scrolls away with the page.
+  await p.setViewportSize({ width: 320, height: 256 })
+  const header = await p
+    .locator('header')
+    .first()
+    .evaluate((el) => getComputedStyle(el).position)
+  check(header === 'static', 'on a short window the header isn’t pinned', header)
+  const padding = await p.evaluate(
+    () => getComputedStyle(document.documentElement).scrollPaddingTop,
+  )
+  check(padding === '0px', 'and focus leaves no room for it', padding)
+  // Its controls drop the margin that kept focus from scrolling to a pinned header.
+  const margin = await p
+    .getByRole('button', { name: 'More' })
+    .evaluate((el) => getComputedStyle(el).scrollMarginTop)
+  check(margin === '0px', 'its controls scroll fully into view when focused', margin)
+  await context.close()
+}
+{
+  const { context, page: p } = await open({ viewport: { width: 320, height: 256 } })
+  await p.goto(new URL('docs/', URL_ROOT).href, { waitUntil: 'networkidle' })
+  const header = await p
+    .locator('header')
+    .first()
+    .evaluate((el) => getComputedStyle(el).position)
+  check(header === 'static', 'nor on the docs pages', header)
+  await context.close()
+}
+
 checkSameOrigin()
 
 await browser.close()
