@@ -66,7 +66,7 @@ it (ADR 0031).
 
 ### Fixed
 
-- Fill and sign works on short screens and when zoomed in: the page keeps a usable size and the editor scrolls instead of squeezing it away, on a phone on its side the tools sit beside the page, Cancel and Apply stay in view, and on touch screens the keyboard keys are no longer listed (screen readers still hear them) (#PR).
+- Fill and sign works on short screens and when zoomed in: the page keeps a usable size and the editor scrolls instead of squeezing it away, on a phone on its side the tools sit beside the page, Cancel and Apply stay in view, and on touch screens the keyboard keys are no longer listed (screen readers still hear them) (#262).
 - Opting out with `?mb-ignore`, and automated browsers, now stop Vercel's page-view count as well as Collated's own, and it no longer runs on preview copies of the site; the privacy notice says how to opt out (#261).
 - Word, Excel and ZIP files Collated saves no longer carry the time they were saved (#261).
 - Files shared to Collated from another app no longer stay on the device for good if the app never opens on them: the next time Collated opens, any over ten minutes old are deleted, and Start over deletes any still waiting (#260).
