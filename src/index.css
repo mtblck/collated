@@ -391,16 +391,18 @@
   :root:has(.dock) body {
     padding-bottom: var(--dock-room);
   }
-  /* On a short window (a phone on its side, 400% zoom) a dock pinned over
-     the page takes too much of it, so it sits at the end of the page, as the
-     header scrolls away (brand.ts HEADER_STICKY). */
+  /* On a window both narrow and short (400% zoom, a small phone on its
+     side) a dock pinned over the page takes too much of it, so it stays in
+     the page, as the header scrolls away there (brand.ts HEADER_STICKY): the
+     workspace's at the end, the home page's in its drop area. */
   @media (max-height: 30rem) {
     :root:has(.dock) {
       --dock-room: 0px;
     }
     .dock {
       position: static;
-      margin: 0.75rem;
+      margin: 0.75rem max(0.75rem, env(safe-area-inset-right))
+        max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
     }
   }
 }

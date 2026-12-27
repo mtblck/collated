@@ -9144,7 +9144,10 @@ for (const [width, height, touch, least] of [
     .getByRole('toolbar', { name: 'Add and export' })
     .evaluate((el) => getComputedStyle(el).position)
   check(dock === 'static', 'on a short window the dock isn’t pinned either', dock)
-  const room = await p.evaluate(() => getComputedStyle(document.body).paddingBottom)
+  // (The notice above still keeps room for itself: only the dock's is checked.)
+  const room = await p.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--dock-room').trim(),
+  )
   check(room === '0px', 'and the page keeps no room for it', room)
   await context.close()
 }

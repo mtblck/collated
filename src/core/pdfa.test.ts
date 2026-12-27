@@ -315,8 +315,7 @@ describe('PDF/A-2b export (#116)', () => {
     await expect(attempt).rejects.toBeInstanceOf(NeedsDrawing)
   })
 
-  // Only veraPDF's verdict to check: skipped, not passed, without it.
-  it.skipIf(!VERAPDF)(
+  it(
     'conforms with a PDF page drawn, OCR words on it and a burned-in watermark',
     async () => {
       const pdf = fixture('quad-3pages.pdf')
@@ -344,6 +343,8 @@ describe('PDF/A-2b export (#116)', () => {
           now: NOW,
         },
       )
+      // Built as one drawn page, with or without veraPDF to judge it.
+      expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1)
       expectConforming(bytes, 'drawn')
     },
     VERA_TIMEOUT,
