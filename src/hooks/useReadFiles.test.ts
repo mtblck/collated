@@ -88,16 +88,49 @@ describe('useReadFiles', () => {
     expect(await reading).toMatchObject({ added: [expect.objectContaining({ id: 'locked.pdf' })] })
   })
 
-  it('adds nothing once the document changed under it', async () => {
-    const { result, generationRef } = setup((f) => {
+  it('shows how far it has read, and asks again after a wrong password', async () => {
+    const { result } = setup(async (f, _newId, options) => {
+      options?.onPage?.(1, 3)
+      if ((await options?.askPassword?.(false)) !== 'secret') await options?.askPassword?.(true)
+      return imported(f.name)
+    })
+    let reading: ReturnType<typeof result.current.readFiles> | undefined
+    act(() => {
+      reading = result.current.readFiles([file('retry.pdf')])
+    })
+    await waitFor(() => {
+      expect(result.current.locked).toMatchObject({ wrong: false, ask: 1 })
+    })
+    expect(result.current.importing).toEqual({ file: 1, files: 1, pages: { done: 1, total: 3 } })
+    act(() => {
+      result.current.locked?.answer('nope')
+    })
+    await waitFor(() => {
+      expect(result.current.locked).toMatchObject({ wrong: true, ask: 2 })
+    })
+    await act(async () => {
+      result.current.locked?.answer('secret')
+      await reading
+    })
+    expect(result.current.locked).toBeNull()
+    expect(result.current.importing).toBeNull()
+  })
+
+  it('stops reading and adds nothing once the document changed under it', async () => {
+    const generationRef = { current: 0 }
+    const importFile = vi.fn((f: File) => {
       generationRef.current += 1
       return Promise.resolve(imported(f.name))
     })
+    const { result } = renderHook(() =>
+      useReadFiles({ importFile, newId: () => 'id', generationRef }),
+    )
     let read: Awaited<ReturnType<typeof result.current.readFiles>> = null
     await act(async () => {
       read = await result.current.readFiles([file('late-a'), file('late-b')])
     })
     expect(read).toBeNull()
+    expect(importFile).toHaveBeenCalledTimes(1)
     expect(assetStore.has('b-late-a')).toBe(false)
     expect(result.current.importing).toBeNull()
   })

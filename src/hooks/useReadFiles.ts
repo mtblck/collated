@@ -2,7 +2,8 @@ import { useCallback, useState, type RefObject } from 'react'
 import type { Asset } from '../core/model'
 import type { Quad } from '../core/perspective'
 import { assetStore } from '../import/assetStore'
-import { ImportError, type ImportOptions, type Imported } from '../import/importFile'
+import { ImportError } from '../import/errors'
+import type { ImportOptions, Imported } from '../import/importFile'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from '../lib/staleBuild'
 
 /** How far reading has got, for the progress line. */
@@ -51,8 +52,8 @@ export const useReadFiles = ({
   const [importing, setImporting] = useState<Importing | null>(null)
   const [locked, setLocked] = useState<Locked | null>(null)
 
+  /** `corners[i]` crops file i's page as it comes in. */
   const readFiles = useCallback(
-    /** `corners[i]` crops file i's page as it comes in. */
     async (files: File[], corners?: readonly (Quad | null)[]): Promise<ReadFiles | null> => {
       setImporting({ file: 1, files: files.length })
       const added: Asset[] = []
