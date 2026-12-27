@@ -1,3 +1,4 @@
+import { PASSWORD_MAX_BYTES } from './limits'
 import {
   PDFDocument,
   clip,
@@ -586,9 +587,6 @@ const writeOutline = (doc: PDFDocument, items: OutlineItem[], pageRefs: Map<stri
 }
 
 export const PRODUCER = 'Collated'
-
-/** AES-256 PDF passwords are at most 127 bytes of UTF-8 (ISO 32000-2, 7.6.4.3.3). */
-export const PASSWORD_MAX_BYTES = 127
 
 /**
  * The password as PDF readers will compare it. The spec has readers prepare

@@ -5,7 +5,7 @@ order: 11
 
 # Troubleshooting
 
-**A file wasn't added.** A message names it and says why: not an image or PDF Collated can read, a PDF that needs a password to open, an image over 100 megapixels, or a PDF over 500 pages.
+**A file wasn't added.** A message names it and says why: not an image or PDF Collated can read, a PDF whose password wasn't given (Collated asks for it when you add the file), an image over 100 megapixels, or a PDF over 500 pages.
 
 **A page prints soft.** The panel shows **Prints at** in dpi; under about 150 dpi it warns that it may look soft. Use a higher-resolution scan, or a smaller page size.
 
