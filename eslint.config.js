@@ -88,7 +88,7 @@ export default tseslint.config(
     rules: { 'max-lines': ['error', { max: 600, skipBlankLines: true, skipComments: true }] },
   },
   ...Object.entries({
-    'src/App.tsx': 1680,
+    'src/App.tsx': 1630,
     'src/components/MarkEditor.tsx': 920,
     'src/components/Chrome.tsx': 740,
     'docs-site.ts': 655,
