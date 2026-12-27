@@ -11,6 +11,8 @@ import {
   offlinePage,
   onDemandCache,
   routeFor,
+  isHashed,
+  olderShells,
   shellCache,
   staleCaches,
   type SwManifest,
@@ -64,6 +66,15 @@ describe('service worker routes (#73)', () => {
     expect(offlinePage(kept, '/docs/missing/')).toBe('/404.html')
     // A build from before the not-found page: the app, as before.
     expect(offlinePage(manifest, '/some/deep/link')).toBe('/')
+  })
+
+  it('takes only hashed files from older shells', () => {
+    expect(isHashed('/assets/main-CBqnzK1Z.js')).toBe(true)
+    expect(isHashed('/')).toBe(false)
+    expect(isHashed('/theme.js')).toBe(false)
+    expect(isHashed('/docs/keyboard/')).toBe(false)
+    const names = [shellCache(manifest), 'collated-shell-v1', 'collated-on-demand-od0', INBOX_CACHE]
+    expect(olderShells(manifest, names)).toEqual(['collated-shell-v1'])
   })
 
   it('deletes only its own caches from other builds, never the inbox', () => {

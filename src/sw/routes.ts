@@ -94,6 +94,17 @@ export const staleCaches = (manifest: SwManifest, names: readonly string[]) => {
 }
 
 /**
+ * A file whose name carries a hash of its contents (all of Vite's `/assets/`):
+ * the same path is the same bytes, so a new build can take it from an older
+ * shell cache instead of downloading it again.
+ */
+export const isHashed = (path: string) => path.startsWith('/assets/')
+
+/** Shell caches from other builds, where a hashed file may already be. */
+export const olderShells = (manifest: SwManifest, names: readonly string[]) =>
+  names.filter((name) => name.startsWith(`${CACHE_PREFIX}shell-`) && name !== shellCache(manifest))
+
+/**
  * Shared files wait here between the service worker taking the POST and the
  * page reading them. Cache entries, not IndexedDB: both sides already have
  * the Cache API, and a Response keeps a File's bytes and type as they are.
