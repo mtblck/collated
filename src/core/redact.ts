@@ -1,4 +1,4 @@
-import { rotatedBounds } from './geometry'
+import { rotatedBounds, type Part } from './geometry'
 import { picturesOf, type Asset, type Page, type Redaction } from './model'
 import { apply, homography, FULL_IMAGE, type Point, type Quad } from './perspective'
 import type { OcrWord } from './textLayer'
@@ -10,6 +10,8 @@ import type { OcrWord } from './textLayer'
  * or filtering, draws a PDF page as a picture, and drops recognised words
  * that touch it. Pure geometry here; the painting is in lib/filterCanvas.ts.
  */
+
+const FULL_PART: Part = { x0: 0, y0: 0, x1: 1, y1: 1 }
 
 /** Smaller than this share of a side isn't a box anyone meant to draw. */
 export const MIN_SIDE = 0.005
@@ -51,6 +53,39 @@ export const redactionShapes = (
     const [a, b, c, d] = boxCorners(box).map((p) => apply(toContent, p))
     return [a ?? FULL_IMAGE[0], b ?? FULL_IMAGE[1], c ?? FULL_IMAGE[2], d ?? FULL_IMAGE[3]]
   })
+}
+
+/**
+ * Each box as the drawn picture shows it: `redactionShapes`, then in
+ * fractions of `part` when the picture is only that rectangle of the image
+ * (a part is ignored with corners, as the drawing ignores it).
+ */
+export const redactionShapesIn = (
+  boxes: readonly Redaction[],
+  corners: Quad | null,
+  part: Part | null,
+): Quad[] => {
+  const crop = part && !corners ? part : FULL_PART
+  const inCrop = ({ x, y }: Point): Point => ({
+    x: (x - crop.x0) / (crop.x1 - crop.x0),
+    y: (y - crop.y0) / (crop.y1 - crop.y0),
+  })
+  return redactionShapes(boxes, corners).map(([a, b, c, d]): Quad => [
+    inCrop(a),
+    inCrop(b),
+    inCrop(c),
+    inCrop(d),
+  ])
+}
+
+/**
+ * The whole pixels covering a box on a `width` × `height` picture, so no
+ * partly covered pixel at an edge keeps a trace of what's under it.
+ */
+export const coveringPixels = (box: Redaction, width: number, height: number) => {
+  const x = Math.floor(box.x0 * width)
+  const y = Math.floor(box.y0 * height)
+  return { x, y, width: Math.ceil(box.x1 * width) - x, height: Math.ceil(box.y1 * height) - y }
 }
 
 /** What each picture of a page blacks out, as it shows it (for the preview). */

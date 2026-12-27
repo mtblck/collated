@@ -7,7 +7,14 @@ import type { Redaction } from './model'
 import { buildPdf, imageJob, type ImageJob } from './pdf'
 import { NeedsDrawing } from './pdfSanitize'
 import { FULL_IMAGE, type Quad } from './perspective'
-import { cleanRedactions, redactionShapes, toDisplayed, wordsClear } from './redact'
+import {
+  cleanRedactions,
+  coveringPixels,
+  redactionShapes,
+  redactionShapesIn,
+  toDisplayed,
+  wordsClear,
+} from './redact'
 import type { OcrWord } from './textLayer'
 
 const hasTool = (tool: string) => {
@@ -275,5 +282,45 @@ describe.skipIf(!hasPoppler)('the exported file', () => {
     expect(calls).toHaveLength(1)
     expect(calls[0]?.redactions).toEqual([box])
     expect(greyOf(pdf, 72).mean({ x0: 0.27, y0: 0.27, x1: 0.73, y1: 0.73 })).toBeLessThan(8)
+  })
+})
+
+describe('coveringPixels', () => {
+  it('covers every pixel a box touches, even partly', () => {
+    expect(coveringPixels({ x0: 0.105, y0: 0.2, x1: 0.299, y1: 0.401 }, 100, 50)).toEqual({
+      x: 10,
+      y: 10,
+      width: 20,
+      height: 11,
+    })
+  })
+
+  it('covers a box smaller than a pixel with a whole one', () => {
+    expect(coveringPixels({ x0: 0.501, y0: 0.501, x1: 0.502, y1: 0.502 }, 10, 10)).toEqual({
+      x: 5,
+      y: 5,
+      width: 1,
+      height: 1,
+    })
+  })
+})
+
+describe('redactionShapesIn', () => {
+  it('gives a box in fractions of the part drawn', () => {
+    const [shape] = redactionShapesIn([{ x0: 0.5, y0: 0.5, x1: 0.75, y1: 1 }], null, {
+      x0: 0.5,
+      y0: 0,
+      x1: 1,
+      y1: 1,
+    })
+    expect(shape?.[0]).toEqual({ x: 0, y: 0.5 })
+    expect(shape?.[2]).toEqual({ x: 0.5, y: 1 })
+  })
+
+  it('ignores the part when corners flatten the picture', () => {
+    const boxes = [{ x0: 0.2, y0: 0.2, x1: 0.4, y1: 0.4 }]
+    expect(redactionShapesIn(boxes, FULL_IMAGE, { x0: 0.5, y0: 0.5, x1: 1, y1: 1 })).toEqual(
+      redactionShapes(boxes, FULL_IMAGE),
+    )
   })
 })

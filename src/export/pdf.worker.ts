@@ -6,7 +6,9 @@ import { NeedsDrawing } from '../core/pdfSanitize'
 import { unlockedCopy } from '../core/pdfUnlock'
 import { listPdfImages } from '../core/pdfImages'
 import { buildSplit } from '../core/splitBuild'
-import { flattenToBlob, processToBlob, shrinkToJpeg } from '../lib/filterCanvas'
+import { processToBlob } from '../lib/filterCanvas'
+import { flattenToBlob } from '../lib/flattenCanvas'
+import { shrinkToJpeg } from '../lib/shrinkJpeg'
 import type {
   ExportRequest,
   ExportResponse,
