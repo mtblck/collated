@@ -1,12 +1,62 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import * as asn1js from 'asn1js'
+import * as pkijs from 'pkijs'
 import { describe, expect, it } from 'vitest'
+import { openDigitalId } from '../core/digitalId'
 import { derLength, findSignatures, pdfDate, pdfStringAt } from '../core/pdfSignatures'
 import { checkPdfSignatures } from './pdfSignatures'
 
-const fixture = (name: string) =>
-  new Uint8Array(readFileSync(join(import.meta.dirname, `../../tests/fixtures/${name}.pdf`)))
+const fixtureFile = (name: string) =>
+  new Uint8Array(readFileSync(join(import.meta.dirname, `../../tests/fixtures/${name}`)))
+const fixture = (name: string) => fixtureFile(`${name}.pdf`)
+
+/** `bytes` with its first signature's /Contents replaced by `der` (zero-padded, as signers leave it). */
+const withContents = (bytes: Uint8Array, der: Uint8Array) => {
+  const out = bytes.slice()
+  const span = findSignatures(out)[0]
+  if (!span) throw new Error('no signature')
+  const room = span.byteRange[2] - span.byteRange[1] - 2
+  const hex = Array.from(der, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .padEnd(room, '0')
+  if (hex.length > room) throw new Error('no room')
+  const start = span.byteRange[1] + 1
+  for (let k = 0; k < hex.length; k++) out[start + k] = hex.charCodeAt(k)
+  return out
+}
+
+/** A CMS with no signed attributes that signs `content` and carries it inside, by the test ID. */
+const bareSignatureOver = async (content: Uint8Array) => {
+  const id = await openDigitalId(fixtureFile('id-rsa.p12'), 'collated')
+  const certs = id.chain.map((der) => pkijs.Certificate.fromBER(der.slice().buffer))
+  const signer = certs[0]
+  if (!signer) throw new Error('no certificate')
+  const signed = new pkijs.SignedData({
+    version: 1,
+    encapContentInfo: new pkijs.EncapsulatedContentInfo({
+      eContentType: '1.2.840.113549.1.7.1',
+      eContent: new asn1js.OctetString({ valueHex: content.slice().buffer }),
+    }),
+    signerInfos: [
+      new pkijs.SignerInfo({
+        version: 1,
+        sid: new pkijs.IssuerAndSerialNumber({
+          issuer: signer.issuer,
+          serialNumber: signer.serialNumber,
+        }),
+      }),
+    ],
+    certificates: certs,
+  })
+  await signed.sign(id.key, 0, 'SHA-256')
+  const info = new pkijs.ContentInfo({
+    contentType: pkijs.ContentInfo.SIGNED_DATA,
+    content: signed.toSchema(true),
+  })
+  return new Uint8Array(info.toSchema().toBER(false))
+}
 
 /** The DER of the TSTInfo content type, whose last byte names it. */
 const TST_INFO = [0x06, 0x0b, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x09, 0x10, 0x01, 0x04]
@@ -113,14 +163,36 @@ describe('checking a PDF’s signatures (#220)', () => {
     const [plainEdit] = await checkPdfSignatures(changed)
     expect(plainEdit?.verdict).toBe('changed')
     const [forged] = await checkPdfSignatures(retyped(changed))
-    expect(forged?.verdict).not.toBe('intact')
+    expect(forged?.verdict).toBe('unreadable')
     expect(forged?.time).toBeNull()
     const [retypedOnly] = await checkPdfSignatures(retyped(fixture('timestamp')))
-    expect(retypedOnly?.verdict).not.toBe('intact')
+    expect(retypedOnly?.verdict).toBe('unreadable')
+    expect(retypedOnly?.time).toBeNull()
     // A real token over some other signature, retyped: still no timestamp time.
     const [reused] = await checkPdfSignatures(retyped(fixture('signed-wrong-timestamp')))
     expect(reused?.verdict).toBe('intact')
     expect(reused?.time?.source).toBe('device')
+  })
+
+  it('says a document timestamp it can’t read is unreadable, not changed', async () => {
+    const bytes = fixture('timestamp')
+    const span = findSignatures(bytes)[0]
+    if (!span) throw new Error('no signature')
+    // The TSTInfo's own SEQUENCE tag, just after its OCTET STRING wrapper, made a SET.
+    const der = span.contents.slice()
+    const at = der.findIndex((_, i) => TST_INFO.every((v, k) => der[i + k] === v))
+    const seq = der.indexOf(0x30, der.indexOf(0x04, at + TST_INFO.length))
+    der[seq] = 0x31
+    const [report] = await checkPdfSignatures(withContents(bytes, der))
+    expect(report?.verdict).toBe('unreadable')
+  })
+
+  it('refuses a signature without signed attributes that carries content of its own', async () => {
+    // Signs other bytes and carries them: checked over those, it would read as intact.
+    const [report] = await checkPdfSignatures(
+      withContents(fixture('signed'), await bareSignatureOver(Uint8Array.of(1, 2, 3))),
+    )
+    expect(report?.verdict).toBe('unreadable')
   })
 
   it('finds the signer by key id as well as by issuer and serial', async () => {
