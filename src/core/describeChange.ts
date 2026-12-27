@@ -1,6 +1,5 @@
 import type { DocState } from './model'
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+import { plural } from './units'
 
 /** Length of the longest increasing subsequence (patience sorting). */
 const longestKeptOrder = (positions: number[]): number => {

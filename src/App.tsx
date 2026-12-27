@@ -56,7 +56,7 @@ import type { OcrWord } from './core/textLayer'
 import type { OcrLanguage } from './core/ocrLanguages'
 import { buildOutline, sectionBefore } from './core/outline'
 import { layoutSheet } from './core/geometry'
-import { formatBytes } from './core/units'
+import { formatBytes, plural } from './core/units'
 import { describeChange } from './core/describeChange'
 import { duplexGroups } from './core/order'
 import { DocumentBar, type BarPart, type ExportState } from './components/DocumentBar'
@@ -296,8 +296,6 @@ const defaultDeps = (): AppDeps => ({
     window.history.replaceState(window.history.state, '', url)
   },
 })
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** Image files from a drop or paste; directories and non-files are skipped. */
 const filesFrom = (list: FileList | null | undefined): File[] =>

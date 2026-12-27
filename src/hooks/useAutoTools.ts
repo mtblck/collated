@@ -12,8 +12,7 @@ import { describeAutoRotate, uprightTurns, type Osd } from '../core/orientation'
 import type { Quad } from '../core/perspective'
 import type { Action } from '../core/reducer'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from '../lib/staleBuild'
-
-const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? '' : 's'}`
+import { plural } from '../core/units'
 
 /**
  * Straighten, Crop to paper and Auto-rotate for many pages at once (#70):

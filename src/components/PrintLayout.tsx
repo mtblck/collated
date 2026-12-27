@@ -9,7 +9,7 @@ import {
 } from '../core/impose'
 import type { Unit } from '../core/model'
 import { PAGE_SIZES } from '../core/pageSizes'
-import { fromPoints, roundForUnit, toPoints } from '../core/units'
+import { fromPoints, plural, roundForUnit, toPoints } from '../core/units'
 import { cx } from './cx'
 import { checkBox, checkRow } from './controls'
 import { NumberField } from './NumberField'
@@ -19,8 +19,6 @@ const KINDS: readonly { value: PrintKind; label: string }[] = [
   { value: 'booklet', label: 'Booklet' },
   { value: 'poster', label: 'Poster' },
 ]
-
-const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
 /** A sketch of the first sheet: a booklet's two halves, or a poster's grid. */
 const Sketch = ({ print, pageCount }: { print: PrintOptions; pageCount: number }) => {

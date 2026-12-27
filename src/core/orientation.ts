@@ -1,4 +1,5 @@
 import type { QuarterTurns } from './model'
+import { plural } from './units'
 
 /**
  * Below this, Tesseract's orientation answer is a guess. A full page of text
@@ -28,8 +29,6 @@ export const uprightTurns = (osd: Osd | null): QuarterTurns | null => {
   if (Math.abs(osd.degrees - quarters * 90) > 1) return null
   return (((quarters % 4) + 4) % 4) as QuarterTurns
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** "page 3", "pages 2 and 5", "pages 2, 5 and 7"; past a dozen, just the count. */
 const pageList = (positions: number[]) => {

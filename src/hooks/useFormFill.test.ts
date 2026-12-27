@@ -13,12 +13,24 @@ const pdfPage = (id: string, n: number): Asset => ({
   pdfPage: n,
 })
 
+/** A text field on one page. */
+const field = (page: number): FormField => ({
+  kind: 'text',
+  name: `field${String(page)}`,
+  label: `Field ${String(page)}`,
+  pages: [page],
+  readOnly: false,
+  widgets: [{ id: `w${String(page)}` }],
+  value: '',
+  multiline: false,
+})
+
 describe('useFormFill', () => {
   it("reads only the fields on the file's pages in the document, and names those pages", async () => {
     assetStore.putBytes('form', new Uint8Array([1]))
     const assets = { a: pdfPage('a', 0), c: pdfPage('c', 2) }
     const pages = [page('p1', 'c'), page('p2', 'a')]
-    const fields = [{ pages: [0] }, { pages: [1] }, { pages: [2] }] as unknown as FormField[]
+    const fields = [0, 1, 2].map((n) => field(n))
     const { result } = renderHook(() =>
       useFormFill({
         pages,

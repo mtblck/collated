@@ -25,4 +25,7 @@ export const formatBytes = (bytes: number): string => {
 }
 
 /** "1 page", "3 pages". */
-export const pagesWord = (n: number) => `${String(n)} ${n === 1 ? 'page' : 'pages'}`
+export const pagesWord = (n: number) => plural(n, 'page')
+
+/** "1 page", "3 files": a count and its word, with an s for any other count. */
+export const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? '' : 's'}`
