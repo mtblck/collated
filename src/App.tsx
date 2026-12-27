@@ -437,6 +437,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     importFile: deps.importFile,
     newId: deps.newId,
     generationRef: generation,
+    // The pages come in with the components that draw them, so focus and
+    // the page tools have somewhere to go.
+    beforeAdding: loadWorkspace,
   })
   /**
    * Where focus goes after a change that may remove the focused control:
@@ -571,12 +574,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       setOffer(null)
       endDiscardWait()
       setStatus(`Reading ${plural(files.length, 'file')}…`)
-      const started = generation.current
       const read = await readFiles(files, corners)
-      // The pages come in with the components that draw them, so focus and
-      // the page tools have somewhere to go (a failed load is said there).
-      if (read?.added.length) await loadWorkspace().catch(() => undefined)
-      if (!read || generation.current !== started) return
+      if (!read) return
       const { added, cropped, failed } = read
       let ready: Task['ready']
       /** The form task's PDF has no fields (#216): said instead of its button. */
