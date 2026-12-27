@@ -1196,7 +1196,7 @@ export const TASKS: readonly Task[] = [
     ],
     notes: [
       'A table that carries on onto the next page with the same columns stays one sheet.',
-      'Figures such as 1,350.50, $1,200, (45) and 12% become numbers; account numbers, codes with a leading zero and dates stay as text.',
+      'Figures such as 1,350.50, $1,200, (45) and 12% become numbers; codes with a leading zero, plain numbers of 12 digits or more (such as account numbers) and dates stay as text.',
       'If the pages have no tables, every line becomes a row, with its columns in cells.',
       'Check the figures before you rely on them.',
     ],

@@ -344,6 +344,7 @@ export const renderPage = (
  * ready, how to, the privacy promise, and the other tasks. Plain HTML, so it
  * reads without JavaScript and is indexed as it stands.
  */
+// The button comes before the proof strip, on a phone's first screen; on a laptop the proof sits under the lead.
 export const renderTaskPage = (
   task: Task,
   css: string,
@@ -387,19 +388,18 @@ export const renderTaskPage = (
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
     ${siteHeader()}
     <main id="main" class="mx-auto flex max-w-6xl flex-col gap-14 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
-      <!-- On phones the button comes straight after the lead, and the proof after it (audit 2026-12). -->
       <section class="grid items-center gap-x-14 gap-y-8 lg:grid-cols-2 lg:gap-y-6">
         <div class="flex flex-col items-start gap-6 lg:col-start-1 lg:self-end">
           <h1 class="text-display font-semibold text-ink">${escape(task.heading)}</h1>
           <p class="max-w-xl text-lg leading-relaxed text-ink-muted">${escape(task.lead)}</p>
         </div>
-        <div class="lg:col-start-1 lg:row-start-2 lg:self-start">${renderToStaticMarkup(createElement(ProofStrip))}</div>
-        <div${task.ready === 'scan' ? '' : ' data-drop-zone'} class="task-drop relative max-lg:row-start-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border ${task.ready === 'scan' ? 'border-rule' : 'border-dashed border-control/70'} bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
+        <div${task.ready === 'scan' ? '' : ' data-drop-zone'} class="task-drop relative lg:col-start-2 lg:row-span-2 lg:row-start-1 flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border ${task.ready === 'scan' ? 'border-rule' : 'border-dashed border-control/70'} bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
           ${SHEETS}
           <p class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">${escape(task.ready === 'scan' ? 'Scan pages with your phone’s camera' : task.drop)}</p>
           <a href="${app}"${task.ready === 'scan' ? '' : ' data-task-drop'} class="min-h-12 px-6 text-base ${BUTTON}">${escape(task.ready === 'scan' ? 'Open the scanner' : task.action)}</a>
           ${task.ready === 'scan' ? '' : '<p class="label text-ink-faint">PDF · JPEG · PNG · HEIC · TIFF · WebP · AVIF · GIF</p>\n          <p data-drop-status role="status" class="text-sm text-ink-muted empty:hidden"></p>'}
         </div>
+        <div class="lg:col-start-1 lg:row-start-2 lg:self-start">${renderToStaticMarkup(createElement(ProofStrip))}</div>
       </section>
       <section aria-labelledby="how" class="flex flex-col gap-6">
         <h2 id="how" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">How it works</h2>

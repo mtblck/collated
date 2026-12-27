@@ -2,8 +2,8 @@
  * The All tools page's search (#203), built alone into /tool-search.js by
  * docs-site.ts (the page carries no app code). It shows the search field,
  * which the static page keeps hidden, and filters the tools as you type: a
- * tool stays when every word typed is in its name, its line or its page's
- * description. `/` focuses the field, Escape clears it. Without this script
+ * tool stays when every word typed is in its name, its line, its page's
+ * description or its search words (`Task.keywords`). `/` focuses the field, Escape clears it. Without this script
  * the page is the whole list, grouped by job.
  */
 
