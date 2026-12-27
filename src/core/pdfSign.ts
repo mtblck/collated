@@ -49,8 +49,6 @@ const lastIndexOf = (bytes: Uint8Array, pattern: Uint8Array, before = bytes.leng
   return -1
 }
 
-/** A PDF date for now, in UTC ("D:20261210120000Z"). */
-
 /** The CMS signature (DER) over `data`. */
 const cmsSignature = async (id: SigningId, data: Uint8Array, now: Date) => {
   const certs = id.chain.map((der) => pkijs.Certificate.fromBER(plain(der)))

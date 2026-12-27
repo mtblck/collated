@@ -304,7 +304,7 @@ const mergeDefaults = (out: PDFDocument, src: PDFDocument, form: Form) => {
 export const scaledDA = (da: string, scale: number) =>
   da.replace(/(\/[^\s/]+\s+)(\d*\.?\d+)(\s+Tf)/, (_, font: string, size: string, tf: string) => {
     const n = Number(size)
-    return `${font}${n === 0 ? '0' : String(Math.round(n * scale * 100) / 100)}${tf}`
+    return `${font}${n === 0 ? '0' : pdfNumber(n * scale, 2)}${tf}`
   })
 
 /**
