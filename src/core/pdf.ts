@@ -26,7 +26,12 @@ export const buildPdf = async (input: BuildInput, options: BuildOptions): Promis
   const drawings = await drawnPages(ctx)
   await checkDrawn(ctx, drawings)
   const keeps = await keptAnnotations(ctx, drawings)
-  const tools = { embed: makeEmbedder(ctx, keeps), drawings, keeps, drawnFields: new Map() }
+  const tools = {
+    embed: makeEmbedder(ctx, keeps),
+    drawings,
+    keeps,
+    drawnFields: new Map<string, number>(),
+  }
 
   let wordsWritten = 0
   for (const [index, page] of input.pages.entries()) {
