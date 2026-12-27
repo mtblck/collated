@@ -343,6 +343,8 @@ describe('PDF/A-2b export (#116)', () => {
           now: NOW,
         },
       )
+      // Built as one drawn page, with or without veraPDF to judge it.
+      expect((await PDFDocument.load(bytes)).getPageCount()).toBe(1)
       expectConforming(bytes, 'drawn')
     },
     VERA_TIMEOUT,

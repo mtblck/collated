@@ -44,10 +44,16 @@ export const useReadFiles = ({
   importFile: read,
   newId,
   generationRef,
+  beforeAdding,
 }: {
   importFile: (file: File, newId: () => string, options?: ImportOptions) => Promise<Imported>
   newId: () => string
   generationRef: RefObject<number>
+  /**
+   * Awaited once something was read, while reading still shows: what the
+   * pages need to be drawn (the workspace's code). Its failure is said elsewhere.
+   */
+  beforeAdding?: () => Promise<unknown>
 }) => {
   const [importing, setImporting] = useState<Importing | null>(null)
   const [locked, setLocked] = useState<Locked | null>(null)
@@ -103,10 +109,12 @@ export const useReadFiles = ({
           failed.push(`${file.name || 'A file'}: ${reason}`)
         }
       }
+      if (added.length > 0 && beforeAdding && generationRef.current === started)
+        await beforeAdding().catch(() => undefined)
       setImporting(null)
       return generationRef.current === started ? { added, cropped, failed } : null
     },
-    [generationRef, newId, read],
+    [beforeAdding, generationRef, newId, read],
   )
 
   return { importing, locked, readFiles }
