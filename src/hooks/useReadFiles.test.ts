@@ -134,4 +134,37 @@ describe('useReadFiles', () => {
     expect(assetStore.has('b-late-a')).toBe(false)
     expect(result.current.importing).toBeNull()
   })
+
+  it('waits for what the pages need while reading still shows', async () => {
+    let ready: () => void = () => undefined
+    const beforeAdding = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          ready = resolve
+        }),
+    )
+    const generationRef = { current: 0 }
+    const { result } = renderHook(() =>
+      useReadFiles({
+        importFile: (f) => Promise.resolve(imported(`wait-${f.name}`)),
+        newId: () => 'id',
+        generationRef,
+        beforeAdding,
+      }),
+    )
+    let reading: ReturnType<typeof result.current.readFiles> | undefined
+    act(() => {
+      reading = result.current.readFiles([file('a')])
+    })
+    await waitFor(() => {
+      expect(beforeAdding).toHaveBeenCalledOnce()
+    })
+    expect(result.current.importing).not.toBeNull()
+    await act(async () => {
+      ready()
+      await reading
+    })
+    expect(result.current.importing).toBeNull()
+    expect(await reading).toMatchObject({ added: [expect.objectContaining({ id: 'wait-a' })] })
+  })
 })
