@@ -14,7 +14,7 @@ import {
   type PixelBox,
   wordsOf,
 } from '../core/leaks'
-import { loadPdfJs } from './importPdf'
+import { withPdf } from '../lib/pdfjs'
 
 /** Long edge the check draws a page at: small print is still several pixels tall. */
 const CHECK_EDGE = 2400
@@ -34,15 +34,8 @@ export const checkPdfLeaks = async (
   /** Each page's findings as it's done, so a later failure loses none; false stops the check there (a newer one took over). */
   onPage?: (page: PageLeaks) => boolean,
 ): Promise<PageLeaks[]> => {
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-  const pdf = await task.promise
   const results: PageLeaks[] = []
-  try {
+  await withPdf(bytes, async (pdf, pdfjs) => {
     for (const index of pageIndexes) {
       const page = await pdf.getPage(index + 1)
       const upright = page.getViewport({ scale: 1 })
@@ -110,8 +103,6 @@ export const checkPdfLeaks = async (
       const done = results.at(-1)
       if (done && onPage?.(done) === false) break
     }
-  } finally {
-    void task.destroy()
-  }
+  })
   return results
 }
