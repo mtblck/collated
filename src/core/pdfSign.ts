@@ -1,6 +1,7 @@
 import { PDFArray, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString } from '@cantoo/pdf-lib'
 import * as asn1js from 'asn1js'
 import * as pkijs from 'pkijs'
+import { pdfDateOf } from './pdfValues'
 
 /**
  * Signs a finished PDF with a digital ID (#220, ADR 0053), in the export
@@ -49,7 +50,6 @@ const lastIndexOf = (bytes: Uint8Array, pattern: Uint8Array, before = bytes.leng
 }
 
 /** A PDF date for now, in UTC ("D:20261210120000Z"). */
-const pdfNow = (now: Date) => `D:${now.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`
 
 /** The CMS signature (DER) over `data`. */
 const cmsSignature = async (id: SigningId, data: Uint8Array, now: Date) => {
@@ -121,7 +121,7 @@ export const signPdf = async (
     SubFilter: 'adbe.pkcs7.detached',
     ByteRange: [0, PLACEHOLDER, PLACEHOLDER, PLACEHOLDER],
     Contents: PDFHexString.of('0'.repeat(room * 2)),
-    M: PDFString.of(pdfNow(now)),
+    M: PDFString.of(pdfDateOf(now)),
     ...(details.reason ? { Reason: PDFHexString.fromText(details.reason) } : {}),
     ...(details.location ? { Location: PDFHexString.fromText(details.location) } : {}),
   })

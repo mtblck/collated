@@ -1,6 +1,7 @@
 import { PDFDocument, PDFHexString, PDFString, type PDFPage } from '@cantoo/pdf-lib'
 import type { MarkupNote } from './markupNotes'
 import { pageTurns, visibleBox } from './pdf'
+import { PRINT_FLAG, pdfDateOf, pdfNumber } from './pdfValues'
 
 /**
  * A comparison's marked-up copy (#217): the newer version as it is, with a
@@ -31,14 +32,7 @@ export const shownToPdf = (page: PDFPage) => {
   }
 }
 
-const fmt = (n: number) => String(Math.round(n * 100) / 100)
-
-/** "D:20261211001500Z": a PDF date. */
-const pdfDate = (at: Date) =>
-  `D:${at
-    .toISOString()
-    .replace(/[-:T]/g, '')
-    .replace(/\.\d+Z$/, '')}Z`
+const fmt = (n: number) => pdfNumber(n, 2)
 
 export const markUpPdf = async (
   bytes: Uint8Array,
@@ -87,8 +81,8 @@ export const markUpPdf = async (
       Contents: PDFHexString.fromText(note.text),
       T: PDFHexString.fromText('Collated'),
       NM: PDFString.of(`collated-change-${String(n + 1)}`),
-      M: PDFString.of(pdfDate(now)),
-      F: 4,
+      M: PDFString.of(pdfDateOf(now)),
+      F: PRINT_FLAG,
       C: [r, g, b],
       P: page.ref,
       AP: { N: appearance },
