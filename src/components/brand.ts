@@ -32,7 +32,7 @@ export const HEADER_RULE = 'shadow-[0_1px_0_var(--c-rule)]'
  * away with the page, which needs every pixel (index.css drops the padding).
  */
 export const HEADER_STICKY =
-  'sticky top-0 z-20 bg-ground pt-[env(safe-area-inset-top)] [&_*]:scroll-mt-[-100dvh] [@media(max-height:30rem)]:static'
+  'sticky top-0 z-20 bg-ground pt-[env(safe-area-inset-top)] [&_*]:scroll-mt-[-100dvh] [@media(max-height:30rem)]:static [@media(max-height:30rem)]:[&_*]:scroll-mt-0'
 
 /**
  * The browser's bar colour (`theme-color`, the manifest's too): the header's

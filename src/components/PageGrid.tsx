@@ -112,7 +112,7 @@ const PageCard = memo(function PageCard({
     <li
       ref={ref}
       className={cx(
-        'group relative -m-3 flex min-w-0 flex-col p-3 transition-opacity [contain-intrinsic-size:auto_14.5rem] [content-visibility:auto] sm:[contain-intrinsic-size:auto_18rem]',
+        'group relative -m-3 flex min-w-0 flex-col p-3 transition-opacity [contain-intrinsic-size:auto_14.5rem] [content-visibility:auto] sm:[contain-intrinsic-size:auto_18rem] [@media(hover:none)]:[contain-intrinsic-size:auto_17.25rem] sm:[@media(hover:none)]:[contain-intrinsic-size:auto_20.75rem]',
         isDragging && 'z-10 opacity-90',
         carried && 'opacity-40',
       )}
@@ -138,7 +138,7 @@ const PageCard = memo(function PageCard({
             ? { 'aria-pressed': selected }
             : { 'aria-current': selected ? 'true' : undefined })}
           data-page-select
-          aria-label={`Page ${index + 1}: ${name}${section ? `, starts section ${section}` : ''}${page.marks?.some((m) => m.kind === 'signature' && m.assetId in assets) ? ', signed' : marks.some((m) => m.kind !== 'field' && m.kind !== 'comment') ? ', filled in' : marks.some((m) => m.kind === 'field') ? ', has form fields' : marks.length ? ', has comments' : ''}${form ? ', has a form to fill in' : ''}${blank ? ', looks blank' : ''}`}
+          aria-label={`Page ${index + 1}: ${name}${section ? `, starts section ${section}` : ''}${page.marks?.some((m) => m.kind === 'signature' && m.assetId in assets) ? ', signed' : marks.some((m) => m.kind !== 'field' && m.kind !== 'comment') ? ', filled in' : marks.some((m) => m.kind === 'field') ? ', has form fields' : marks.length ? ', has comments' : ''}${form && !marks.some((m) => m.kind === 'field') ? ', has a form to fill in' : ''}${blank ? ', looks blank' : ''}`}
           onClick={(event) => {
             const mode = pickModeOf(event)
             onSelect(page.id, selecting && mode === 'only' ? 'toggle' : mode)

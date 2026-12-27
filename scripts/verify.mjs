@@ -9086,6 +9086,15 @@ for (const [width, height, touch, least] of [
     .first()
     .evaluate((el) => getComputedStyle(el).position)
   check(header === 'static', 'on a short window the header isn’t pinned', header)
+  const padding = await p.evaluate(
+    () => getComputedStyle(document.documentElement).scrollPaddingTop,
+  )
+  check(padding === '0px', 'and focus leaves no room for it', padding)
+  // Its controls drop the margin that kept focus from scrolling to a pinned header.
+  const margin = await p
+    .getByRole('button', { name: 'More' })
+    .evaluate((el) => getComputedStyle(el).scrollMarginTop)
+  check(margin === '0px', 'its controls scroll fully into view when focused', margin)
   await context.close()
 }
 {

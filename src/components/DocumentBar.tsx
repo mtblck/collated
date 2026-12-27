@@ -293,6 +293,7 @@ export const DocumentBar = ({
         data-focus-fallback
         {...TOOLBAR_ITEM}
         aria-label="Add pages"
+        title="Add pages"
       >
         <PlusIcon width={16} height={16} />
         <span className="hidden lg:inline" aria-hidden="true">
