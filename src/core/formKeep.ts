@@ -12,6 +12,7 @@ import {
   type PDFObject,
 } from '@cantoo/pdf-lib'
 import { copierFor, placedAppearance, scrubObject } from './pdfSanitize'
+import { PRINT_FLAG, pdfNumber } from './pdfValues'
 
 /**
  * Keeping a PDF's form fillable (#216, ADR 0050). The export draws each
@@ -303,7 +304,7 @@ const mergeDefaults = (out: PDFDocument, src: PDFDocument, form: Form) => {
 export const scaledDA = (da: string, scale: number) =>
   da.replace(/(\/[^\s/]+\s+)(\d*\.?\d+)(\s+Tf)/, (_, font: string, size: string, tf: string) => {
     const n = Number(size)
-    return `${font}${n === 0 ? '0' : String(Math.round(n * scale * 100) / 100)}${tf}`
+    return `${font}${n === 0 ? '0' : pdfNumber(n * scale, 2)}${tf}`
   })
 
 /**
@@ -389,7 +390,7 @@ const fieldFor = (out: PDFDocument, src: PDFDocument, form: Form, kept: KeptWidg
   return made
 }
 
-const fmt = (n: number) => String(Math.round(n * 1e6) / 1e6)
+const fmt = (n: number) => pdfNumber(n, 6)
 
 /**
  * An annotation's appearance `ref`, wrapped in one that draws it turned and
@@ -479,7 +480,7 @@ export const keepFields = (
       Type: 'Annot',
       Subtype: 'Widget',
       Rect: [box.x, box.y, box.x + box.width, box.y + box.height],
-      F: 4,
+      F: PRINT_FLAG,
       P: outPage.ref,
       Parent: field.ref,
       MK: mkCopy,
@@ -598,7 +599,7 @@ export const addNewField = (
     Type: 'Annot',
     Subtype: 'Widget',
     Rect: [spec.rect.x, spec.rect.y, spec.rect.x + width, spec.rect.y + height],
-    F: 4,
+    F: PRINT_FLAG,
     P: outPage.ref,
     MK: { BC: [look.grey] },
     BS: { W: look.stroke, S: 'S' },
