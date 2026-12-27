@@ -10,12 +10,12 @@ import {
   PDFNumber,
   PDFString,
   type PDFObject,
-  type PDFRawStream,
+  PDFRawStream,
 } from '@cantoo/pdf-lib'
 import { describe, expect, it } from 'vitest'
 import { asset, fixture, page, settings } from '../../tests/helpers'
 import { buildPdf } from './pdf'
-import { NeedsDrawing } from './pdfSanitize'
+import { NeedsDrawing, reachesHiddenLayer } from './pdfSanitize'
 import { namesIn } from './pdfContent'
 
 const hasQpdf = (() => {
@@ -133,6 +133,52 @@ describe('namesIn', () => {
     expect(names).not.toContain('ImB')
     expect(names).not.toContain('Fake')
     expect(names).toContain('CS0')
+  })
+})
+
+describe('unreadable PDF content', () => {
+  const withForm = async (form: (doc: PDFDocument) => PDFObject) => {
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([612, 792])
+    const fm = doc.context.register(form(doc))
+    page.node.set(PDFName.of('Resources'), doc.context.obj({ XObject: { Fm: fm } }))
+    page.node.set(PDFName.of('Contents'), doc.context.register(doc.context.stream('/Fm Do')))
+    return doc
+  }
+  const formDict = { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 10, 10] }
+  const corrupt = (d: PDFDocument) =>
+    PDFRawStream.of(
+      d.context.obj({ ...formDict, Filter: 'FlateDecode' }),
+      new Uint8Array([1, 2, 3, 4, 5]),
+    )
+  const build = async (doc: PDFDocument) => {
+    const bytes = await doc.save()
+    const meta = asset('src', { format: 'pdf', pdfPage: 0, width: 612, height: 792 })
+    return buildPdf(
+      {
+        settings: settings({ size: 'image', margin: 0 }),
+        pages: [page('p', 'src')],
+        assets: { src: meta },
+      },
+      { getBytes: () => bytes },
+    )
+  }
+
+  it('copies a page it can read', async () => {
+    const doc = await withForm((d) => d.context.stream('0 g 0 0 10 10 re f', formDict))
+    expect(reachesHiddenLayer(doc, doc.getPage(0))).toBe(false)
+    await expect(build(doc)).resolves.toBeInstanceOf(Uint8Array)
+  })
+
+  it("sends a page it can't read to be drawn, rather than failing or copying it unchecked", async () => {
+    const attempt = build(await withForm(corrupt))
+    await expect(attempt).rejects.toBeInstanceOf(NeedsDrawing)
+    await expect(attempt).rejects.toMatchObject({ assetIds: ['src'] })
+  })
+
+  it("counts content it can't decode as content that could hide a layer", async () => {
+    const doc = await withForm(corrupt)
+    expect(reachesHiddenLayer(doc, doc.getPage(0))).toBe(true)
   })
 })
 
