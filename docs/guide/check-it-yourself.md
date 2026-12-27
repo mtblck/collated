@@ -51,7 +51,7 @@ Collated is open source, so anyone can read exactly what it does with your files
 
 - [src/core/pdf.ts](https://github.com/mtblck/collated/blob/main/src/core/pdf.ts) builds the PDF, in a worker on your device.
 - [src/export/exportPdf.ts](https://github.com/mtblck/collated/blob/main/src/export/exportPdf.ts) hands your pages to that worker and gives you the file.
-- [src/lib/track.ts](https://github.com/mtblck/collated/blob/main/src/lib/track.ts) is the only code that counts anything.
+- [src/lib/track.ts](https://github.com/mtblck/collated/blob/main/src/lib/track.ts) counts what is done in Collated, and [public/analytics.js](https://github.com/mtblck/collated/blob/main/public/analytics.js) loads Vercel's page-view script; nothing else counts anything.
 - [vercel.json](https://github.com/mtblck/collated/blob/main/vercel.json) sets the security policy above.
 
 Every change to Collated runs an automated browser test that fails if any page or worker makes a request to another site.

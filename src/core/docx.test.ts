@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { buildDocx, xmlText } from './docx'
 import type { LayoutDocument } from './pdfLayout'
 
@@ -84,5 +84,19 @@ describe('buildDocx', () => {
     const bare = unzipSync(buildDocx(layout, new Map()))
     expect(Object.keys(bare).some((n) => n.startsWith('word/media/'))).toBe(false)
     expect(new TextDecoder().decode(bare['word/document.xml'])).not.toContain('<w:drawing>')
+  })
+})
+
+describe('the .docx says nothing of when it was made', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is the same file whenever it is saved', () => {
+    const at = (iso: string) => {
+      vi.useFakeTimers({ now: new Date(iso) })
+      return buildDocx(layout, new Map([['p1', { bytes: PNG, type: 'png' }]]), 'Q3')
+    }
+    expect(at('2026-03-04T09:15:00')).toEqual(at('2027-11-30T23:59:00'))
   })
 })
