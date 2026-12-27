@@ -1,5 +1,5 @@
-import { withPdf } from '../lib/pdfjs'
 import type { Zippable } from 'fflate'
+import { withPdf } from '../lib/pdfjs'
 import { IMAGE_TYPES, pagePixels, type ImageFormat } from '../core/imageExport'
 import { MAX_CANVAS_PIXELS } from '../core/limits'
 import { ZIP_TIME } from '../core/zipTime'

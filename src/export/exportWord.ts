@@ -1,5 +1,5 @@
-import { withPdf } from '../lib/pdfjs'
 import type { PDFPageProxy, PageViewport } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { withPdf } from '../lib/pdfjs'
 import { buildDocx, type DocxPicture } from '../core/docx'
 import { layoutDocument, type PictureBox } from '../core/pdfLayout'
 import { WORD_TYPE } from '../core/filename'

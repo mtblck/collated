@@ -297,7 +297,9 @@ export const importPdf = async (
   } catch (error) {
     if (asked.skipped) throw new ImportError(SKIPPED_LOCKED)
     const name = error instanceof Error ? error.name : ''
-    if (name === 'PasswordException' || task.destroyed) {
+    const locked = name === 'PasswordException' || task.destroyed
+    void task.destroy()
+    if (locked) {
       throw new ImportError('This PDF needs a password to open. Remove the password and try again.')
     }
     throw new ImportError('This PDF couldn’t be read; it may be damaged.')
