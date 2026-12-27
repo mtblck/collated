@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { flushSync } from 'react-dom'
 import { PASSWORD_MAX_BYTES } from './core/limits'
 import type { Asset, Settings, SheetKind, Slot } from './core/model'
-import { SHEET_CAPACITY, picturesOf, sizeModel } from './core/model'
+import { SHEET_CAPACITY, picturesOf } from './core/model'
 import { timeLabel } from './core/filename'
 import { imagesWord, DOCUMENT_WORDS, isDocumentFormat } from './core/imageExport'
 import { compressionFor, estimateBytes } from './core/compression'
@@ -38,7 +38,7 @@ import { layoutSheet } from './core/geometry'
 import { plural } from './core/units'
 import { describeChange } from './core/describeChange'
 import { duplexGroups } from './core/order'
-import { DocumentBar, type BarPart } from './components/DocumentBar'
+import type { BarPart } from './components/DocumentBar'
 import type { Arrange } from './components/MoreMenu'
 import {
   DropOverlay,
@@ -49,11 +49,8 @@ import {
   SupportPrompt,
 } from './components/Chrome'
 import { TipButton } from './components/TipButton'
-import { Inspector, type InspectorActions } from './components/Inspector'
-import { PageGrid } from './components/PageGrid'
-import { GroupInspector, type GroupActions } from './components/GroupInspector'
-import { SelectionBar } from './components/SelectionBar'
-import { BlankPagesBar } from './components/BlankPagesBar'
+import type { InspectorActions } from './components/Inspector'
+import type { GroupActions } from './components/GroupInspector'
 import { PdfPasswordPrompt } from './components/PdfPasswordPrompt'
 import { SaveImages } from './components/SaveImages'
 import { ShareConfirm } from './components/ShareConfirm'
@@ -61,8 +58,18 @@ import { canScan } from './lib/camera'
 import { taskFrom, type Task } from './components/tasks'
 import { CHECK_READY, EXPORT_READY, SETTINGS_READY, TOOL_READY } from './state/taskReady'
 import { APP_URL } from './components/links'
-import { SheetInspector, type SheetActions } from './components/SheetInspector'
-import { BlankInspector, type BlankActions } from './components/BlankInspector'
+import type { SheetActions } from './components/SheetInspector'
+import type { BlankActions } from './components/BlankInspector'
+import {
+  BlankPagesBar,
+  DocumentBar,
+  PageGrid,
+  PageTools,
+  SelectionBar,
+  WorkspaceSlot,
+} from './components/lazyWorkspace'
+import { useWorkspaceLoad } from './hooks/useWorkspaceLoad'
+import { loadWorkspace } from './components/workspaceLoader'
 import {
   EMPTY_SELECTION,
   blockDropIndex,
@@ -430,6 +437,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     importFile: deps.importFile,
     newId: deps.newId,
     generationRef: generation,
+    // The pages come in with the components that draw them, so focus and
+    // the page tools have somewhere to go.
+    beforeAdding: loadWorkspace,
   })
   /**
    * Where focus goes after a change that may remove the focused control:
@@ -511,6 +521,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   useEffect(() => {
     if (hasPages) sentLog.start(performance.now())
   }, [hasPages])
+  const reading = importing !== null
+  // Pages, files on their way (addFiles starts it too) or last visit's work offered.
+  useWorkspaceLoad(hasPages || reading || (offer !== null && offer !== 'pending'))
   useEffect(() => {
     if (hasPages) deps.prepareExport()
     if (hasPages) preloadEditors()
@@ -552,6 +565,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       // What the page sends is counted from here (#201): decoders fetched
       // for these files included.
       sentLog.start(performance.now())
+      // The workspace's code comes while the files are read.
+      void loadWorkspace().catch(() => undefined)
       // Adding files instead of restoring starts a new document; it replaces
       // the saved one once it's saved. Also before we've looked: a late answer
       // then finds the offer settled and is dropped. A discard waiting behind
@@ -1276,7 +1291,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const onRestore = useCallback(async () => {
     if (restoring) return
     setRestoring(true)
-    const saved = await deps.work.restore()
+    const [saved] = await Promise.all([deps.work.restore(), loadWorkspace().catch(() => undefined)])
     setRestoring(false)
     setOffer(null)
     if (!saved) {
@@ -1523,6 +1538,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     />
   )
 
+  /** How far reading the files has got; also shown while the workspace's code loads. */
+  const readingLine = importing && (
+    <p className="label mb-4 text-ink-faint" aria-hidden="true">
+      Reading file {importing.file} of {importing.files}
+      {importing.pages && ` · page ${importing.pages.done} of ${importing.pages.total}`}…
+    </p>
+  )
+
   return (
     // On a wide screen the window never scrolls: the header stays put and the
     // page grid and the inspector scroll on their own. On narrower screens the
@@ -1539,7 +1562,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         {...(workspace && { onHome: () => void onHome(), onShowSent: showSent })}
         inert={sheet}
       >
-        {workspace ? documentBar(phone ? 'top' : 'bar') : undefined}
+        {workspace ? (
+          <WorkspaceSlot>{documentBar(phone ? 'top' : 'bar')}</WorkspaceSlot>
+        ) : undefined}
       </Header>
       <LeaveConfirm dialog={leaveDialog} why={leaveWhy} onLeave={() => void leave()} />
       <SentDialog dialog={sentDialog} />
@@ -1587,170 +1612,136 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         ) : (
           <>
             <h1 className="sr-only">Collated: arrange pages and export a PDF</h1>
-            <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
-              <section
-                inert={sheet}
-                aria-label="Pages"
-                className="scroll-pane min-w-0 flex-1 px-4 py-6 sm:px-6 lg:overflow-y-auto lg:overscroll-contain lg:px-8"
-              >
-                {importing && (
-                  <p className="label mb-4 text-ink-faint" aria-hidden="true">
-                    Reading file {importing.file} of {importing.files}
-                    {importing.pages &&
-                      ` · page ${importing.pages.done} of ${importing.pages.total}`}
-                    …
-                  </p>
-                )}
-                {pages.length > 0 && (
-                  <SelectionBar
-                    count={pages.length}
-                    selected={selection.ids.length}
+            <WorkspaceSlot main loading={readingLine}>
+              <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
+                <section
+                  inert={sheet}
+                  aria-label="Pages"
+                  className="scroll-pane min-w-0 flex-1 px-4 py-6 sm:px-6 lg:overflow-y-auto lg:overscroll-contain lg:px-8"
+                >
+                  {readingLine}
+                  {pages.length > 0 && (
+                    <SelectionBar
+                      count={pages.length}
+                      selected={selection.ids.length}
+                      selecting={selecting}
+                      onSelecting={(on) => {
+                        setSelecting(on)
+                        announce(
+                          on ? 'Select mode: tap pages to add or remove them.' : 'Select mode off.',
+                        )
+                      }}
+                      onSelectAll={() => {
+                        const next = selectAll(pages, selection)
+                        setSelection(next)
+                        announceSelection(next)
+                      }}
+                      onClear={() => {
+                        setSelection(EMPTY_SELECTION)
+                        announceSelection(EMPTY_SELECTION)
+                      }}
+                      {...(narrow && {
+                        onOpen: () => {
+                          setSheetFor(selection.anchor ?? selection.ids[0] ?? null)
+                        },
+                      })}
+                    />
+                  )}
+                  {blankIds.length > 0 && (
+                    <BlankPagesBar
+                      count={blankIds.length}
+                      busy={importing !== null}
+                      onSelect={() => {
+                        const next = { ids: blankIds, anchor: blankIds[0] ?? null }
+                        setSelection(next)
+                        if (blankIds.length > 1) announceSelection(next)
+                        // Below lg their tools are a sheet: open it on them.
+                        if (narrow) setSheetFor(blankIds[0] ?? null)
+                      }}
+                      onRemove={onRemoveBlank}
+                    />
+                  )}
+                  <PageGrid
+                    pages={pages}
+                    assets={assets}
+                    settings={settings}
+                    selectedIds={selection.ids}
+                    blankIds={blankIds}
                     selecting={selecting}
-                    onSelecting={(on) => {
-                      setSelecting(on)
-                      announce(
-                        on ? 'Select mode: tap pages to add or remove them.' : 'Select mode off.',
-                      )
+                    onSelect={onSelect}
+                    onRotate={onRotate}
+                    onRemove={onRemove}
+                    onMove={onMove}
+                    onMoveSelected={onMoveSelected}
+                    onDragging={(on) => {
+                      draggingPage.current = on
                     }}
-                    onSelectAll={() => {
-                      const next = selectAll(pages, selection)
-                      setSelection(next)
-                      announceSelection(next)
-                    }}
-                    onClear={() => {
-                      setSelection(EMPTY_SELECTION)
-                      announceSelection(EMPTY_SELECTION)
-                    }}
-                    {...(narrow && {
-                      onOpen: () => {
-                        setSheetFor(selection.anchor ?? selection.ids[0] ?? null)
-                      },
-                    })}
                   />
-                )}
-                {blankIds.length > 0 && (
-                  <BlankPagesBar
-                    count={blankIds.length}
-                    busy={importing !== null}
-                    onSelect={() => {
-                      const next = { ids: blankIds, anchor: blankIds[0] ?? null }
-                      setSelection(next)
-                      if (blankIds.length > 1) announceSelection(next)
-                      // Below lg their tools are a sheet: open it on them.
-                      if (narrow) setSheetFor(blankIds[0] ?? null)
-                    }}
-                    onRemove={onRemoveBlank}
-                  />
-                )}
-                <PageGrid
-                  pages={pages}
-                  assets={assets}
-                  settings={settings}
-                  selectedIds={selection.ids}
-                  blankIds={blankIds}
-                  selecting={selecting}
-                  onSelect={onSelect}
-                  onRotate={onRotate}
-                  onRemove={onRemove}
-                  onMove={onMove}
-                  onMoveSelected={onMoveSelected}
-                  onDragging={(on) => {
-                    draggingPage.current = on
-                  }}
-                />
-              </section>
-              {/* Below lg: the inspector is a sheet over the pages, behind which
+                </section>
+                {/* Below lg: the inspector is a sheet over the pages, behind which
                   the rest of the workspace is dimmed and inert until it closes
                   (its button, Escape, or a tap on the dimmed pages). */}
-              {sheet && (
-                <div
-                  className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-                  aria-hidden="true"
-                  onClick={closeSheet}
-                />
-              )}
-              <aside
-                ref={rail}
-                aria-label="Selected page"
-                {...(sheet && { role: 'dialog', 'aria-modal': true })}
-                className={cx(
-                  'scroll-pane px-4 py-6 sm:px-6 lg:mr-4 lg:mb-4 lg:w-[23rem] lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[1.125rem] lg:bg-paper lg:px-6 lg:shadow-panel',
-                  sheet
-                    ? 'sheet-up max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:mx-auto max-lg:max-h-[85dvh] max-lg:max-w-2xl max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-t-[1.375rem] max-lg:bg-paper max-lg:pt-0 max-lg:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-lg:shadow-panel'
-                    : 'max-lg:hidden',
-                )}
-              >
                 {sheet && (
-                  <div className="sticky top-0 z-10 -mx-4 flex h-12 items-end justify-end bg-paper px-2 sm:-mx-6 sm:px-4 lg:hidden">
-                    <span
-                      className="absolute top-2 left-1/2 h-1.5 w-9 -translate-x-1/2 rounded-full bg-control/60"
-                      aria-hidden="true"
-                    />
-                    <IconButton
-                      label="Close page tools"
-                      large
-                      onClick={closeSheet}
-                      ref={sheetClose}
-                      // Ahead of the dock's in the page: while the sheet is
-                      // open, focus that has nowhere to go comes here.
-                      data-focus-fallback
-                    >
-                      <CloseIcon />
-                    </IconButton>
-                  </div>
+                  <div
+                    className="fixed inset-0 z-40 bg-black/40 lg:hidden"
+                    aria-hidden="true"
+                    onClick={closeSheet}
+                  />
                 )}
-                {groupActions ? (
-                  <GroupInspector
-                    pages={pages.filter((p) => selection.ids.includes(p.id))}
+                <aside
+                  ref={rail}
+                  aria-label="Selected page"
+                  {...(sheet && { role: 'dialog', 'aria-modal': true })}
+                  className={cx(
+                    'scroll-pane px-4 py-6 sm:px-6 lg:mr-4 lg:mb-4 lg:w-[23rem] lg:shrink-0 lg:overflow-y-auto lg:overscroll-contain lg:rounded-[1.125rem] lg:bg-paper lg:px-6 lg:shadow-panel',
+                    sheet
+                      ? 'sheet-up max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-40 max-lg:mx-auto max-lg:max-h-[85dvh] max-lg:max-w-2xl max-lg:overflow-y-auto max-lg:overscroll-contain max-lg:rounded-t-[1.375rem] max-lg:bg-paper max-lg:pt-0 max-lg:pb-[max(1.5rem,env(safe-area-inset-bottom))] max-lg:shadow-panel'
+                      : 'max-lg:hidden',
+                  )}
+                >
+                  {sheet && (
+                    <div className="sticky top-0 z-10 -mx-4 flex h-12 items-end justify-end bg-paper px-2 sm:-mx-6 sm:px-4 lg:hidden">
+                      <span
+                        className="absolute top-2 left-1/2 h-1.5 w-9 -translate-x-1/2 rounded-full bg-control/60"
+                        aria-hidden="true"
+                      />
+                      <IconButton
+                        label="Close page tools"
+                        large
+                        onClick={closeSheet}
+                        ref={sheetClose}
+                        // Ahead of the dock's in the page: while the sheet is
+                        // open, focus that has nowhere to go comes here.
+                        data-focus-fallback
+                      >
+                        <CloseIcon />
+                      </IconButton>
+                    </div>
+                  )}
+                  <PageTools
+                    pages={pages}
                     assets={assets}
-                    indices={pages.flatMap((p, i) => (selection.ids.includes(p.id) ? [i] : []))}
-                    count={pages.length}
-                    actions={groupActions}
-                    straightening={straightening}
-                  />
-                ) : selected?.blank && blankActions ? (
-                  <BlankInspector
-                    page={selected}
-                    like={sizeModel(pages, selectedIndex)}
-                    assets={assets}
-                    index={selectedIndex}
-                    count={pages.length}
                     settings={settings}
-                    actions={blankActions}
-                  />
-                ) : selected?.sheet && sheetActions ? (
-                  <SheetInspector
-                    page={{ ...selected, sheet: selected.sheet }}
-                    assets={assets}
-                    index={selectedIndex}
-                    count={pages.length}
-                    settings={settings}
-                    actions={sheetActions}
-                  />
-                ) : selected && selectedAsset && inspectorActions ? (
-                  <Inspector
-                    page={selected}
-                    asset={selectedAsset}
-                    assets={assets}
-                    index={selectedIndex}
-                    count={pages.length}
-                    settings={settings}
-                    actions={inspectorActions}
+                    selectedIds={selection.ids}
+                    selectedIndex={selectedIndex}
+                    groupActions={groupActions}
+                    blankActions={blankActions}
+                    sheetActions={sheetActions}
+                    inspectorActions={inspectorActions}
                     straightening={straightening}
                     autoCropping={autoCropping}
                   />
-                ) : (
-                  <p className="text-sm text-ink-muted">
-                    Select a page to rotate, straighten or scale it. Shift-click or ⌘/Ctrl-click to
-                    select several.
-                  </p>
-                )}
-              </aside>
-            </div>
+                </aside>
+              </div>
+            </WorkspaceSlot>
           </>
         )}
       </main>
-      {workspace && phone && <div inert={sheet}>{documentBar('dock')}</div>}
+      {workspace && phone && (
+        <div inert={sheet}>
+          <WorkspaceSlot>{documentBar('dock')}</WorkspaceSlot>
+        </div>
+      )}
 
       <input
         ref={fileInput}
