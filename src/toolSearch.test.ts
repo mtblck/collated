@@ -60,18 +60,4 @@ describe('startToolSearch', () => {
     expect(document.querySelectorAll('[data-tool]:not([hidden])')).toHaveLength(3)
     expect(one('[data-tool-count]').textContent).toBe('3 tools')
   })
-
-  it('focuses the field on /, but not while typing elsewhere', () => {
-    const slash = (target: EventTarget) => {
-      const event = new KeyboardEvent('keydown', { key: '/', bubbles: true, cancelable: true })
-      target.dispatchEvent(event)
-      return event.defaultPrevented
-    }
-    const area = one('#t')
-    area.focus()
-    expect(slash(area)).toBe(false)
-    expect(document.activeElement).toBe(area)
-    expect(slash(document.body)).toBe(true)
-    expect(document.activeElement).toBe(input())
-  })
 })

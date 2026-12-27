@@ -3,7 +3,7 @@
  * docs-site.ts (the page carries no app code). It shows the search field,
  * which the static page keeps hidden, and filters the tools as you type: a
  * tool stays when every word typed is in its name, its line, its page's
- * description or its search words (`Task.keywords`). `/` focuses the field, Escape clears it. Without this script
+ * description or its search words (`Task.keywords`). Escape clears it. Without this script
  * the page is the whole list, grouped by job.
  */
 
@@ -24,10 +24,6 @@ const count = (shown: number, all: number) =>
     : shown === 0
       ? 'No tools match'
       : `${String(shown)} of ${String(all)} tools match`
-
-const typing = (el: EventTarget | null) =>
-  el instanceof HTMLElement &&
-  (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
 
 export const startToolSearch = (doc: Document = document) => {
   const box = doc.querySelector<HTMLElement>('[data-tool-search]')
@@ -61,12 +57,6 @@ export const startToolSearch = (doc: Document = document) => {
       input.value = ''
       filter()
     }
-  })
-  doc.addEventListener('keydown', (event) => {
-    if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return
-    if (typing(event.target)) return
-    event.preventDefault()
-    input.focus()
   })
   // A query kept by the browser on Back runs again.
   if (input.value) filter()
