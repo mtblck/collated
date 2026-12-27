@@ -19,7 +19,7 @@ Turn a stack of scans or phone photos into one tidy PDF, or merge, split, sign, 
 
 <img src=".github/readme/private.gif" alt="Three photos inside a browser window on your device become one PDF, saved on the device; the dashed line to servers and cloud storage is blocked, and a note says nothing is uploaded" width="800">
 
-Your files never leave your device. Images are decoded, edited and assembled into a PDF locally, in a Web Worker. The only things Collated counts are anonymous daily totals of visits and a few things done in it, such as saving a PDF, through [peepless](https://github.com/mtblck/peepless). See the [privacy notice](https://collatedpdf.com/privacy/).
+Your files never leave your device. Images are decoded, edited and assembled into a PDF locally, in a Web Worker. Collated counts anonymous daily totals of visits and a few things done in it, such as saving a PDF, through [peepless](https://github.com/mtblck/peepless), and page views through Vercel Web Analytics, without cookies. See the [privacy notice](https://collatedpdf.com/privacy/).
 
 ## Features
 

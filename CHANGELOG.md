@@ -67,6 +67,9 @@ it (ADR 0031).
 ### Fixed
 
 - Fill and sign works on short screens and when zoomed in: the page keeps a usable size and the editor scrolls instead of squeezing it away, on a phone on its side the tools sit beside the page, Cancel and Apply stay in view, and on touch screens the keyboard keys are no longer listed (screen readers still hear them) (#PR).
+- Opting out with `?mb-ignore`, and automated browsers, now stop Vercel's page-view count as well as Collated's own, and it no longer runs on preview copies of the site; the privacy notice says how to opt out (#261).
+- Word, Excel and ZIP files Collated saves no longer carry the time they were saved (#261).
+- Files shared to Collated from another app no longer stay on the device for good if the app never opens on them: the next time Collated opens, any over ten minutes old are deleted, and Start over deletes any still waiting (#260).
 - Check signatures is stricter about timestamps: it only takes a time from a token that is really a timestamp of what was signed (#258).
 - Some AVIF pictures, the ones that call themselves HEIF, were sent to the HEIC reader and refused with a HEIC message; they now open through the browser like other AVIFs (#204).
 - A mistyped Collated address now says the page wasn't found and links to the app and its tools, instead of quietly showing the home page (#183).

@@ -1,6 +1,7 @@
 import type { Zippable } from 'fflate'
 import { IMAGE_TYPES, pagePixels, type ImageFormat } from '../core/imageExport'
 import { MAX_CANVAS_PIXELS } from '../core/limits'
+import { ZIP_TIME } from '../core/zipTime'
 import { toBlob } from '../import/importImage'
 
 export interface ImageOptions {
@@ -66,6 +67,6 @@ export const zipImages = async (files: readonly { name: string; blob: Blob }[]) 
   for (const { name, blob } of files) {
     entries[name] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }]
   }
-  const zip = zipSync(entries)
+  const zip = zipSync(entries, { mtime: ZIP_TIME })
   return new Blob([zip], { type: 'application/zip' })
 }
