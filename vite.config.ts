@@ -1,5 +1,6 @@
 /// <reference types="vitest/config" />
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -49,9 +50,22 @@ export default defineConfig({
     chunkSizeWarningLimit: 700,
   },
   worker: { format: 'es' },
+  // pdf-lib's SVG drawing and XFA reading, which Collated never uses, pull in
+  // an HTML parser and a colour library: stubs keep them out of the export
+  // worker (ADR 0062). Tests use the same stubs (pdf-lib inlined below).
+  resolve: {
+    alias: {
+      culori: fileURLToPath(new URL('./src/export/unused/culori.ts', import.meta.url)),
+      'node-html-better-parser': fileURLToPath(
+        new URL('./src/export/unused/htmlParser.ts', import.meta.url),
+      ),
+    },
+  },
   preview: { port: 4174, strictPort: true, headers: productionHeaders },
   test: {
     environment: 'jsdom',
+    // Inlined, so its imports go through the aliases above, as in the build.
+    server: { deps: { inline: ['@cantoo/pdf-lib'] } },
     setupFiles: ['./tests/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'tests/**/*.test.{ts,tsx}'],
     css: false,

@@ -56,6 +56,7 @@ it (ADR 0031).
 
 ### Changed
 
+- Collated starts with about 36 kB less code, as Word, Excel and text export load when first used, and the export worker is about 83 kB smaller (#274).
 - Removing pages, saving a file and discarding the document kept from last time now say so on screen for a few seconds, with an Undo for removing and discarding: Discard waits behind its Undo before the saved document is deleted (#270).
 - The home page and the task pages now say Collated keeps only counts of visits, not daily totals, as Vercel's page views are counted one by one (#273).
 - Small fixes from a review: Start over asks with a red button; a page from a PDF with a form shows a Form badge; on phones a page's rotate and remove buttons sit under its picture, not over it; a file Collated can't read says what to add instead; Compare's buttons say what they do; and on a short window or at 400% zoom the header scrolls away with the page (#272).
