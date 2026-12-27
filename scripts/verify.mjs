@@ -48,10 +48,14 @@ if (!existsSync(join(dist, 'index.html'))) {
 // --- A static server that behaves like Vercel for this project. -------------
 /** The task pages (#120), read as hosting:check reads them. */
 const TASK_SLUGS = [
-  ...readFileSync(join(root, 'src', 'components', 'tasks.ts'), 'utf8').matchAll(
+  ...readFileSync(join(root, 'src', 'core', 'taskCatalog.ts'), 'utf8').matchAll(
     /^\s+slug: '([a-z0-9-]+)',$/gm,
   ),
 ].map((m) => m[1])
+if (TASK_SLUGS.length === 0) {
+  console.error('verify: no task slugs found in src/core/taskCatalog.ts')
+  process.exit(1)
+}
 const vercel = JSON.parse(readFileSync(join(root, 'vercel.json'), 'utf8'))
 const headerBlock = vercel.headers.find((b) => b.source === `${BASE}(.*)`)
 const types = {

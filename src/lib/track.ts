@@ -12,7 +12,7 @@
  */
 import { start, track as send } from 'peepless'
 import { isRedacted, picturesOf, type Page } from '../core/model'
-import { TASKS, taskUrl } from '../components/tasks'
+import { TASK_CATALOG, taskUrl } from '../core/taskCatalog'
 
 /**
  * What Collated counts; each must be listed for "collated" in the dashboard's
@@ -44,7 +44,7 @@ export type Action =
 export const ROUTES: readonly string[] = [
   '/',
   '/tools/*',
-  ...TASKS.map((task) => `${taskUrl(task)}*`),
+  ...TASK_CATALOG.map((task) => `${taskUrl(task)}*`),
   '/docs/*',
   '/privacy/*',
   '/terms/*',

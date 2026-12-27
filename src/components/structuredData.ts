@@ -7,6 +7,8 @@
  * app; no ratings or reviews are made up.
  */
 import { APP_URL, ORIGIN, SHARE_IMAGE, SOURCE_URL } from './links'
+// Read only by the build (docs-site.ts), never by the app.
+// eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import { TASKS, taskQuestions, taskUrl, type Task } from './tasks'
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
