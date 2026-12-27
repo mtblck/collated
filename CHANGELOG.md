@@ -14,7 +14,7 @@ it (ADR 0031).
 
 ### Added
 
-- PDF to Word and PDF to Excel pages, which open the app ready to save a Word document or an Excel workbook, and All tools now finds tools by the words people search with, such as “shrink”, “zip” or “spreadsheet” (#PR).
+- PDF to Word and PDF to Excel pages, which open the app ready to save a Word document or an Excel workbook, and All tools now finds tools by the words people search with, such as “shrink”, “zip” or “spreadsheet” (#269).
 - PDF to Excel: choose Excel in Export to save the tables on the pages as an Excel workbook, a sheet per table, with figures as numbers you can add up. A table that runs over several pages stays one sheet (#221).
 - PDF to Word: choose Word in Export to save the pages as one Word document you can edit, with their headings, paragraphs, lists, tables and pictures worked out on your device. Pages that are pictures are read by OCR first (#221).
 - Export can keep a PDF's own comments: tick Keep comments in Export and its highlights, notes, drawings and replies stay comments, with what they say and who wrote them, placed wherever the page went. Off, as before, they're drawn onto the pages (#218).
@@ -55,7 +55,7 @@ it (ADR 0031).
 
 ### Changed
 
-- On a phone, each task page’s button is on the first screen, above the strip that says nothing is uploaded (#PR).
+- On a phone, each task page’s button is on the first screen, above the strip that says nothing is uploaded (#269).
 - Tapping a page is quicker in long documents (about three times faster at 200 pages on a phone), and the app has less code to start up: the page editors and the scan camera load ahead, in the background, once they could be needed (#263).
 - The docs, tool pages and the page-not-found page have the home page's header: the privacy note, Docs, Source and the light and dark switch, in the same places (#195).
 - Collated's pages show up faster on phones: the home page draws before the app starts, and the browser's bar matches the header. On the docs, guide and tool pages every link is big enough to tap, and the docs' contents fold above the page on a phone (#184).
