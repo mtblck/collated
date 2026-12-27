@@ -9051,7 +9051,8 @@ for (const [width, height, touch, least] of [
 //     pages at 768 and 1024px; Start over's confirm is a danger button; by
 //     touch the page actions sit below the thumbnail, a PDF with a form is
 //     badged; a file that isn't an image says what to add instead; and on a
-//     short window (400% zoom) the header scrolls away.
+//     short window (400% zoom) the header scrolls away and the dock sits at the
+//     end of the page.
 {
   const { context, page: p } = await open({ viewport: { width: 768, height: 1024 } })
   await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
@@ -9138,6 +9139,16 @@ for (const [width, height, touch, least] of [
     .getByRole('button', { name: 'More' })
     .evaluate((el) => getComputedStyle(el).scrollMarginTop)
   check(margin === '0px', 'its controls scroll fully into view when focused', margin)
+  // Nor is the dock: it sits at the end of the page, which keeps no room for it.
+  const dock = await p
+    .getByRole('toolbar', { name: 'Add and export' })
+    .evaluate((el) => getComputedStyle(el).position)
+  check(dock === 'static', 'on a short window the dock isn’t pinned either', dock)
+  // (The notice above still keeps room for itself: only the dock's is checked.)
+  const room = await p.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--dock-room').trim(),
+  )
+  check(room === '0px', 'and the page keeps no room for it', room)
   await context.close()
 }
 {
