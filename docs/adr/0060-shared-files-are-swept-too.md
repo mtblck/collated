@@ -28,6 +28,6 @@ the whole inbox cache.
 
 ## Consequences
 
-No shared file outlives the next start of the app by more than ten minutes, and Start over removes any at once.
+A shared file the app never takes is deleted the first time the app starts ten minutes or more after it came in, and Start over removes any at once.
 A share or drop on its way in another tab at the moment of Start over is lost;
 that tab says it found nothing to add.
