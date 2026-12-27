@@ -7,6 +7,7 @@ import {
 } from '../core/margins'
 import type { Bates, HeaderFooter, MarginPosition, Settings } from '../core/model'
 import { unsupportedCharacters } from '../core/watermark'
+import { checkBox, checkRow } from './controls'
 import { NumberField } from './NumberField'
 
 const ROWS = [
@@ -57,10 +58,10 @@ export const MarginTextOptions = ({
   return (
     <>
       <div className="mt-4">
-        <label className="flex items-center gap-2 text-sm">
+        <label className={checkRow}>
           <input
             type="checkbox"
-            className="accent-[var(--c-ink)]"
+            className={checkBox}
             checked={headerFooter.show}
             onChange={(event) => {
               setHeaderFooter({ show: event.target.checked })
@@ -115,10 +116,10 @@ export const MarginTextOptions = ({
       </div>
 
       <div className="mt-4">
-        <label className="flex items-center gap-2 text-sm">
+        <label className={checkRow}>
           <input
             type="checkbox"
-            className="accent-[var(--c-ink)]"
+            className={checkBox}
             checked={bates.show}
             onChange={(event) => {
               setBates({ show: event.target.checked })

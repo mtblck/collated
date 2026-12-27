@@ -95,8 +95,11 @@ export const MarkActions = ({
             aria-label={colour.name}
             title={colour.name}
             className={cx(
-              'flex size-9 items-center justify-center rounded-full',
-              mark.colour === colour.hex && 'ring-2 ring-accent',
+              // 44px by touch (ADR 0034). The chosen one keeps an outline in forced colours,
+              // where the ring (a shadow) isn't drawn.
+              'flex size-9 items-center justify-center rounded-full pointer-coarse:size-11',
+              mark.colour === colour.hex &&
+                'ring-2 ring-accent forced-colors:outline-2 forced-colors:outline-[Highlight]',
             )}
             onClick={() => {
               onColour(colour)

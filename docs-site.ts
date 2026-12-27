@@ -280,6 +280,13 @@ export const renderPage = (
         usedIds.add(id)
         return `<h${String(depth)} id="${id}">${inner}</h${String(depth)}>\n`
       },
+      // Column headers say they are, so a screen reader reads each cell with its column.
+      tablecell({ tokens, header, align }) {
+        const inner = this.parser.parseInline(tokens)
+        const tag = header ? 'th' : 'td'
+        const attrs = `${header ? ' scope="col"' : ''}${align ? ` align="${align}"` : ''}`
+        return `<${tag}${attrs}>${inner}</${tag}>\n`
+      },
       link({ href, tokens }) {
         const inner = this.parser.parseInline(tokens)
         const rel = /^https?:/i.test(href) ? ' rel="noopener noreferrer"' : ''

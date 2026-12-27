@@ -5641,6 +5641,12 @@ for (const [label, viewport] of [
       await settled(p)
       await allTouchable(p, `${String(title)}, ${at}`)
       if (viewport.width === 375) await axe(p, `${String(title)}, touch, ${at}`)
+      if (tool === 'Add text or ticks…') {
+        // A chosen mark: its box, handles and colours are touch targets too.
+        await editor.getByRole('button', { name: 'Text', exact: true }).tap()
+        await settled(p)
+        await allTouchable(p, `${String(title)} with a text mark chosen, ${at}`)
+      }
       await editor.getByRole('button', { name: 'Cancel' }).tap()
       await editor.waitFor({ state: 'hidden' })
       if (!(await sheet.isVisible())) {
@@ -5661,6 +5667,21 @@ for (const [label, viewport] of [
     await exportMenu(p).tap()
     await settled(p)
     await allTouchable(p, `export options, ${at}`)
+    // And every option further down, a screenful at a time (the checkbox rows, #121 audit).
+    const scroller = p.getByRole('dialog', { name: 'Export options' }).locator('.overflow-y-auto')
+    check(
+      await scroller.evaluate((el) => el.clientHeight > 0),
+      `the export options have a scrolling list, ${at}`,
+    )
+    for (let screen = 2; screen < 20; screen++) {
+      const more = await scroller.evaluate((el) => {
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) return false
+        el.scrollBy(0, el.clientHeight * 0.9)
+        return true
+      })
+      if (!more) break
+      await allTouchable(p, `export options, screen ${String(screen)}, ${at}`)
+    }
     if (viewport.width === 375) {
       await p.screenshot({ path: join(shots, 'touch-export-phone.png') })
       await axe(p, 'export options, touch, 375px')
@@ -8938,6 +8959,83 @@ for (const [width, height, touch, least] of [
     )
     await p.screenshot({ path: join(shots, `fill-sign-short-keyboard-${size}.png`) })
   }
+  await context.close()
+}
+
+// 87. Forced colours (Windows High Contrast; audit 2026-12): the chosen option
+//     of a segmented control, the chosen colour swatch and the Keep work
+//     switch still look chosen when the browser replaces the theme's colours.
+{
+  const { context, page: p } = await open({ viewport: { width: 1280, height: 900 } })
+  await p.emulateMedia({ forcedColors: 'active' })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'doc-photo.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]')
+  await p.getByRole('button', { name: 'Page 1: doc-photo.jpg' }).click()
+  const panel = p.locator('aside[aria-label="Selected page"]')
+  const filter = panel.getByRole('group', { name: 'Filter' })
+  // The system's Highlight, as this browser draws it.
+  const highlight = await p.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.cssText = 'background: Highlight; forced-color-adjust: none'
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return colour
+  })
+  const backgrounds = await filter.locator('label').evaluateAll((labels) =>
+    labels.map((l) => ({
+      checked: l.querySelector('input')?.checked ?? false,
+      bg: getComputedStyle(l).backgroundColor,
+    })),
+  )
+  check(
+    backgrounds.some((b) => b.checked && b.bg === highlight) &&
+      backgrounds.every((b) => b.checked || b.bg !== highlight),
+    'in forced colours, the chosen segment has its own background',
+    JSON.stringify(backgrounds),
+  )
+
+  await panel.getByRole('button', { name: 'Add text or ticks…' }).click()
+  const editor = p.getByRole('dialog', { name: /^Fill and sign/ })
+  await editor.waitFor()
+  await editor.getByRole('button', { name: 'Text', exact: true }).click()
+  const swatches = await editor
+    .getByRole('radiogroup', { name: 'Colour' })
+    .getByRole('radio')
+    .evaluateAll((radios) =>
+      radios.map((r) => ({
+        checked: r.getAttribute('aria-checked') === 'true',
+        outline: getComputedStyle(r).outlineStyle,
+      })),
+    )
+  check(
+    swatches.some((s) => s.checked && s.outline !== 'none') &&
+      swatches.every((s) => s.checked || s.outline === 'none'),
+    'in forced colours, the chosen colour has an outline and the others none',
+    JSON.stringify(swatches),
+  )
+  await editor.getByRole('button', { name: 'Cancel' }).click()
+  await editor.waitFor({ state: 'hidden' })
+
+  await p.getByRole('button', { name: 'More' }).click()
+  const toggle = p.getByRole('switch', { name: 'Keep work after a reload' })
+  const knob = async () =>
+    toggle.evaluate((el) => {
+      const track = el.querySelector('span[aria-hidden="true"]')
+      const dot = track?.querySelector('span')
+      return `${getComputedStyle(track).backgroundColor} ${dot ? getComputedStyle(dot).backgroundColor : ''}`
+    })
+  const before = await knob()
+  await toggle.click()
+  const after = await knob()
+  check(
+    before !== after,
+    'in forced colours, the Keep work switch looks different on and off',
+    `${before} / ${after}`,
+  )
+  await toggle.click()
+  await p.screenshot({ path: join(shots, 'forced-colours.png') })
   await context.close()
 }
 

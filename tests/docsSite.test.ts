@@ -43,6 +43,15 @@ const rendered = PAGES.map((page) => ({
 }))
 
 describe('docs site', () => {
+  it('marks every table column header as one', () => {
+    const tables = rendered.filter(({ html }) => html.includes('<table'))
+    expect(tables.length).toBeGreaterThan(0)
+    for (const { page, html } of tables) {
+      expect(html, page.source).toMatch(/<th scope="col"/)
+      expect(html, page.source).not.toMatch(/<th(?!ead| scope="col")/)
+    }
+  })
+
   it('publishes every guide page, and only the listed docs', () => {
     for (const page of PAGES) expect(existsSync(join(docs, page.source)), page.source).toBe(true)
     const guide = readdirSync(join(docs, 'guide')).map((f) => `guide/${f}`)

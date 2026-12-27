@@ -11,6 +11,7 @@ import type { Unit } from '../core/model'
 import { PAGE_SIZES } from '../core/pageSizes'
 import { fromPoints, roundForUnit, toPoints } from '../core/units'
 import { cx } from './cx'
+import { checkBox, checkRow } from './controls'
 import { NumberField } from './NumberField'
 
 const KINDS: readonly { value: PrintKind; label: string }[] = [
@@ -204,10 +205,10 @@ export const PrintLayout = ({
                   Shared by neighbouring sheets, so the white edge printers leave is cut away.
                 </p>
               </div>
-              <label className="flex items-start gap-2 text-sm">
+              <label className={checkRow}>
                 <input
                   type="checkbox"
-                  className="mt-0.5 accent-[var(--c-ink)]"
+                  className={checkBox}
                   checked={print.cutMarks}
                   onChange={(event) => {
                     onPrint({ cutMarks: event.target.checked })
