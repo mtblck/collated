@@ -8,6 +8,7 @@ import {
 } from './imageExport'
 import { DEFAULT_PRINT, type PrintOptions } from './impose'
 import type { Page } from './model'
+import { plural } from './units'
 
 /**
  * Which pages an export takes, and into how many files (#66): every page as
@@ -56,8 +57,6 @@ export type Plan = { parts: Part[] } | { error: string }
 
 /** A range of 1-based page positions, both ends included. */
 export type Range = readonly [from: number, to: number]
-
-const plural = (n: number, word: string) => `${String(n)} ${word}${n === 1 ? '' : 's'}`
 
 /**
  * Reads "1-3, 4-10" into ranges. Commas, semicolons or spaces separate them;
