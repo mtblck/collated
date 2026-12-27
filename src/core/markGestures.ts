@@ -63,12 +63,13 @@ const sizedApart = (mark: Mark) => isFieldMark(mark) || mark.kind === 'highlight
 /**
  * The mark as a drag of its body (`move`), corner (`size`) or knob (`turn`)
  * from the gesture's start to `point` leaves it; not cleaned (`cleanMark`).
+ * Null when it can't tell: a corner grabbed right on the mark's middle.
  */
 export const dragged = (
   g: Extract<Gesture, { kind: 'move' | 'size' | 'turn' }>,
   point: ScreenPoint,
   box: ScreenBox,
-): Mark => {
+): Mark | null => {
   const { from } = g
   if (g.kind === 'move')
     return {
@@ -87,7 +88,7 @@ export const dragged = (
   if (g.kind === 'size') {
     const start = Math.hypot(g.x - c.x, g.y - c.y)
     const now = Math.hypot(point.x - c.x, point.y - c.y)
-    return start > 0 ? withSize(from, (sizeOf(from) * now) / start) : from
+    return start > 0 ? withSize(from, (sizeOf(from) * now) / start) : null
   }
   const turned =
     (Math.atan2(point.y - c.y, point.x - c.x) - Math.atan2(g.y - c.y, g.x - c.x)) * (180 / Math.PI)

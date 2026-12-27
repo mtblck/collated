@@ -260,7 +260,6 @@ export const MarkEditor = ({
       }, delay)
   }
 
-  /** "Signature 1", "Tick 2": counted within its kind, in the order they were added. */
   const nameOf = (markId: string, list: readonly Mark[] = marks) => markName(markId, list)
   const where = (mark: Mark) => markWhere(mark, page.width)
 
@@ -480,7 +479,7 @@ export const MarkEditor = ({
     if (!g.moved && Math.hypot(event.clientX - g.x, event.clientY - g.y) > TAP_SLOP) g.moved = true
     if (!g.moved || g.kind === 'tap') return
     const next = dragged(g, { x: event.clientX, y: event.clientY }, rect)
-    update(g.id, () => next, false)
+    if (next) update(g.id, () => next, false)
   }
 
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
