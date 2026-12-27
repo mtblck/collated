@@ -109,6 +109,10 @@ const PageCard = memo(function PageCard({
       ref={ref}
       className={cx(
         'group relative flex min-w-0 flex-col transition-opacity',
+        // Off screen, a card isn't laid out or painted: with hundreds of
+        // pages every tap would otherwise lay out the whole grid. It keeps
+        // the size it last had (or a card's height) so nothing jumps.
+        '[contain-intrinsic-size:auto_18rem] [content-visibility:auto]',
         isDragging && 'z-10 opacity-90',
         carried && 'opacity-40',
       )}

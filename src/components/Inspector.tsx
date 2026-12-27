@@ -1,4 +1,14 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { layoutPage, singleSheet, visiblePart } from '../core/geometry'
 import { marginFacts, marginMarks, usesFoot } from '../core/margins'
 import { watermarkMark } from '../core/watermark'
@@ -20,16 +30,18 @@ import {
   RedactIcon,
 } from './Icons'
 import { usePageThumb } from '../hooks/usePageThumb'
-import { CropEditor } from './CropEditor'
-import { RedactEditor } from './RedactEditor'
 import { pageCovers } from '../core/redact'
 import { placedMarks } from '../core/marks'
 import { SignSection } from './SignSection'
-import { PageViewer } from './PageViewer'
 import { detailImage } from '../lib/detailImage'
 import { PagePreview } from './PagePreview'
 import { SectionField } from './SectionField'
 import { pageNumber } from './format'
+
+// Loaded when first opened: most visits never open them.
+const CropEditor = lazy(() => import('./CropEditor').then((m) => ({ default: m.CropEditor })))
+const RedactEditor = lazy(() => import('./RedactEditor').then((m) => ({ default: m.RedactEditor })))
+const PageViewer = lazy(() => import('./PageViewer').then((m) => ({ default: m.PageViewer })))
 
 /** Below this a scan starts to look soft on paper. */
 const LOW_DPI = 150
@@ -240,19 +252,21 @@ export const Inspector = ({
         </button>
       </div>
       {viewing && (
-        <PageViewer
-          title={`Page ${String(index + 1)}: ${asset.name}`}
-          layout={layout}
-          thumbUrl={thumbUrl}
-          margins={margins}
-          watermark={watermark}
-          covers={covers[0] ?? []}
-          marks={marks}
-          loadDetail={loadDetail}
-          onClose={() => {
-            setViewing(false)
-          }}
-        />
+        <Suspense fallback={null}>
+          <PageViewer
+            title={`Page ${String(index + 1)}: ${asset.name}`}
+            layout={layout}
+            thumbUrl={thumbUrl}
+            margins={margins}
+            watermark={watermark}
+            covers={covers[0] ?? []}
+            marks={marks}
+            loadDetail={loadDetail}
+            onClose={() => {
+              setViewing(false)
+            }}
+          />
+        </Suspense>
       )}
 
       <div>
@@ -306,18 +320,20 @@ export const Inspector = ({
           </div>
         )}
         {cropping && (
-          <CropEditor
-            asset={asset}
-            turns={page.turns}
-            initial={page.corners}
-            suggested={suggested}
-            onApply={(corners) => {
-              actions.onTransform({ corners })
-            }}
-            onClose={() => {
-              setCropping(false)
-            }}
-          />
+          <Suspense fallback={null}>
+            <CropEditor
+              asset={asset}
+              turns={page.turns}
+              initial={page.corners}
+              suggested={suggested}
+              onApply={(corners) => {
+                actions.onTransform({ corners })
+              }}
+              onClose={() => {
+                setCropping(false)
+              }}
+            />
+          </Suspense>
         )}
       </div>
 
@@ -377,18 +393,20 @@ export const Inspector = ({
           </p>
         )}
         {redacting && (
-          <RedactEditor
-            asset={asset}
-            turns={page.turns}
-            initial={boxes}
-            loadDetail={loadWhole}
-            onApply={(redactions) => {
-              actions.onTransform({ redactions })
-            }}
-            onClose={() => {
-              setRedacting(false)
-            }}
-          />
+          <Suspense fallback={null}>
+            <RedactEditor
+              asset={asset}
+              turns={page.turns}
+              initial={boxes}
+              loadDetail={loadWhole}
+              onApply={(redactions) => {
+                actions.onTransform({ redactions })
+              }}
+              onClose={() => {
+                setRedacting(false)
+              }}
+            />
+          </Suspense>
         )}
       </div>
 

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { flushSync } from 'react-dom'
 import type { Asset, Page, QuarterTurns, Settings, SheetKind, Slot } from './core/model'
 import {
@@ -36,6 +45,7 @@ import { compressionFor, estimateBytes } from './core/compression'
 import type { Skew } from './core/deskew'
 import { skewOf } from './lib/skew'
 import { looksBlank } from './lib/blank'
+import { useStable } from './hooks/useStable'
 import { useBlankPages } from './hooks/useBlankPages'
 import { paperInFrame, paperOf } from './lib/paper'
 import { pageOrientation } from './lib/orientation'
@@ -79,7 +89,6 @@ import { BlankPagesBar } from './components/BlankPagesBar'
 import { PdfPasswordPrompt } from './components/PdfPasswordPrompt'
 import { SaveImages } from './components/SaveImages'
 import { ShareConfirm } from './components/ShareConfirm'
-import { ScanCamera } from './components/ScanCamera'
 import { canScan } from './lib/camera'
 import { taskFrom, type Task } from './components/tasks'
 import { CHECK_READY, EXPORT_READY, SETTINGS_READY, TOOL_READY } from './state/taskReady'
@@ -155,6 +164,11 @@ import {
 import { deviceWorkStore, type SavedSummary, type WorkStore } from './state/workStore'
 import { useDocument } from './state/useDocument'
 import type { DocState } from './core/model'
+
+// The camera loads when first opened (most visits never scan).
+const ScanCamera = lazy(() =>
+  import('./components/ScanCamera').then((m) => ({ default: m.ScanCamera })),
+)
 
 export interface AppDeps {
   importFile: (file: File, newId: () => string, options?: ImportOptions) => Promise<Imported>
@@ -925,17 +939,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     },
     [announce, pages.length],
   )
-  const onSelect = useCallback(
-    (id: string, mode: PickMode) => {
-      const next = pick(pages, selection, id, mode)
-      setSelection(next)
-      // A plain click shows the page in the inspector, which says enough;
-      // below lg that opens the inspector's sheet.
-      if (mode !== 'only') announceSelection(next)
-      else if (narrow) setSheetFor(id)
-    },
-    [announceSelection, narrow, pages, selection],
-  )
+  const onSelect = useStable((id: string, mode: PickMode) => {
+    const next = pick(pages, selection, id, mode)
+    setSelection(next)
+    // A plain click shows the page in the inspector, which says enough;
+    // below lg that opens the inspector's sheet.
+    if (mode !== 'only') announceSelection(next)
+    else if (narrow) setSheetFor(id)
+  })
   const clearGroup = useCallback(() => {
     // Back to the page last picked, so the inspector (and focus in it) stays.
     const keep = selection.anchor ?? selection.ids[0] ?? null
@@ -1534,33 +1545,27 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     },
     [act],
   )
-  const onRemove = useCallback(
-    (id: string) => {
-      const index = pages.findIndex((p) => p.id === id)
-      const rest = pages.filter((p) => p.id !== id)
-      // The next page takes its place (else the previous); focus goes to it,
-      // and so does the selection if the removed page had it.
-      const neighbour = rest[Math.min(index, rest.length - 1)]
-      act({ type: 'removePage', id })
-      if (selection.ids.length === 1 && selection.ids[0] === id) selectOnly(neighbour?.id ?? null)
-      requestFocus(neighbour?.id ?? null, true)
-      announce(`Removed page ${index + 1}. Undo to bring it back.`)
-    },
-    [act, announce, pages, requestFocus, selectOnly, selection],
-  )
+  const onRemove = useStable((id: string) => {
+    const index = pages.findIndex((p) => p.id === id)
+    const rest = pages.filter((p) => p.id !== id)
+    // The next page takes its place (else the previous); focus goes to it,
+    // and so does the selection if the removed page had it.
+    const neighbour = rest[Math.min(index, rest.length - 1)]
+    act({ type: 'removePage', id })
+    if (selection.ids.length === 1 && selection.ids[0] === id) selectOnly(neighbour?.id ?? null)
+    requestFocus(neighbour?.id ?? null, true)
+    announce(`Removed page ${index + 1}. Undo to bring it back.`)
+  })
   const onMove = useCallback(
     (from: number, to: number) => {
       act({ type: 'movePage', from, to })
     },
     [act],
   )
-  const onMoveSelected = useCallback(
-    (from: number, to: number) => {
-      const at = blockDropIndex(pages, selection.ids, from, to)
-      act({ type: 'movePages', ids: selection.ids, at })
-    },
-    [act, pages, selection.ids],
-  )
+  const onMoveSelected = useStable((from: number, to: number) => {
+    const at = blockDropIndex(pages, selection.ids, from, to)
+    act({ type: 'movePages', ids: selection.ids, at })
+  })
   const onSettings = useCallback(
     (patch: Partial<Settings>, coalesce?: string) => {
       // Typing a title shouldn't create an undo step per keystroke.
@@ -2823,19 +2828,21 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         }}
       />
       {scanning && (
-        <ScanCamera
-          auto={scanAuto}
-          onAuto={(auto) => {
-            setScanAuto(auto)
-            saveScanAuto(deps.storage, auto)
-          }}
-          onShot={addShot}
-          onTakePhoto={takePhoto}
-          onClose={() => {
-            setScanning(false)
-          }}
-          findPaper={deps.paperInFrame}
-        />
+        <Suspense fallback={null}>
+          <ScanCamera
+            auto={scanAuto}
+            onAuto={(auto) => {
+              setScanAuto(auto)
+              saveScanAuto(deps.storage, auto)
+            }}
+            onShot={addShot}
+            onTakePhoto={takePhoto}
+            onClose={() => {
+              setScanning(false)
+            }}
+            findPaper={deps.paperInFrame}
+          />
+        </Suspense>
       )}
       <p id="status" className="sr-only" role="status" aria-live="polite">
         {status}
