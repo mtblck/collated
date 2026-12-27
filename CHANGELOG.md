@@ -75,6 +75,7 @@ it (ADR 0031).
 
 ### Fixed
 
+- A PDF page with content Collated can't read is now exported as drawn, the way pages with hidden layers are, instead of stopping the export (#286).
 - On the guide, tool, All tools and page-not-found pages, the footer's links to other sites open in a new tab, as on the home page, and say so to screen readers (#278).
 - Easier to use by touch and with high-contrast settings: every checkbox in Export options and the margin and print settings is a full finger-sized row, the box around a chosen mark and its colours are too, the chosen option, colour and Keep work switch stay visible in Windows High Contrast, the focus ring on a mark shows in the dark theme, the text box in Fill and sign has a visible label, and the guide's tables mark their column headers (#267).
 - The guide now says to report security problems privately, Troubleshooting no longer says password-protected PDFs can't be added, and the README lists forms, digital signatures, comments, comparing and converting, and says what Keep the form fillable and Keep comments keep. The licence notices now cover every bundled library and font (#266).
