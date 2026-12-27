@@ -26,6 +26,7 @@ import {
 } from './formKeep'
 import { placedAppearance } from './pdfSanitize'
 import { KEPT_COMMENTS } from './comments'
+import { PRINT_FLAG, rounded } from './pdfValues'
 
 /**
  * Keeping a PDF's own comments (#218 part 2, ADR 0057). The export draws
@@ -149,7 +150,7 @@ const PLAIN_KEYS = [
 /** Flat lists of x, y pairs: moved with the page. */
 const POINT_KEYS = ['QuadPoints', 'Vertices', 'L', 'CL'] as const
 
-const fmt = (n: number) => Math.round(n * 1000) / 1000
+const fmt = (n: number) => rounded(n, 3)
 
 /** A copy of a plain value (names, numbers, strings, arrays and dictionaries of them), refs resolved. */
 const plainCopy = (src: PDFDocument, out: PDFDocument, value: PDFObject, depth = 0): PDFObject => {
@@ -211,7 +212,10 @@ export const keepComments = (
       P: outPage.ref,
     })
     const flags = lookup(src, annot.get(PDFName.of('F')))
-    dict.set(PDFName.of('F'), PDFNumber.of(flags instanceof PDFNumber ? flags.asNumber() : 4))
+    dict.set(
+      PDFName.of('F'),
+      PDFNumber.of(flags instanceof PDFNumber ? flags.asNumber() : PRINT_FLAG),
+    )
     for (const key of TEXT_KEYS) {
       const value = lookup(src, annot.get(PDFName.of(key)))
       if (value instanceof PDFString || value instanceof PDFHexString)
