@@ -1,15 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { PASSWORD_MAX_BYTES } from './core/limits'
-import type { Asset, Page, QuarterTurns, Settings, SheetKind, Slot } from './core/model'
-import {
-  SHEET_CAPACITY,
-  isRedacted,
-  isVector,
-  pictureKey,
-  picturesOf,
-  sizeModel,
-} from './core/model'
+import type { Asset, Page, Settings, SheetKind, Slot } from './core/model'
+import { SHEET_CAPACITY, isRedacted, pictureKey, picturesOf, sizeModel } from './core/model'
 import {
   imageFilename,
   markupFilename,
@@ -48,7 +41,7 @@ import { editorLoaders, preloadEditors, reportEditorFailuresTo } from './compone
 import { useBlankPages } from './hooks/useBlankPages'
 import { paperInFrame, paperOf } from './lib/paper'
 import { pageOrientation } from './lib/orientation'
-import { describeAutoRotate, uprightTurns, type Osd } from './core/orientation'
+import type { Osd } from './core/orientation'
 import type { PaperGuess } from './core/paper'
 import type { Quad } from './core/perspective'
 import { OCR_EDGE, forgetPageWords, pageWords, type Drawing } from './lib/pageText'
@@ -130,8 +123,6 @@ import {
   type ReadWords,
   type SaveMarkup,
 } from './components/PdfCompare'
-import type { SigningProps } from './components/SignWithId'
-import type { DigitalId } from './core/digitalId'
 import { FormFill } from './components/FormFill'
 import type { Answers, FormField } from './core/formFields'
 import {
@@ -157,6 +148,9 @@ import {
 } from './state/settingsStorage'
 import { deviceWorkStore, type SavedSummary, type WorkStore } from './state/workStore'
 import { useDocument } from './state/useDocument'
+import { useDigitalId } from './hooks/useDigitalId'
+import { useFormFill } from './hooks/useFormFill'
+import { useAutoTools } from './hooks/useAutoTools'
 import type { DocState } from './core/model'
 
 export interface AppDeps {
@@ -1047,58 +1041,13 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   // PDF/A files can't be locked (#116): what's typed is kept, not used.
   // Signing with a digital ID (#220, ADR 0053): the ID lives only here, in
   // this tab's memory, its key non-extractable; Start over forgets it.
-  const [digitalId, setDigitalId] = useState<DigitalId | null>(null)
-  const [idOpening, setIdOpening] = useState(false)
-  const [idError, setIdError] = useState<string | null>(null)
-  const [signReason, setSignReason] = useState('')
-  const [signPlace, setSignPlace] = useState('')
-  // Bumped by Remove ID and Start over, so an open still running then is dropped.
-  const idTicket = useRef(0)
-  const openId = useCallback(async (file: File, secret: string) => {
-    idTicket.current += 1
-    const ticket = idTicket.current
-    const started = generation.current
-    const stale = () => idTicket.current !== ticket || generation.current !== started
-    setIdOpening(true)
-    setIdError(null)
-    try {
-      // An ID is a few kilobytes; anything much bigger isn't one.
-      if (file.size > 1_000_000) throw new Error('That file is too big to be a digital ID.')
-      const bytes = new Uint8Array(await file.arrayBuffer())
-      const { openDigitalId } = await import('./core/digitalId')
-      const opened = await openDigitalId(bytes, secret)
-      if (stale()) return
-      setDigitalId(opened)
-    } catch (error) {
-      if (stale()) return
-      setIdError(
-        error instanceof Error && error.name === 'DigitalIdError'
-          ? error.message
-          : error instanceof Error && error.message.startsWith('That file')
-            ? error.message
-            : 'That ID couldn’t be opened.',
-      )
-    } finally {
-      if (!stale()) setIdOpening(false)
-    }
-  }, [])
-  const forgetId = useCallback(() => {
-    idTicket.current += 1
-    setDigitalId(null)
-    setIdOpening(false)
-    setIdError(null)
-  }, [])
-  const signing: SigningProps = {
-    id: digitalId,
-    opening: idOpening,
-    error: idError,
-    onOpen: (file, secret) => void openId(file, secret),
-    onRemove: forgetId,
+  const {
+    digitalId,
     reason: signReason,
-    onReason: setSignReason,
     place: signPlace,
-    onPlace: setSignPlace,
-  }
+    signing,
+    forget: forgetSigning,
+  } = useDigitalId(generation)
   const lockPassword = settings.pdfa || digitalId ? '' : password.normalize('NFKC')
   const passwordError =
     new TextEncoder().encode(lockPassword).length > PASSWORD_MAX_BYTES
@@ -1642,290 +1591,33 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [act, announce, blankIds, flashUndo, pages, requestFocus, selectOnly, selection.ids])
   const selectedAsset = selected ? assets[selected.assetId] : undefined
 
-  const [straightening, setStraightening] = useState(false)
-  /**
-   * Estimates each page's skew from its thumbnail and sets Straighten to
-   * level it, as one undo step. Pages with no clear lines are left alone and
-   * counted in the status.
-   */
-  const autoStraighten = useCallback(
-    async (ids: string[]) => {
-      setStraightening(true)
-      setStatus('Looking for lines…')
-      const started = generation.current
-      try {
-        const patches: { id: string; patch: { angle: number } }[] = []
-        let unclear = 0
-        for (const id of ids) {
-          const page = pages.find((p) => p.id === id)
-          // A combined page's pictures are straightened before combining.
-          const asset = page && !page.sheet ? assets[page.assetId] : undefined
-          if (!asset) continue
-          const skew = await deps.estimateSkew(asset)
-          if (skew) patches.push({ id, patch: { angle: skew.angle } })
-          else unclear += 1
-          // Let the page paint between pages of a long document.
-          await new Promise((resolve) => setTimeout(resolve, 0))
-        }
-        if (generation.current !== started) return
-        act({ type: 'transformPages', patches })
-        const one = ids.length === 1
-        // One page with no lines gets a visible notice, which is announced
-        // itself; the status is cleared so it isn't said twice.
-        setStatus(
-          one
-            ? patches[0]
-              ? `Straightened by ${patches[0].patch.angle > 0 ? '+' : ''}${patches[0].patch.angle.toFixed(1)}°.`
-              : ''
-            : `Straightened ${patches.length} of ${ids.length} pages.${
-                unclear === 1
-                  ? ' 1 page had no clear lines and was left as it is.'
-                  : unclear > 1
-                    ? ` ${unclear} pages had no clear lines and were left as they are.`
-                    : ''
-              }`,
-        )
-        if (one && !patches[0])
-          notify('No clear lines found on this page, so it was left as it is.')
-      } finally {
-        setStraightening(false)
-      }
-    },
-    [act, assets, deps, notify, pages],
-  )
-
-  const [autoCropping, setAutoCropping] = useState(false)
-  /**
-   * Finds the paper in every photo not yet cropped and crops to it, as one
-   * undo step. Pages already cropped keep their corners; pages with no clear
-   * sheet are left alone and counted in the status. PDF pages can't be
-   * cropped and aren't counted.
-   */
-  const autoCropAll = useCallback(async () => {
-    setAutoCropping(true)
-    setStatus('Looking for the paper…')
-    const started = generation.current
-    try {
-      // Combined pages are skipped: their pictures are cropped before combining.
-      const photos = pages.filter((p) => {
-        const asset = p.sheet ? undefined : assets[p.assetId]
-        return asset && !isVector(asset)
-      })
-      const todo = photos.filter((p) => p.corners === null)
-      if (todo.length === 0) {
-        setStatus('Every page is already cropped.')
-        return
-      }
-      const patches: { id: string; patch: { corners: Quad } }[] = []
-      for (const page of todo) {
-        const asset = assets[page.assetId]
-        if (!asset) continue
-        const corners = await deps.findPaper(asset)
-        if (corners) patches.push({ id: page.id, patch: { corners } })
-      }
-      if (generation.current !== started) return
-      act({ type: 'transformPages', patches })
-      const unclear = todo.length - patches.length
-      const kept = photos.length - todo.length
-      setStatus(
-        [
-          `Cropped ${patches.length} of ${plural(todo.length, 'page')} to the paper.`,
-          unclear === 1
-            ? '1 page had no clear edges and was left as it is.'
-            : unclear > 1
-              ? `${unclear} pages had no clear edges and were left as they are.`
-              : '',
-          kept === 1
-            ? '1 page you had already cropped was kept.'
-            : kept > 1
-              ? `${kept} pages you had already cropped were kept.`
-              : '',
-        ]
-          .filter(Boolean)
-          .join(' '),
-      )
-    } finally {
-      setAutoCropping(false)
-    }
-  }, [act, assets, deps, pages])
-
-  const [rotating, setRotating] = useState(false)
-  /** The pages as they are now, for work that outlasts a render (auto-rotate). */
-  const pagesRef = useRef(pages)
-  useLayoutEffect(() => {
-    pagesRef.current = pages
-  }, [pages])
-  /**
-   * Reads which way up each page's text is and adds the quarter turns that
-   * bring it upright, as one undo step. Pages with too little text are left
-   * alone; the status names the pages it turned. Opt-in: the first run
-   * downloads the orientation engine.
-   */
-  const autoRotate = useCallback(
-    async (ids: string[]) => {
-      setRotating(true)
-      setStatus('Finding which way up each page is…')
-      const started = generation.current
-      try {
-        // A combined page's pictures are read one by one: an ID card's back
-        // can be upside down when its front isn't.
-        const found: { id: string; from: readonly QuarterTurns[]; by: (QuarterTurns | null)[] }[] =
-          []
-        let upright = 0
-        let unclear = 0
-        for (const id of ids) {
-          const page = pages.find((p) => p.id === id)
-          if (!page) continue
-          const pictures = picturesOf(page)
-          const by: (QuarterTurns | null)[] = []
-          for (const picture of pictures) {
-            const asset = assets[picture.assetId]
-            by.push(asset ? uprightTurns(await deps.detectOrientation(asset, picture)) : null)
-            if (generation.current !== started) return
-          }
-          if (by.some((t) => t !== null && t !== 0))
-            found.push({ id, from: pictures.map((p) => p.turns), by })
-          else if (by.every((t) => t === null)) unclear += 1
-          else upright += 1
-        }
-        // Reading takes seconds a page: a page turned, moved or removed by
-        // hand meanwhile keeps what was done to it.
-        const now = pagesRef.current
-        const patches: { id: string; slot?: number; patch: { turns: QuarterTurns } }[] = []
-        const turned: number[] = []
-        let kept = 0
-        for (const { id, from, by } of found) {
-          const index = now.findIndex((p) => p.id === id)
-          const page = now[index]
-          if (!page) continue
-          const pictures = picturesOf(page)
-          if (pictures.length !== from.length || pictures.some((p, i) => p.turns !== from[i])) {
-            kept += 1
-            continue
-          }
-          from.forEach((turns, slot) => {
-            const add = by[slot]
-            if (!add) return
-            const patch = { turns: ((turns + add) % 4) as QuarterTurns }
-            patches.push(page.sheet ? { id, slot, patch } : { id, patch })
-          })
-          turned.push(index + 1)
-        }
-        turned.sort((a, b) => a - b)
-        act({ type: 'transformPages', patches })
-        setStatus(describeAutoRotate({ turned, upright, unclear, kept }))
-      } catch (error) {
-        if (generation.current !== started) return
-        notify(
-          isStaleBuild(error)
-            ? STALE_BUILD_MESSAGE
-            : error instanceof Error
-              ? error.message
-              : String(error),
-        )
-        setStatus('')
-      } finally {
-        setRotating(false)
-      }
-    },
-    [act, assets, deps, notify, pages],
-  )
+  const { straightening, autoStraighten, autoCropping, autoCropAll, rotating, autoRotate } =
+    useAutoTools({
+      pages,
+      assets,
+      estimateSkew: deps.estimateSkew,
+      findPaper: deps.findPaper,
+      detectOrientation: deps.detectOrientation,
+      act,
+      notify,
+      setStatus,
+      generation,
+    })
 
   // A PDF's own form (#216): its fields on the pages in the document, filled
   // in a dialog; applying swaps the file's pages for ones from the filled PDF.
-  const [form, setForm] = useState<{
-    bytesId: string
-    name: string
-    fields: FormField[] | null
-    failed: boolean
-  } | null>(null)
-  /** Counts each closing, so a fill that finishes after its dialog closed changes nothing. */
-  const formGenRef = useRef(0)
-  const closeForm = useCallback(() => {
-    formGenRef.current++
-    setForm(null)
+  const onFormFilled = useCallback((name: string) => {
+    setStatus(`Filled in the form in ${name}. Undo puts it back as it was.`)
   }, [])
-  /** The file's pages in the document, as asset ids by zero-based page. */
-  const formPages = useCallback(
-    (bytesId: string) => {
-      const used = new Map<number, string[]>()
-      for (const page of pages) {
-        for (const slot of picturesOf(page)) {
-          const asset = assets[slot.assetId]
-          if (asset?.bytesId !== bytesId || asset.pdfPage === undefined) continue
-          const ids = used.get(asset.pdfPage) ?? []
-          if (!ids.includes(asset.id)) ids.push(asset.id)
-          used.set(asset.pdfPage, ids)
-        }
-      }
-      return used
-    },
-    [assets, pages],
-  )
-  const openForm = useCallback(
-    (asset: Asset) => {
-      const bytesId = asset.bytesId
-      const name = asset.name.replace(/ · p\d+$/, '')
-      setForm({ bytesId, name, fields: null, failed: false })
-      const on = new Set(formPages(bytesId).keys())
-      deps.readForm(assetStore.get(bytesId)).then(
-        (fields) => {
-          const shown = fields.filter((f) => f.pages.some((p) => on.has(p)))
-          setForm((f) => (f?.bytesId === bytesId ? { ...f, fields: shown } : f))
-        },
-        () => {
-          setForm((f) => (f?.bytesId === bytesId ? { ...f, failed: true } : f))
-        },
-      )
-    },
-    [deps, formPages],
-  )
-  const fillForm = useCallback(
-    async (answers: Answers) => {
-      if (!form) return
-      const used = formPages(form.bytesId)
-      const indexes = [...used.keys()]
-      const gen = formGenRef.current
-      const filled = await deps.fillForm(assetStore.get(form.bytesId), answers, indexes)
-      // Closed meanwhile (the dialog waits, but the page may have gone): nothing changes.
-      if (formGenRef.current !== gen) return
-      const bytesId = deps.newId()
-      assetStore.putBytes(bytesId, filled.bytes)
-      const replace: Record<string, Asset> = {}
-      indexes.forEach((pdfPage, i) => {
-        const thumb = filled.thumbs[i]
-        const thumbUrl = thumb ? assetStore.thumbUrl(thumb) : undefined
-        for (const id of used.get(pdfPage) ?? []) {
-          const old = assets[id]
-          if (!old) continue
-          replace[id] = {
-            ...old,
-            id: deps.newId(),
-            bytesId,
-            byteLength: filled.bytes.byteLength,
-            ...(thumbUrl ? { thumbUrl } : {}),
-          }
-        }
-      })
-      act({ type: 'replaceAssets', replace })
-      setStatus(`Filled in the form in ${form.name}. Undo puts it back as it was.`)
-    },
-    [act, assets, deps, form, formPages],
-  )
-  /** Each of the file's pages in the document named by its place there. */
-  const formPageNames = useMemo(() => {
-    const names = new Map<number, string>()
-    if (!form) return names
-    pages.forEach((page, i) => {
-      for (const slot of picturesOf(page)) {
-        const asset = assets[slot.assetId]
-        if (asset?.bytesId === form.bytesId && asset.pdfPage !== undefined) {
-          if (!names.has(asset.pdfPage)) names.set(asset.pdfPage, `Page ${String(i + 1)}`)
-        }
-      }
-    })
-    return names
-  }, [assets, form, pages])
+  const { form, openForm, closeForm, fillForm, formPageNames } = useFormFill({
+    pages,
+    assets,
+    readForm: deps.readForm,
+    fillForm: deps.fillForm,
+    newId: deps.newId,
+    act,
+    onFilled: onFormFilled,
+  })
 
   const inspectorActions = useMemo<InspectorActions | null>(() => {
     if (!selected) return null
@@ -2216,9 +1908,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     selectOnly(null)
     setSelecting(false)
     setPassword('')
-    forgetId()
-    setSignReason('')
-    setSignPlace('')
+    forgetSigning()
     setSplit(DEFAULT_SPLIT)
     setSavedImages(null)
     setLastExport(null)
@@ -2238,7 +1928,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     deps.locale,
     deps.storage,
     deps.work,
-    forgetId,
+    forgetSigning,
     pages.length,
     requestFocus,
     reset,
