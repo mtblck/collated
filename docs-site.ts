@@ -435,7 +435,7 @@ export const renderTaskPage = (
       </div>
       <section aria-labelledby="private" class="rounded-[1.125rem] bg-paper p-6 shadow-panel">
         <h2 id="private" class="text-lg font-semibold tracking-tight text-ink">Your files stay on this device</h2>
-        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only daily totals of visits and a few things done here, such as saving a PDF, with nothing about you. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check. <a class="py-[0.1875rem] underline" href="${PRIVACY_URL}">Privacy notice</a></p>
+        <p class="mt-1.5 text-sm leading-relaxed text-ink-muted">Collated builds the PDF in your browser. Nothing you add is uploaded: there is no server that sees your files, no account and no cookies, only counts of visits and a few things done here, such as saving a PDF, with nothing about you. Once it has loaded it works offline, and it’s open source under the MIT licence, so anyone can check. <a class="py-[0.1875rem] underline" href="${PRIVACY_URL}">Privacy notice</a></p>
       </section>
       <nav aria-labelledby="more">
         <h2 id="more" class="label mb-3 text-ink-faint">More with Collated</h2>

@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Collated is small on purpose: it does one job in the browser, with no server, no cookies and nothing beyond anonymous daily counts of visits and a few things done in it. Changes that keep it that way are the easiest to accept.
+Thanks for helping. Collated is small on purpose: it does one job in the browser, with no server, no cookies and nothing beyond anonymous counts of visits and a few things done in it. Changes that keep it that way are the easiest to accept.
 
 ## Before you start
 
