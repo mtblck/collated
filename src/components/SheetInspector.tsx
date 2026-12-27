@@ -5,7 +5,7 @@ import { placedMarks } from '../core/marks'
 import { SignSection } from './SignSection'
 import { watermarkMark } from '../core/watermark'
 import { pageCovers } from '../core/redact'
-import type { Asset, Mark, Page, Settings, SheetKind } from '../core/model'
+import type { Asset, Page, Settings, SheetKind } from '../core/model'
 import { SHEET_CAPACITY } from '../core/model'
 import { formatLength } from '../core/units'
 import { Button, IconButton, Segmented } from './controls'
@@ -22,6 +22,7 @@ import { usePageThumbs } from '../hooks/usePageThumb'
 import { PagePreview } from './PagePreview'
 import { SHEET_NAMES, pageNumber } from './format'
 import { SectionField } from './SectionField'
+import type { PageActions } from './pageActions'
 
 const KINDS: readonly { value: SheetKind; label: string }[] = [
   { value: 'two', label: '2' },
@@ -29,18 +30,10 @@ const KINDS: readonly { value: SheetKind; label: string }[] = [
   { value: 'id-card', label: 'ID card' },
 ]
 
-export interface SheetActions {
+export interface SheetActions extends PageActions {
   onKind: (kind: SheetKind) => void
   onRotate: (by: -1 | 1) => void
-  onMove: (by: -1 | 1) => void
-  onDuplicate: () => void
   onSplit: () => void
-  onRemove: () => void
-  /** Names the section that starts at this page; blank removes it. */
-  onSection: (title: string) => void
-  /** Puts these signatures on the page (#111), with any pictures new to the document. */
-  onMarks: (marks: Mark[], added: Asset[]) => void
-  onGestureEnd: () => void
 }
 
 /**
