@@ -58,8 +58,9 @@ jobs:
           fi
       # Default branch first, so Claude's settings, hooks and instructions come from main, not the PR.
       - if: env.HAS_TOKEN == 'true'
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
       # Then the PR's code, with full history for re-reviews and base-branch rules.
