@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { PASSWORD_MAX_BYTES } from './core/limits'
 import type { Asset, Page, QuarterTurns, Settings, SheetKind, Slot } from './core/model'
 import {
   SHEET_CAPACITY,
@@ -348,9 +349,6 @@ const popoverOpen = () =>
       return false // no popover support (jsdom)
     }
   })
-
-/** PDF AES-256 uses at most 127 bytes of the password and drops the rest silently. */
-export const PASSWORD_MAX_BYTES = 127
 
 const isEditable = (target: EventTarget | null) =>
   target instanceof HTMLElement &&

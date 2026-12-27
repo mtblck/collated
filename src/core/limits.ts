@@ -28,3 +28,6 @@ export const MAX_CANVAS_PIXELS = 16_000_000
 
 /** Long edge of a PDF page drawn for export: about 300 dpi for Letter, within Safari's canvas limit. */
 export const LAYERED_EDGE = 4096
+
+/** AES-256 PDF passwords are at most 127 bytes of UTF-8 (ISO 32000-2, 7.6.4.3.3); the rest is dropped silently. */
+export const PASSWORD_MAX_BYTES = 127

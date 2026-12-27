@@ -67,6 +67,7 @@ it (ADR 0031).
 
 ### Fixed
 
+- The guide now says to report security problems privately, Troubleshooting no longer says password-protected PDFs can't be added, and the README lists forms, digital signatures, comments, comparing and converting, and says what Keep the form fillable and Keep comments keep. The licence notices now cover every bundled library and font (#266).
 - Fill and sign works on short screens and when zoomed in: the page keeps a usable size and the editor scrolls instead of squeezing it away, on a phone on its side the tools sit beside the page, Cancel and Apply stay in view, and on touch screens the keyboard keys are no longer listed (screen readers still hear them) (#262).
 - Opting out with `?mb-ignore`, and automated browsers, now stop Vercel's page-view count as well as Collated's own, and it no longer runs on preview copies of the site; the privacy notice says how to opt out (#261).
 - Word, Excel and ZIP files Collated saves no longer carry the time they were saved (#261).
