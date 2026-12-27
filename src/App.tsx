@@ -10,6 +10,7 @@ import type { Skew } from './core/deskew'
 import { skewOf } from './lib/skew'
 import { looksBlank } from './lib/blank'
 import { useStable } from './hooks/useStable'
+import { useKeptWork } from './hooks/useKeptWork'
 import { useReadFiles } from './hooks/useReadFiles'
 import { useUndoNotice } from './hooks/useUndoNotice'
 import { Notices } from './components/Notices'
@@ -95,7 +96,7 @@ import {
   saveSettings,
   saveSupportPrompt,
 } from './state/settingsStorage'
-import { deviceWorkStore, type SavedSummary, type WorkStore } from './state/workStore'
+import { deviceWorkStore, type WorkStore } from './state/workStore'
 import { useDocument } from './state/useDocument'
 import { useDigitalId } from './hooks/useDigitalId'
 import { useFormFill } from './hooks/useFormFill'
@@ -357,30 +358,6 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const toolNext = useRef<string | null>(null)
   /** A task page's report, opened once its pages are in (#209, #210, #220). */
   const reportNext = useRef<Report | null>(null)
-  /**
-   * Last visit's document, offered until it's restored or discarded; `pending`
-   * until we've looked. Nothing is saved meanwhile, so the empty document
-   * this page starts with can't overwrite it.
-   */
-  const [offer, setOffer] = useState<SavedSummary | null | 'pending'>(() =>
-    keepWork ? 'pending' : null,
-  )
-  const {
-    discarding,
-    onDiscard,
-    end: endDiscardWait,
-  } = useDiscardWait({
-    flash,
-    drop,
-    announce,
-    discard: useCallback(() => {
-      setOffer(null)
-      void deps.work.clear()
-    }, [deps.work]),
-  })
-  const [restoring, setRestoring] = useState(false)
-  /** The browser refused to store this document (quota): stop trying until Start over. */
-  const tooBig = useRef(false)
   const [dragging, setDragging] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
   const cameraInput = useRef<HTMLInputElement>(null)
@@ -406,6 +383,28 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [settings])
   // Undo can remove selected pages; those simply drop out of the selection.
   const selection = useMemo(() => keepExisting(pages, rawSelection), [pages, rawSelection])
+  const { offer, setOffer, keeping, saveNow, retry } = useKeptWork({
+    work: deps.work,
+    keepWork,
+    history,
+    // One page is enough to select again on restore.
+    keptSelection: selection.anchor ?? selection.ids[0] ?? null,
+    notify,
+  })
+  const {
+    discarding,
+    onDiscard,
+    end: endDiscardWait,
+  } = useDiscardWait({
+    flash,
+    drop,
+    announce,
+    discard: useCallback(() => {
+      setOffer(null)
+      void deps.work.clear()
+    }, [deps.work, setOffer]),
+  })
+  const [restoring, setRestoring] = useState(false)
   const group = selection.ids.length > 1
   const plan = useMemo(
     () => planExport(pages, selection.ids, split, settings.pageNumbers.start),
@@ -540,52 +539,6 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
 
   useEffect(() => reportEditorFailuresTo(notify), [notify])
 
-  // Is there a document from last time to offer?
-  useEffect(() => {
-    if (!keepWork) return
-    let live = true
-    void deps.work.peek().then((saved) => {
-      if (live) setOffer((current) => (current === 'pending' ? saved : current))
-    })
-    return () => {
-      live = false
-    }
-    // Turning the setting on later finds `offer` already settled: it saves instead.
-  }, [deps.work, keepWork])
-
-  // Keep the document on this device as it changes: shortly after each
-  // change, and straight away when the tab is hidden (a phone switching apps
-  // may never bring it back).
-  const saving = offer === null && keepWork
-  /** The page selected when saved, selected again on restore (one page is enough). */
-  const keptSelection = selection.anchor ?? selection.ids[0] ?? null
-  useEffect(() => {
-    if (!saving || tooBig.current) return
-    let pending = true
-    const save = () => {
-      if (!pending) return
-      pending = false
-      void deps.work.save(history, keptSelection).then((result) => {
-        if (result !== 'too-big' || tooBig.current) return
-        tooBig.current = true
-        notify(
-          'This document is too large for this browser to keep on this device, so it won’t come back after a reload. Export it before you close the tab.',
-        )
-      })
-    }
-    const timer = setTimeout(save, 400)
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') save()
-    }
-    document.addEventListener('visibilitychange', onHide)
-    window.addEventListener('pagehide', save)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', onHide)
-      window.removeEventListener('pagehide', save)
-    }
-  }, [deps.work, history, keptSelection, notify, saving])
-
   const addFiles = useCallback(
     /**
      * `corners[i]` crops file i's page as it comes in, and `batch` puts the
@@ -687,7 +640,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           .join(' '),
       )
     },
-    [act, deps, endDiscardWait, forgetTask, notify, readFiles],
+    [act, deps, endDiscardWait, forgetTask, notify, readFiles, setOffer],
   )
 
   // Drop anywhere, paste anywhere, and keyboard undo/redo.
@@ -1283,7 +1236,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     // The next document's report starts with its own files (#201).
     sentLog.reset()
     reset(loadSettings(deps.storage, deps.locale))
-    tooBig.current = false
+    retry()
     void deps.work.clear()
     assetStore.clear()
     forgetPageThumbs()
@@ -1316,6 +1269,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     pages.length,
     requestFocus,
     reset,
+    retry,
     selectOnly,
   ])
 
@@ -1339,7 +1293,17 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     selectOnly(select)
     requestFocus(select, true)
     announce(`Restored ${plural(restored.length, 'page')}.`)
-  }, [announce, deps.work, forgetTask, notify, requestFocus, restore, restoring, selectOnly])
+  }, [
+    announce,
+    deps.work,
+    forgetTask,
+    notify,
+    requestFocus,
+    restore,
+    restoring,
+    selectOnly,
+    setOffer,
+  ])
 
   // Files shared to Collated or opened with it (#73) join the work in
   // progress: a document kept from last time is restored first, never
@@ -1382,7 +1346,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     (keep: boolean) => {
       setKeepWork(keep)
       saveKeepWork(deps.storage, keep)
-      tooBig.current = false
+      retry()
       if (!keep) void deps.work.clear()
       announce(
         keep
@@ -1390,7 +1354,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           : 'Work is no longer kept on this device; the saved copy was deleted.',
       )
     },
-    [announce, deps.storage, deps.work],
+    [announce, deps.storage, deps.work, retry],
   )
 
   // The wordmark goes back to the landing view by loading it afresh, which
@@ -1406,21 +1370,17 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const leave = useCallback(async () => {
     if (leaving.current) return
     leaving.current = true
-    if (saving && !tooBig.current) await deps.work.save(history, keptSelection)
+    await saveNow()
     deps.leave(APP_URL)
-  }, [deps, history, keptSelection, saving])
+  }, [deps, saveNow])
   const onHome = useCallback(async () => {
     if (leaving.current) return
     const busy = importing !== null || exporting.busy
-    if (saving && !tooBig.current && !busy) {
-      const result = await deps.work.save(history, keptSelection)
-      if (result === 'saved') {
-        void leave()
-        return
-      }
-      if (result === 'too-big') tooBig.current = true
+    if (!busy && (await saveNow()) === 'saved') {
+      void leave()
+      return
     }
-    const kept = saving && !tooBig.current
+    const kept = keeping()
     const why = [
       exporting.busy && 'The export under way will stop.',
       importing && 'Files still being read won’t be added.',
@@ -1436,17 +1396,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       setLeaveWhy(why.filter(Boolean).join(' '))
     })
     leaveDialog.current?.showModal()
-  }, [
-    deps,
-    exporting.busy,
-    history,
-    importing,
-    keepWork,
-    keptSelection,
-    leave,
-    pages.length,
-    saving,
-  ])
+  }, [exporting.busy, importing, keepWork, keeping, leave, pages.length, saveNow])
 
   // With several pages selected, page order works on those alone.
   const orderScope = useMemo(() => (group ? selection.ids : undefined), [group, selection.ids])

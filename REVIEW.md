@@ -12,8 +12,8 @@ Read by Proofmark's `review` skill (from the base branch) on top of CLAUDE.md.
 - `scripts/verify.mjs` may be long: it is one end-to-end sequence that later steps build on.
 - `src/components/tasks.ts` may be long: it is the task pages' copy, as data.
 - `src/App.tsx` is being split into hooks (`src/hooks/use*.ts`): the digital ID, forms, auto tools,
-  export, reports and reading added files (`useReadFiles`) are out, and the page inspectors share
-  `components/pageActions.ts`; kept work and a lazily loaded Workspace are next. New feature state goes in a hook or component of its
+  export, reports, reading added files (`useReadFiles`) and kept work (`useKeptWork`) are out, and the
+  page inspectors share `components/pageActions.ts`. New feature state goes in a hook or component of its
   own, never into App; net growth in App is 🔴.
 - New export features go in a step under `src/core/build/`, never back into `buildPdf`.
 - New Export options get their own section component; new mark kinds get their own panel in
