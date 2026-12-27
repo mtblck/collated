@@ -52,7 +52,14 @@ export const checkDrawn = async (ctx: BuildContext, drawings: ReadonlyMap<string
       continue
     }
     const src = await ctx.source(asset.bytesId)
-    const srcPage = sanitizedPage(src, src.getPage(asset.pdfPage ?? 0))
+    let srcPage
+    try {
+      srcPage = sanitizedPage(src, src.getPage(asset.pdfPage ?? 0))
+    } catch {
+      // Content that can't be read can't be checked or copied: it goes as drawn.
+      mustDraw.push(asset.id)
+      continue
+    }
     if (reachesHiddenLayer(src, srcPage)) mustDraw.push(asset.id)
   }
   if (mustDraw.length) throw new NeedsDrawing(mustDraw)

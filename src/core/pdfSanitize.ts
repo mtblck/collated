@@ -344,7 +344,9 @@ export const reachesHiddenLayer = (src: PDFDocument, page: PDFPage) => {
     try {
       return hasInlineOC(decodeStream(stream))
     } catch {
-      return false
+      // Content we can't read could mark anything as a hidden layer: draw
+      // the page rather than copy what we couldn't check.
+      return true
     }
   }
   const walk = (object: PDFObject | undefined, isContent = false): boolean => {
