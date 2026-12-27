@@ -6246,6 +6246,8 @@ for (const [label, viewport] of [
     ['redact-pdf', null, null],
     ['pdf-to-jpg', 'radio', 'JPG'],
     ['pdf-to-png', 'radio', 'PNG'],
+    ['pdf-to-word', 'radio', 'Word'],
+    ['pdf-to-excel', 'radio', 'Excel'],
     ['split-pdf', 'radio', 'Split by page ranges'],
     ['pdf-booklet', 'radio', 'Booklet'],
     ['ocr-pdf', 'checkbox', 'Make text searchable (OCR)'],
@@ -6287,6 +6289,39 @@ for (const [label, viewport] of [
     }
     await phone.close()
   }
+}
+
+// 58b. Every task page's button is on the first screen of a 375×812 phone,
+//      before the proof strip in the page's order as well as on screen
+//      (audit 2026-12).
+{
+  const sitemap = await (await fetch(`${URL_ROOT}sitemap.xml`)).text()
+  const taskPages = [...sitemap.matchAll(/<loc>https?:\/\/[^/]+\/([a-z0-9-]+)\/<\/loc>/g)]
+    .map(([, slug]) => slug)
+    .filter((slug) => !['tools', 'docs', 'privacy', 'terms'].includes(slug))
+  const { context: phone, page: p } = await open({
+    viewport: { width: 375, height: 812 },
+    hasTouch: true,
+    isMobile: true,
+  })
+  const low = []
+  for (const slug of taskPages) {
+    await p.goto(`${URL_ROOT}${slug}/`, { waitUntil: 'domcontentloaded' })
+    const button = p.locator('main a[href^="/?task="]').first()
+    const box = await button.boundingBox()
+    const first = await button.evaluate((el) => {
+      const proof = el.closest('main')?.querySelector('a[href*="privacy"]')
+      return !proof || Boolean(el.compareDocumentPosition(proof) & Node.DOCUMENT_POSITION_FOLLOWING)
+    })
+    if (box === null || box.y + box.height > 812 || !first)
+      low.push(`${slug} ${JSON.stringify(box)}`)
+  }
+  check(
+    taskPages.length > 30 && low.length === 0,
+    `every task page’s button comes first, on a phone’s first screen (${String(taskPages.length)} pages)`,
+    low.join(', '),
+  )
+  await phone.close()
 }
 
 // 59. One header on every page: the docs, a guide page, a task page and the
