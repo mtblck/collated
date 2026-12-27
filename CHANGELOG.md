@@ -67,7 +67,7 @@ it (ADR 0031).
 
 ### Fixed
 
-- Easier to use by touch and with high-contrast settings: every checkbox in Export options and the margin and print settings is a full finger-sized row, the box around a chosen mark and its colours are too, the chosen option, colour and Keep work switch stay visible in Windows High Contrast, the focus ring on a mark shows in the dark theme, the text box in Fill and sign has a visible label, and the guide's tables mark their column headers (#PR).
+- Easier to use by touch and with high-contrast settings: every checkbox in Export options and the margin and print settings is a full finger-sized row, the box around a chosen mark and its colours are too, the chosen option, colour and Keep work switch stay visible in Windows High Contrast, the focus ring on a mark shows in the dark theme, the text box in Fill and sign has a visible label, and the guide's tables mark their column headers (#267).
 - Fill and sign works on short screens and when zoomed in: the page keeps a usable size and the editor scrolls instead of squeezing it away, on a phone on its side the tools sit beside the page, Cancel and Apply stay in view, and on touch screens the keyboard keys are no longer listed (screen readers still hear them) (#262).
 - Opting out with `?mb-ignore`, and automated browsers, now stop Vercel's page-view count as well as Collated's own, and it no longer runs on preview copies of the site; the privacy notice says how to opt out (#261).
 - Word, Excel and ZIP files Collated saves no longer carry the time they were saved (#261).
