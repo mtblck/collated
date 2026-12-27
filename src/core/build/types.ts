@@ -100,7 +100,7 @@ export interface ImageJob {
  * A page drawn as one picture so its watermark is part of the pixels (#78):
  * each picture as the export would embed it, placed and clipped as the
  * layout says, then the watermark over them. The canvas side lives in
- * lib/filterCanvas.ts.
+ * lib/flattenCanvas.ts.
  */
 export interface FlattenJob {
   /** The page, in points. */

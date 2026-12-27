@@ -344,6 +344,9 @@ export interface Part {
   y1: number
 }
 
+/** The whole image, as a part. */
+export const FULL_PART: Part = { x0: 0, y0: 0, x1: 1, y1: 1 }
+
 /** Below this hidden share of a side, an overflow is treated as rounding. */
 const HIDDEN_TOLERANCE = 0.005
 
