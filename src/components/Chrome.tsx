@@ -17,6 +17,7 @@ import {
 } from './links'
 import { savedWhen } from './format'
 import { SentBadge } from './SentReport'
+import { useBottomCard } from './bottomCard'
 import { PROOF } from './proof'
 import type { Task } from './tasks'
 import { useTheme } from './theme'
@@ -345,7 +346,7 @@ export const RestoreOffer = ({ pages, savedAt, busy, onRestore, onDiscard }: Res
       </p>
     </div>
     <div className="flex shrink-0 gap-2">
-      <Button variant="primary" onClick={onRestore} inactive={busy}>
+      <Button variant="primary" onClick={onRestore} inactive={busy} data-restore>
         {busy ? 'Restoring…' : 'Restore'}
       </Button>
       <Button onClick={onDiscard} inactive={busy}>
@@ -748,122 +749,6 @@ export const DropOverlay = ({ active }: { active: boolean }) =>
       </div>
     </div>
   ) : null
-
-/**
- * Keeps room below the page for a card fixed in the bottom corner, so the
- * last row can scroll clear of it, and notes where focus came from before
- * it entered the card. Runs again whenever `key` changes.
- */
-const useBottomCard = (box: RefObject<HTMLElement | null>, key: unknown) => {
-  const returnTo = useRef<HTMLElement | null>(null)
-  useEffect(() => {
-    const el = box.current
-    const root = document.documentElement
-    if (!el) return
-    const reserve = () => {
-      // Above the phone's dock, if there is one (index.css).
-      const room = `calc(${String(Math.ceil(el.getBoundingClientRect().height) + 24)}px + var(--dock-room, 0px))`
-      root.style.scrollPaddingBottom = room
-      document.body.style.paddingBottom = room
-      // The scrolling panes (index.css .scroll-pane) keep the same room.
-      root.style.setProperty('--notice-room', room)
-    }
-    reserve()
-    // Remember where focus came from, to give it back on dismissal.
-    const onFocusIn = (event: FocusEvent) => {
-      const from = event.relatedTarget
-      if (from instanceof HTMLElement && !el.contains(from)) returnTo.current = from
-    }
-    el.addEventListener('focusin', onFocusIn)
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reserve)
-    observer?.observe(el)
-    return () => {
-      observer?.disconnect()
-      el.removeEventListener('focusin', onFocusIn)
-      root.style.scrollPaddingBottom = ''
-      document.body.style.paddingBottom = ''
-      root.style.removeProperty('--notice-room')
-    }
-  }, [box, key])
-  return returnTo
-}
-
-export interface Notice {
-  id: number
-  text: string
-}
-
-/**
- * Messages that need reading (failed imports, export problems). They stay
- * until dismissed — by button, or Escape (handled by the app) — and only the
- * latest is shown, with a count of the rest, so a burst of failures doesn't
- * stack up over the page on a phone. While one is up, the page reserves room
- * below its content and scrolls focused controls clear of it (WCAG 2.4.11).
- */
-export const Notices = ({
-  items,
-  onDismiss,
-  onDismissAll,
-}: {
-  items: Notice[]
-  onDismiss: (id: number) => void
-  onDismissAll: () => void
-}) => {
-  const box = useRef<HTMLDivElement>(null)
-  const latest = items.at(-1)
-  const more = items.length - 1
-  const returnTo = useBottomCard(box, latest)
-
-  if (!latest) return null
-  // Dismissing the last message removes the box; give focus back to where it
-  // came from rather than dropping it to the page.
-  const leave = (then: () => void) => {
-    const back = returnTo.current
-    if (items.length === 1 || then === onDismissAll) {
-      if (back?.isConnected) back.focus()
-      else document.querySelector<HTMLElement>('[data-focus-fallback]')?.focus()
-    }
-    then()
-  }
-  return (
-    <div
-      ref={box}
-      className="fixed right-4 bottom-[calc(1rem+var(--dock-room,0px))] z-40 w-[min(26rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border-l-4 border-l-accent bg-paper text-sm text-ink shadow-panel"
-    >
-      <div className="flex items-start gap-3 py-2 pr-2 pl-4">
-        {/* Keyed so each new message is a new alert, and announced. */}
-        <p key={latest.id} role="alert" className="flex-1 pt-2">
-          {latest.text}
-        </p>
-        <IconButton
-          label={more > 0 ? 'Dismiss this message' : 'Dismiss'}
-          onClick={() => {
-            leave(() => {
-              onDismiss(latest.id)
-            })
-          }}
-        >
-          <CloseIcon width={16} height={16} />
-        </IconButton>
-      </div>
-      {more > 0 && (
-        <div className="flex items-center justify-between gap-3 border-t border-rule-soft py-1 pr-2 pl-4">
-          <p className="text-xs text-ink-muted">
-            and {more} earlier {more === 1 ? 'message' : 'messages'}
-          </p>
-          <Button
-            variant="quiet"
-            onClick={() => {
-              leave(onDismissAll)
-            }}
-          >
-            Dismiss all
-          </Button>
-        </div>
-      )}
-    </div>
-  )
-}
 
 /**
  * A quiet word after a good export: what Collated is, and where to support

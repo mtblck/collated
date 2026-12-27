@@ -1,3 +1,4 @@
+import { withPdf } from '../lib/pdfjs'
 import { documentText, pageText } from '../core/pdfText'
 
 /**
@@ -11,14 +12,7 @@ export const pdfToText = async (
   pdf: Blob,
   onProgress?: (done: number, total: number) => void,
 ): Promise<string> => {
-  const { loadPdfJs } = await import('../import/importPdf')
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: new Uint8Array(await pdf.arrayBuffer()),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-  })
-  const doc = await task.promise
-  try {
+  return withPdf(pdf, async (doc) => {
     const pages: string[] = []
     for (let n = 1; n <= doc.numPages; n += 1) {
       onProgress?.(n - 1, doc.numPages)
@@ -31,7 +25,5 @@ export const pdfToText = async (
     }
     onProgress?.(doc.numPages, doc.numPages)
     return documentText(pages)
-  } finally {
-    void task.destroy()
-  }
+  })
 }

@@ -6,7 +6,7 @@ import {
   type HiddenItem,
 } from '../core/hiddenData'
 import { findSignatures } from '../core/pdfSignatures'
-import { loadPdfJs } from './importPdf'
+import { withPdf } from '../lib/pdfjs'
 
 /** How many entries pdf.js's answer has: a Map in its types, a plain object at times. */
 const entries = (found: unknown) =>
@@ -25,14 +25,7 @@ const NOT_COMMENTS = new Set(['Link', 'Widget', 'Popup'])
  * fields, attachments, scripts, signatures and earlier versions. Nothing is sent.
  */
 export const inspectPdf = async (bytes: Uint8Array): Promise<HiddenItem[]> => {
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-  try {
-    const pdf = await task.promise
+  return withPdf(bytes, async (pdf) => {
     const { info, metadata } = await pdf.getMetadata()
     let comments = 0
     let formFields = 0
@@ -81,7 +74,5 @@ export const inspectPdf = async (bytes: Uint8Array): Promise<HiddenItem[]> => {
         signatures: findSignatures(bytes).length,
       }),
     ]
-  } finally {
-    void task.destroy()
-  }
+  })
 }

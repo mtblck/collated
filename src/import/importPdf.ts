@@ -5,22 +5,8 @@ import { formFields, type WidgetData } from '../core/formFields'
 import { KEPT_COMMENTS } from '../core/comments'
 import type { PdfImageInfo } from '../core/pdfImages'
 import { assetStore } from './assetStore'
+import { openPdf, withPdf, type PdfJs } from '../lib/pdfjs'
 import { ImportError, THUMB_EDGE, fit, type Imported } from './importImage'
-
-/**
- * pdf.js loads only when a PDF is dropped (~150 KB gzipped, plus its worker).
- * The legacy build, because pdf.js 6's modern build calls brand-new built-ins
- * (Map.prototype.getOrInsertComputed) that current Chromium and Safari
- * releases don't all have; the legacy build polyfills them.
- */
-export const loadPdfJs = async () => {
-  const [pdfjs, worker] = await Promise.all([
-    import('pdfjs-dist/legacy/build/pdf.mjs'),
-    import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url'),
-  ])
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default
-  return pdfjs
-}
 
 const toTurns = (degrees: number): QuarterTurns =>
   (((Math.round(degrees / 90) % 4) + 4) % 4) as QuarterTurns
@@ -50,14 +36,7 @@ const renderThumb = async (page: PDFPageProxy, width: number, height: number): P
  * is already loaded if the PDF is in the document.
  */
 export const renderPdfPage = async (bytes: Uint8Array, pageIndex: number, maxEdge: number) => {
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-  const pdf = await task.promise
-  try {
+  return withPdf(bytes, async (pdf) => {
     const page = await pdf.getPage(pageIndex + 1)
     const upright = page.getViewport({ scale: 1 })
     const size = fit(upright.width * 4, upright.height * 4, maxEdge)
@@ -72,21 +51,12 @@ export const renderPdfPage = async (bytes: Uint8Array, pageIndex: number, maxEdg
         else reject(new Error('The browser could not draw this PDF page.'))
       }, 'image/png')
     })
-  } finally {
-    void task.destroy()
-  }
+  })
 }
 
 /** Thumbnails of some of a PDF's pages (zero-based), as import makes them: after a form is filled in (#216). */
 export const pdfThumbs = async (bytes: Uint8Array, pageIndexes: readonly number[]) => {
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-  const pdf = await task.promise
-  try {
+  return withPdf(bytes, async (pdf) => {
     const thumbs: Blob[] = []
     for (const index of pageIndexes) {
       const page = await pdf.getPage(index + 1)
@@ -95,9 +65,7 @@ export const pdfThumbs = async (bytes: Uint8Array, pageIndexes: readonly number[
       page.cleanup()
     }
     return thumbs
-  } finally {
-    void task.destroy()
-  }
+  })
 }
 
 /**
@@ -107,11 +75,7 @@ export const pdfThumbs = async (bytes: Uint8Array, pageIndexes: readonly number[
  * the canvas skips what `isVisible` says is off, so this is exactly what the
  * preview leaves out.
  */
-const hidesContent = async (
-  pdfjs: Awaited<ReturnType<typeof loadPdfJs>>,
-  pdf: PDFDocumentProxy,
-  page: PDFPageProxy,
-) => {
+const hidesContent = async (pdfjs: PdfJs, pdf: PDFDocumentProxy, page: PDFPageProxy) => {
   const config = await pdf.getOptionalContentConfig()
   // No layers: nothing can be off (pdf.js shows everything), so skip the scan.
   if ([...config].length === 0) return false
@@ -178,14 +142,7 @@ export const layeredPage = async (
     annotations?: boolean
   } = {},
 ): Promise<{ hidden: boolean; jpeg: Uint8Array | null }> => {
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-  const pdf = await task.promise
-  try {
+  return withPdf(bytes, async (pdf, pdfjs) => {
     const page = await pdf.getPage(pageIndex + 1)
     if (!force && !(await hidesContent(pdfjs, pdf, page))) return { hidden: false, jpeg: null }
     if (!draw) return { hidden: true, jpeg: null }
@@ -221,9 +178,7 @@ export const layeredPage = async (
       canvas.width = 0
       canvas.height = 0
     }
-  } finally {
-    void task.destroy()
-  }
+  })
 }
 
 /**
@@ -232,14 +187,7 @@ export const layeredPage = async (
  * layer counts. A page without any is a picture of a page, which OCR can read.
  */
 export const pagesWithText = async (bytes: Uint8Array) => {
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-  const pdf = await task.promise
-  try {
+  return withPdf(bytes, async (pdf) => {
     const found: boolean[] = []
     for (let index = 0; index < pdf.numPages; index++) {
       const page = await pdf.getPage(index + 1)
@@ -248,9 +196,7 @@ export const pagesWithText = async (bytes: Uint8Array) => {
       page.cleanup()
     }
     return found
-  } finally {
-    void task.destroy()
-  }
+  })
 }
 
 /**
@@ -320,14 +266,8 @@ export const importPdf = async (
   newId: () => string,
   { onPage, askPassword, unlock, inspect }: ImportPdfOptions = {},
 ): Promise<Imported> => {
-  const pdfjs = await loadPdfJs()
   const bytesId = newId()
-  // pdf.js transfers (detaches) the buffer it's given, so hand it a copy.
-  const task = pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
+  const { pdfjs, task } = await openPdf(bytes)
   /** The password that opened it, once one did; or that it was skipped. */
   const asked: { password: string | null; skipped: boolean } = { password: null, skipped: false }
   // Owner-password-only PDFs (print or copy restrictions) open without this.
@@ -357,7 +297,9 @@ export const importPdf = async (
   } catch (error) {
     if (asked.skipped) throw new ImportError(SKIPPED_LOCKED)
     const name = error instanceof Error ? error.name : ''
-    if (name === 'PasswordException' || task.destroyed) {
+    const locked = name === 'PasswordException' || task.destroyed
+    void task.destroy()
+    if (locked) {
       throw new ImportError('This PDF needs a password to open. Remove the password and try again.')
     }
     throw new ImportError('This PDF couldn’t be read; it may be damaged.')

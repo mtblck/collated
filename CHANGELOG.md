@@ -14,6 +14,7 @@ it (ADR 0031).
 
 ### Added
 
+- Cancel export: while an export runs, Export options offers Cancel export, which stops it and saves nothing (#270).
 - PDF to Word and PDF to Excel pages, which open the app ready to save a Word document or an Excel workbook, and All tools now finds tools by the words people search with, such as “shrink”, “zip” or “spreadsheet” (#269).
 - PDF to Excel: choose Excel in Export to save the tables on the pages as an Excel workbook, a sheet per table, with figures as numbers you can add up. A table that runs over several pages stays one sheet (#221).
 - PDF to Word: choose Word in Export to save the pages as one Word document you can edit, with their headings, paragraphs, lists, tables and pictures worked out on your device. Pages that are pictures are read by OCR first (#221).
@@ -56,6 +57,7 @@ it (ADR 0031).
 ### Changed
 
 - Collated starts with about 36 kB less code, as Word, Excel and text export load when first used, and the export worker is about 83 kB smaller (#274).
+- Removing pages, saving a file and discarding the document kept from last time now say so on screen for a few seconds, with an Undo for removing and discarding: Discard waits behind its Undo before the saved document is deleted (#270).
 - The home page and the task pages now say Collated keeps only counts of visits, not daily totals, as Vercel's page views are counted one by one (#273).
 - Small fixes from a review: Start over asks with a red button; a page from a PDF with a form shows a Form badge; on phones a page's rotate and remove buttons sit under its picture, not over it; a file Collated can't read says what to add instead; Compare's buttons say what they do; and on a short window or at 400% zoom the header scrolls away with the page (#272).
 - On a phone, each task page’s button is on the first screen, above the strip that says nothing is uploaded (#269).
