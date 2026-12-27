@@ -15,6 +15,7 @@ import {
   renderToolsPage,
   sitemap,
 } from '../docs-site'
+import { fold, matches } from '../src/toolSearch'
 import { HEADER_ROW, THEME_COLOR, WORDMARK, WORDMARK_LINK } from '../src/components/brand'
 import {
   CHECK_URL,
@@ -311,6 +312,17 @@ describe('All tools page (#203)', () => {
       expect(at > (order[group] ?? Infinity), task.slug).toBe(true)
       expect(at < (order[group + 1] ?? Infinity), task.slug).toBe(true)
     }
+  })
+
+  it('finds tools by the words people search with, not only their names', () => {
+    const found = (query: string) =>
+      [...body.matchAll(/<li data-tool="([^"]*)"><a[^>]*href="([^"]+)"/g)]
+        .filter(([, text = '']) => matches(query, fold(text)))
+        .map(([, , href]) => href)
+    expect(found('shrink')).toContain('/compress-pdf/')
+    expect(found('zip')).toContain('/split-pdf/')
+    expect(found('word')).toContain('/pdf-to-word/')
+    expect(found('spreadsheet')).toContain('/pdf-to-excel/')
   })
 
   it('reads without JavaScript: the search starts hidden, and the page loads only its own script', () => {

@@ -6221,6 +6221,8 @@ for (const [label, viewport] of [
     ['redact-pdf', null, null],
     ['pdf-to-jpg', 'radio', 'JPG'],
     ['pdf-to-png', 'radio', 'PNG'],
+    ['pdf-to-word', 'radio', 'Word'],
+    ['pdf-to-excel', 'radio', 'Excel'],
     ['split-pdf', 'radio', 'Split by page ranges'],
     ['pdf-booklet', 'radio', 'Booklet'],
     ['ocr-pdf', 'checkbox', 'Make text searchable (OCR)'],
@@ -6233,6 +6235,13 @@ for (const [label, viewport] of [
       isMobile: true,
     })
     await p.goto(`${URL_ROOT}${slug}/`, { waitUntil: 'networkidle' })
+    // The button is on the first screen, above the proof strip (audit 2026-12).
+    const button = await p.locator('[data-task-drop]').first().boundingBox()
+    check(
+      button !== null && button.y + button.height <= 844,
+      `/${slug}/: its button is on the first screen of a phone`,
+      JSON.stringify(button),
+    )
     const [chooser] = await Promise.all([
       p.waitForEvent('filechooser'),
       p.locator('[data-task-drop]').first().tap(),

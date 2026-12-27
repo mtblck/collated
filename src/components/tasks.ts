@@ -27,6 +27,10 @@ export type TaskReady =
   | 'images'
   /** Export saves PNGs (#202). */
   | 'png'
+  /** Export saves a Word document. */
+  | 'docx'
+  /** Export saves an Excel workbook. */
+  | 'xlsx'
   /** Export splits by page ranges. */
   | 'split'
   /** Export prints a booklet. */
@@ -68,6 +72,8 @@ export interface Task {
   group: ToolGroup
   /** One short line under its name on the All tools page. */
   summary: string
+  /** Other words people search the All tools page with, such as "shrink" for Compress. */
+  keywords?: string
   /** The page's h1. */
   heading: string
   /** `<title>`, before " · Collated". */
@@ -139,6 +145,7 @@ export const TASKS: readonly Task[] = [
     slug: 'merge-pdf',
     group: 'organise',
     summary: 'Combine PDFs and images into one PDF.',
+    keywords: 'combine join',
     heading: 'Merge PDF files',
     title: 'Merge PDF files into one, in your browser',
     description:
@@ -261,6 +268,7 @@ export const TASKS: readonly Task[] = [
     slug: 'compress-pdf',
     group: 'convert',
     summary: 'Make a heavy PDF small enough to send.',
+    keywords: 'shrink smaller reduce size email',
     heading: 'Compress a PDF',
     title: 'Compress a PDF: make scanned PDFs smaller',
     description:
@@ -333,6 +341,7 @@ export const TASKS: readonly Task[] = [
     slug: 'pdf-to-jpg',
     group: 'convert',
     summary: 'Save each PDF page as a JPG.',
+    keywords: 'zip images photos',
     heading: 'PDF to JPG',
     title: 'PDF to JPG: save PDF pages as images',
     description:
@@ -370,6 +379,7 @@ export const TASKS: readonly Task[] = [
     slug: 'split-pdf',
     group: 'organise',
     summary: 'Split a PDF by page ranges or every few pages.',
+    keywords: 'zip separate',
     heading: 'Split a PDF',
     title: 'Split a PDF into several files, or pull out pages',
     description:
@@ -1130,9 +1140,88 @@ export const TASKS: readonly Task[] = [
     related: ['redact-pdf', 'flatten-pdf', 'password-protect-pdf'],
   },
   {
+    slug: 'pdf-to-word',
+    group: 'convert',
+    summary: 'Turn a PDF into a Word document you can edit.',
+    keywords: 'docx doc edit editable',
+    heading: 'PDF to Word',
+    title: 'PDF to Word: turn a PDF into an editable document',
+    description:
+      'Turn a PDF into a Word document you can edit, with its headings, paragraphs, lists, tables and pictures. In your browser: nothing is uploaded.',
+    lead: 'Save a PDF as a Word document (.docx) you can edit. Collated works out the headings, paragraphs, lists, tables and pictures from where the words sit on each page.',
+    action: 'Choose a PDF',
+    steps: [
+      'Choose the PDF, or drop it on the page. Export is set to save a Word document.',
+      'Remove the pages you don’t need, or select just the ones you want and choose Selected pages in Export.',
+      'Choose Export. The pages come as one .docx file, each PDF page starting a new page.',
+    ],
+    notes: [
+      'Pages that are only pictures, such as scans, are read by OCR on your device first.',
+      'Anything you black out is removed before the words are read.',
+      'Headers and page numbers that repeat on every page are left out.',
+      'It’s a best guess, as with any converter, so check the layout before you send it on.',
+    ],
+    questions: [
+      {
+        question: 'Will it look exactly like the PDF?',
+        answer:
+          'Close, but not exactly: Word lays the text out again. Headings, paragraphs, lists, tables and pictures come across; the exact positions and fonts may differ.',
+      },
+      {
+        question: 'Does it work on scanned PDFs?',
+        answer:
+          'Yes. Pages that are only pictures are read by OCR on your device first, so their words come across as text you can edit.',
+      },
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF to turn into a Word document here',
+    ready: 'docx',
+    related: ['pdf-to-excel', 'ocr-pdf', 'pdf-to-jpg'],
+  },
+  {
+    slug: 'pdf-to-excel',
+    group: 'convert',
+    summary: 'Turn the tables in a PDF into an Excel workbook.',
+    keywords: 'xlsx spreadsheet table numbers csv',
+    heading: 'PDF to Excel',
+    title: 'PDF to Excel: turn PDF tables into a spreadsheet',
+    description:
+      'Turn the tables in a PDF, such as a statement or an invoice, into an Excel workbook with figures you can add up. In your browser: nothing is uploaded.',
+    lead: 'Save the tables in a PDF as an Excel workbook (.xlsx), a sheet per table, with figures as numbers you can add up.',
+    action: 'Choose a PDF',
+    steps: [
+      'Choose the PDF, or drop it on the page. Export is set to save an Excel workbook.',
+      'Remove the pages you don’t need, or select just the ones you want and choose Selected pages in Export.',
+      'Choose Export. The tables come as one .xlsx file, a sheet per table.',
+    ],
+    notes: [
+      'A table that carries on onto the next page with the same columns stays one sheet.',
+      'Figures such as 1,350.50, $1,200, (45) and 12% become numbers; account numbers, codes with a leading zero and dates stay as text.',
+      'If the pages have no tables, every line becomes a row, with its columns in cells.',
+      'Check the figures before you rely on them.',
+    ],
+    questions: [
+      {
+        question: 'Does it work on scanned statements?',
+        answer:
+          'Yes. Pages that are only pictures are read by OCR on your device first, then their tables are worked out the same way.',
+      },
+      {
+        question: 'Can I open it in Numbers or Google Sheets?',
+        answer:
+          'Yes. It’s a standard .xlsx workbook, which Numbers, Google Sheets and LibreOffice open too.',
+      },
+    ],
+    guide: { slug: 'exporting', label: 'Exporting' },
+    drop: 'Drop the PDF with the tables here',
+    ready: 'xlsx',
+    related: ['pdf-to-word', 'ocr-pdf', 'redact-pdf'],
+  },
+  {
     slug: 'pdf-to-png',
     group: 'convert',
     summary: 'Save each PDF page as a PNG.',
+    keywords: 'zip images',
     heading: 'PDF to PNG',
     title: 'PDF to PNG: save PDF pages as sharp images',
     description:
