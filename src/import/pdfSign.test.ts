@@ -78,6 +78,10 @@ describe('opening a digital ID (#220)', () => {
       )
     expect(await fails(fixture('id-rsa.p12'), 'wrong')).toMatch(/password doesn’t open/)
     expect(await fails(fixture('id-legacy.p12'), 'collated')).toMatch(/older encryption/)
+    // A key with someone else's certificate can't sign as anyone.
+    expect(await fails(fixture('id-mismatch.p12'), 'collated')).toMatch(
+      /doesn’t match any certificate/,
+    )
     expect(await fails(fixture('signed.pdf'), 'collated')).toMatch(/isn’t a digital ID/)
   })
 })

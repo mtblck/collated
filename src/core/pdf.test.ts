@@ -318,15 +318,18 @@ describe('buildPdf', () => {
     ])
   })
 
-  it('prints page numbers as real text, counting from the start number', async () => {
-    const { bytes } = await build(
-      settings({ pageNumbers: { show: true, position: 'bottom-right', start: 7 } }),
-      [{ file: 'quad-landscape.jpg' }, { file: 'quad-3pages.pdf#1' }],
-    )
-    const text = extractText(bytes)
-    if (text === null) return
-    expect(text.split('\f').map((t) => t.trim())).toEqual(['7', '8', ''])
-  })
+  // Needs pdftotext (poppler), which CI installs: skipped, and said so, without it.
+  it.skipIf(!hasPdftotext)(
+    'prints page numbers as real text, counting from the start number',
+    async () => {
+      const { bytes } = await build(
+        settings({ pageNumbers: { show: true, position: 'bottom-right', start: 7 } }),
+        [{ file: 'quad-landscape.jpg' }, { file: 'quad-3pages.pdf#1' }],
+      )
+      const text = extractText(bytes) ?? ''
+      expect(text.split('\f').map((t) => t.trim())).toEqual(['7', '8', ''])
+    },
+  )
 
   it('makes a blank page (#80) with nothing on it but its number', async () => {
     const { meta, bytes: jpeg } = await fileAsset('quad-landscape.jpg')
