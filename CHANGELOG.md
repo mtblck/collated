@@ -57,6 +57,7 @@ it (ADR 0031).
 ### Changed
 
 - Collated's app has about 15 kB less code to load: the tool pages' how-tos and questions stay on those pages (#292).
+- On a window both narrow and short (400% zoom, or a small phone on its side), the bar with Add and Export stays in the page instead of over it; and on touch screens the crop and black-out editors no longer show keyboard help (#290).
 - Collated starts with about 36 kB less code, as Word, Excel and text export load when first used, and the export worker is about 83 kB smaller (#274).
 - Removing pages, saving a file and discarding the document kept from last time now say so on screen for a few seconds, with an Undo for removing and discarding: Discard waits behind its Undo before the saved document is deleted (#270).
 - The home page and the task pages now say Collated keeps only counts of visits, not daily totals, as Vercel's page views are counted one by one (#273).
