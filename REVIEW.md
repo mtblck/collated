@@ -15,7 +15,9 @@ Read by Proofmark's `review` skill (from the base branch) on top of CLAUDE.md.
 - `src/App.tsx` is being split into hooks (`src/hooks/use*.ts`): the digital ID, forms, auto tools,
   export, reports, reading added files (`useReadFiles`) and kept work (`useKeptWork`) are out, and the
   page inspectors share `components/pageActions.ts`. New feature state goes in a hook or component of its
-  own, never into App; net growth in App is 🔴.
+  own, never into App; net growth in App is 🔴. Lint caps files at 600 lines of code, and the few
+  past it (App, MarkEditor, Chrome, PdfCompare, docs-site.ts) at their size now: lower a cap when a split
+  frees lines, never raise one.
 - New export features go in a step under `src/core/build/`, never back into `buildPdf`.
 - New Export options get their own section component; new mark kinds get their own panel in
   `MarkOptions.tsx` and their gesture maths in `core/markGestures.ts`.
