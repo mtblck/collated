@@ -68,6 +68,7 @@ it (ADR 0031).
 
 - Opting out with `?mb-ignore`, and automated browsers, now stop Vercel's page-view count as well as Collated's own, and it no longer runs on preview copies of the site; the privacy notice says how to opt out (#261).
 - Word, Excel and ZIP files Collated saves no longer carry the time they were saved (#261).
+- Check signatures is stricter about timestamps: it only takes a time from a token that is really a timestamp of what was signed (#258).
 - Some AVIF pictures, the ones that call themselves HEIF, were sent to the HEIC reader and refused with a HEIC message; they now open through the browser like other AVIFs (#204).
 - A mistyped Collated address now says the page wasn't found and links to the app and its tools, instead of quietly showing the home page (#183).
 - On iPhones with a notch, the app fills the whole screen and keeps clear of the notch and the home bar: the header sits below the status bar, the dock above the home bar, and full-screen editors inside both, upright or on its side (#121).
