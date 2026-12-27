@@ -3,7 +3,6 @@ import type { SheetLayout } from '../core/geometry'
 import {
   LABEL_MAX_LENGTH,
   LABEL_WORDS,
-  MARK_ANGLE_LIMIT,
   TEXT_MAX_LENGTH,
   cleanMark,
   FIELD_KIND_NAMES,
@@ -29,7 +28,6 @@ import {
   withSize,
 } from '../core/marks'
 import {
-  HIGHLIGHT_COLOURS,
   PEN_COLOURS,
   COMMENT_MAX_LENGTH,
   inkFrom,
@@ -46,15 +44,13 @@ import { assetStore } from '../import/assetStore'
 import { PICTURE_TYPES, pictureFromFile, type PictureBytes } from '../import/pictureMark'
 import type { SavedSignature, SignatureStore } from '../state/signatureStore'
 import { Button, IconButton } from './controls'
+import { MarkActions } from './MarkActions'
+import { coloursFor, turnable } from './markRules'
 import {
   CalendarIcon,
   CheckIcon,
   CrossMarkIcon,
-  MinusIcon,
   PictureIcon,
-  PlusIcon,
-  RotateLeftIcon,
-  RotateRightIcon,
   SignIcon,
   StampIcon,
   FieldIcon,
@@ -62,7 +58,6 @@ import {
   NoteIcon,
   PenIcon,
   TextIcon,
-  TrashIcon,
 } from './Icons'
 import { PagePreview } from './PagePreview'
 import { SignatureMaker } from './SignatureMaker'
@@ -132,14 +127,6 @@ const KIND_NAMES: Record<Mark['kind'], string> = {
   note: 'Note',
   ink: 'Pen drawing',
 }
-
-/** Marks sized by a width and a height apart, from their corner: fields and highlights. */
-const twoSided = (mark: Mark) => isFieldMark(mark) || mark.kind === 'highlight'
-/** Marks that can be turned: not fields, highlights or notes, which PDF readers keep level. */
-const turnable = (mark: Mark) => !twoSided(mark) && mark.kind !== 'note'
-/** The colours a mark can take: highlighter colours for highlights and notes, pen colours for the rest. */
-const coloursFor = (mark: Mark) =>
-  mark.kind === 'highlight' || mark.kind === 'note' ? HIGHLIGHT_COLOURS : PEN_COLOURS
 
 /**
  * The part of the screen the page can use: on a phone, the on-screen
@@ -248,6 +235,14 @@ export const MarkEditor = ({
   // Signing an empty page starts by making or picking a signature.
   const [making, setMaking] = useState(start === 'sign' && initial.length === 0)
   const visible = useVisibleHeight()
+  // When the keyboard comes up, what's being typed in may have scrolled out of
+  // the smaller editor: bring it back.
+  const keyboardUp = visible !== null
+  useEffect(() => {
+    const typing = document.activeElement
+    if (keyboardUp && typing instanceof HTMLElement && dialog.current?.contains(typing))
+      typing.scrollIntoView({ block: 'nearest' })
+  }, [keyboardUp])
   const [announcement, setAnnouncement] = useState('')
   const pointers = useRef(new Map<number, { x: number; y: number }>())
   const gesture = useRef<Gesture | null>(null)
@@ -721,8 +716,16 @@ export const MarkEditor = ({
         if (event.target === event.currentTarget) onClose()
       }}
     >
-      <div className="flex h-full flex-col gap-3 p-4 sm:gap-4 sm:p-6">
-        <div>
+      {/* On a short, wide screen: the page on the left, the tools and Apply beside it. */}
+      {/* Not while typing: above the keyboard the text box needs the column's room. */}
+      <div
+        className={cx(
+          'flex h-full flex-col gap-3 p-4 sm:gap-4 sm:p-6',
+          !visible &&
+            'short-wide:grid short-wide:grid-cols-[1fr_min(22rem,45%)] short-wide:grid-rows-[auto_minmax(0,1fr)_auto]',
+        )}
+      >
+        <div className={cx(!visible && 'short-wide:col-span-2')}>
           <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight">
             {title}
           </h2>
@@ -737,237 +740,172 @@ export const MarkEditor = ({
             Add a signature, text, today’s date, a stamp, a field for others to fill in, a picture,
             a tick or a cross, or a comment: a highlight, a note or a pen drawing. Drag it into
             place or tap the page where it goes. Pinch, or drag its corner, to size it; drag the
-            knob above it to turn it. Keys: arrows move, + and − size, [ and ] turn, Delete removes.
+            knob above it to turn it.{' '}
+            {/* Read out everywhere, shown only where there's likely a keyboard. */}
+            <span className="[@media(pointer:coarse)]:sr-only">
+              Keys: arrows move, + and − size, [ and ] turn, Delete removes.
+            </span>
           </p>
         </div>
 
-        <div className="relative min-h-0 flex-1 rounded-xl bg-paper-sunk p-3 sm:p-5">
-          <PagePreview
-            sheet={sheet}
-            thumbUrls={thumbUrls}
-            {...(covers ? { covers } : {})}
-            marks={placedMarks({ marks }, page, all)}
-            margins={margins}
-            watermark={watermark}
+        {/* On a short screen (or zoomed in) the page keeps its height and this part scrolls. */}
+        <div
+          className={cx(
+            // Room for the focus rings (2px at a 3px offset), which the scrolling clips,
+            // kept when a control is scrolled into view too.
+            '-m-1.5 flex min-h-0 flex-1 scroll-py-1.5 flex-col gap-3 overflow-y-auto overscroll-contain p-1.5 sm:gap-4',
+            !visible && 'short-wide:contents',
+          )}
+        >
+          <div
+            className={cx(
+              'relative flex-1 rounded-xl bg-paper-sunk p-3 sm:p-5',
+              // Above a phone's keyboard the text box needs the room. Never
+              // taller than the part that scrolls, so the page can be seen whole.
+              visible
+                ? 'min-h-0'
+                : 'min-h-[min(max(10rem,45dvh),100%)] short-wide:row-span-2 short-wide:min-h-0',
+            )}
           >
-            <div
-              ref={overlay}
-              data-mark-stage
-              data-pen={pen ? '' : undefined}
-              className={cx('absolute inset-0 touch-none select-none', pen && 'cursor-crosshair')}
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={onPointerEnd}
-              onPointerCancel={onPointerEnd}
+            <PagePreview
+              sheet={sheet}
+              thumbUrls={thumbUrls}
+              {...(covers ? { covers } : {})}
+              marks={placedMarks({ marks }, page, all)}
+              margins={margins}
+              watermark={watermark}
             >
-              {/* The marks themselves are drawn by the preview, under the
+              <div
+                ref={overlay}
+                data-mark-stage
+                data-pen={pen ? '' : undefined}
+                className={cx('absolute inset-0 touch-none select-none', pen && 'cursor-crosshair')}
+                onPointerDown={onPointerDown}
+                onPointerMove={onPointerMove}
+                onPointerUp={onPointerEnd}
+                onPointerCancel={onPointerEnd}
+              >
+                {/* The marks themselves are drawn by the preview, under the
                   watermark and page number as printed; these are their handles. */}
-              {marks.map((mark) => {
-                const box = boxOf(mark)
-                if (!box) return null
-                const isSelected = mark.id === selected
-                return (
-                  <div
-                    key={mark.id}
-                    className="absolute"
-                    style={{
-                      left: percent(box.cx / page.width),
-                      top: percent(box.cy / page.height),
-                      width: percent(box.width / page.width),
-                      height: percent(box.height / page.height),
-                      transform: `translate(-50%, -50%) rotate(${String(box.rotation)}deg)`,
-                    }}
-                  >
-                    <button
-                      ref={(el) => {
-                        if (el) markRefs.current.set(mark.id, el)
-                        else markRefs.current.delete(mark.id)
+                {marks.map((mark) => {
+                  const box = boxOf(mark)
+                  if (!box) return null
+                  const isSelected = mark.id === selected
+                  return (
+                    <div
+                      key={mark.id}
+                      className="absolute"
+                      style={{
+                        left: percent(box.cx / page.width),
+                        top: percent(box.cy / page.height),
+                        width: percent(box.width / page.width),
+                        height: percent(box.height / page.height),
+                        transform: `translate(-50%, -50%) rotate(${String(box.rotation)}deg)`,
                       }}
-                      type="button"
-                      data-handle="move"
-                      data-mark-id={mark.id}
-                      aria-label={nameOf(mark.id)}
-                      aria-describedby={`${id}-where-${mark.id}`}
-                      aria-pressed={isSelected}
-                      className={cx(
-                        // Small marks (a tick) still get a finger-sized target.
-                        'absolute top-1/2 left-1/2 h-full min-h-6 w-full min-w-6 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-sm',
-                        isSelected
-                          ? 'outline-2 outline-offset-2 outline-accent'
-                          : 'outline-1 outline-accent/50 outline-dashed',
-                      )}
-                      onFocus={() => {
-                        setSelected(mark.id)
-                      }}
-                      onKeyDown={onKeyDown(mark.id)}
-                    />
-                    <span id={`${id}-where-${mark.id}`} className="sr-only">
-                      {where(mark)}
-                    </span>
-                    {isSelected && (
-                      <>
-                        {/* Pointer-only: the buttons below and the keys do the same. */}
-                        <span
-                          aria-hidden="true"
-                          data-handle="size"
-                          data-mark-id={mark.id}
-                          className="absolute right-0 bottom-0 flex size-11 translate-x-1/2 translate-y-1/2 cursor-nwse-resize items-center justify-center"
-                        >
-                          <span className="pointer-events-none block size-4 rounded-[3px] border-2 border-paper bg-accent shadow" />
-                        </span>
-                        {/* A form field, highlight or note is never turned. */}
-                        {turnable(mark) && (
+                    >
+                      <button
+                        ref={(el) => {
+                          if (el) markRefs.current.set(mark.id, el)
+                          else markRefs.current.delete(mark.id)
+                        }}
+                        type="button"
+                        data-handle="move"
+                        data-mark-id={mark.id}
+                        aria-label={nameOf(mark.id)}
+                        aria-describedby={`${id}-where-${mark.id}`}
+                        aria-pressed={isSelected}
+                        className={cx(
+                          // Small marks (a tick) still get a finger-sized target.
+                          'absolute top-1/2 left-1/2 h-full min-h-6 w-full min-w-6 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-sm',
+                          isSelected
+                            ? 'outline-2 outline-offset-2 outline-accent'
+                            : 'outline-1 outline-accent/50 outline-dashed',
+                        )}
+                        onFocus={() => {
+                          setSelected(mark.id)
+                        }}
+                        onKeyDown={onKeyDown(mark.id)}
+                      />
+                      <span id={`${id}-where-${mark.id}`} className="sr-only">
+                        {where(mark)}
+                      </span>
+                      {isSelected && (
+                        <>
+                          {/* Pointer-only: the buttons below and the keys do the same. */}
                           <span
                             aria-hidden="true"
-                            data-handle="turn"
+                            data-handle="size"
                             data-mark-id={mark.id}
-                            className="absolute bottom-full left-1/2 flex size-11 -translate-x-1/2 cursor-grab items-center justify-center"
+                            className="absolute right-0 bottom-0 flex size-11 translate-x-1/2 translate-y-1/2 cursor-nwse-resize items-center justify-center"
                           >
-                            <span className="pointer-events-none block size-4 rounded-full border-2 border-paper bg-accent shadow" />
+                            <span className="pointer-events-none block size-4 rounded-[3px] border-2 border-paper bg-accent shadow" />
                           </span>
-                        )}
-                      </>
-                    )}
-                  </div>
-                )
-              })}
-              {stroke && (
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 1 1"
-                  preserveAspectRatio="none"
-                  className="pointer-events-none absolute inset-0 size-full overflow-visible"
-                >
-                  <polyline
-                    points={stroke.map((p) => `${String(p.x)},${String(p.y)}`).join(' ')}
-                    fill="none"
-                    stroke={commentColour('ink') ?? PEN_COLOURS[0].hex}
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    vectorEffect="non-scaling-stroke"
-                  />
-                </svg>
-              )}
-            </div>
-          </PagePreview>
-        </div>
-        <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-          {announcement}
-        </p>
-
-        {current?.kind === 'text' && (
-          <div>
-            <label htmlFor={`${id}-text`} className="sr-only">
-              {`${nameOf(current.id)}: what it says`}
-            </label>
-            <textarea
-              ref={textBox}
-              id={`${id}-text`}
-              data-mark-text
-              rows={Math.min(4, current.text.split('\n').length)}
-              maxLength={TEXT_MAX_LENGTH}
-              placeholder="Type here"
-              value={current.text}
-              aria-invalid={problems.length > 0}
-              aria-describedby={problems.length ? `${id}-problem` : undefined}
-              // 16px, or iOS zooms the page in when it's focused.
-              className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
-              onChange={(event) => {
-                const text = event.target.value
-                update(current.id, (m) => ({ ...m, text }), false)
-              }}
-            />
-          </div>
-        )}
-        {(current?.kind === 'note' || current?.kind === 'highlight') && (
-          <div>
-            <label htmlFor={`${id}-comment`} className="mb-1 block text-xs text-ink-muted">
-              {current.kind === 'note' ? 'What the note says' : 'A comment on it (optional)'}
-            </label>
-            <textarea
-              ref={commentBox}
-              id={`${id}-comment`}
-              data-comment-text
-              rows={2}
-              maxLength={COMMENT_MAX_LENGTH}
-              placeholder={current.kind === 'note' ? 'Type your note' : 'Why it matters'}
-              value={current.text}
-              // 16px, or iOS zooms the page in when it's focused.
-              className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
-              onChange={(event) => {
-                const text = event.target.value
-                update(current.id, (m) => ({ ...m, text }), false)
-              }}
-            />
-          </div>
-        )}
-        {current?.kind === 'label' && (
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <div className="min-w-0 flex-1 basis-40">
-                <label htmlFor={`${id}-label-words`} className="sr-only">
-                  {`${nameOf(current.id)}: words`}
-                </label>
-                <select
-                  id={`${id}-label-words`}
-                  className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
-                  value={ownWords === current.id || !isLabelWord(current.text) ? OWN : current.text}
-                  onChange={(event) => {
-                    const word = event.target.value
-                    if (word === OWN) {
-                      setOwnWords(current.id)
-                      focusNext.current = 'label'
-                      return
-                    }
-                    setOwnWords(null)
-                    update(current.id, (m) => ({ ...m, text: word }), false)
-                    announce(`${nameOf(current.id)} says ${word}.`)
-                  }}
-                >
-                  {LABEL_WORDS.map((word) => (
-                    <option key={word} value={word}>
-                      {word}
-                    </option>
-                  ))}
-                  <option value={OWN}>Your own words…</option>
-                </select>
+                          {/* A form field, highlight or note is never turned. */}
+                          {turnable(mark) && (
+                            <span
+                              aria-hidden="true"
+                              data-handle="turn"
+                              data-mark-id={mark.id}
+                              className="absolute bottom-full left-1/2 flex size-11 -translate-x-1/2 cursor-grab items-center justify-center"
+                            >
+                              <span className="pointer-events-none block size-4 rounded-full border-2 border-paper bg-accent shadow" />
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )
+                })}
+                {stroke && (
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 1 1"
+                    preserveAspectRatio="none"
+                    className="pointer-events-none absolute inset-0 size-full overflow-visible"
+                  >
+                    <polyline
+                      points={stroke.map((p) => `${String(p.x)},${String(p.y)}`).join(' ')}
+                      fill="none"
+                      stroke={commentColour('ink') ?? PEN_COLOURS[0].hex}
+                      strokeWidth={2}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      vectorEffect="non-scaling-stroke"
+                    />
+                  </svg>
+                )}
               </div>
-              <label className="flex min-h-11 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="accent-[var(--c-ink)]"
-                  checked={current.date !== ''}
-                  onChange={(event) => {
-                    const date = event.target.checked ? todayText() : ''
-                    update(current.id, (m) => ({ ...m, date }), false)
-                    announce(
-                      date
-                        ? `${nameOf(current.id)} dated ${date}.`
-                        : `${nameOf(current.id)} without a date.`,
-                    )
-                  }}
-                />
-                With today’s date
-              </label>
-            </div>
-            {(ownWords === current.id || !isLabelWord(current.text)) && (
+            </PagePreview>
+          </div>
+          <div
+            data-mark-tools
+            className={cx(
+              'flex flex-col gap-3 sm:gap-4',
+              !visible &&
+                'short-wide:-m-1.5 short-wide:min-h-0 short-wide:scroll-py-1.5 short-wide:overflow-y-auto short-wide:overscroll-contain short-wide:p-1.5',
+            )}
+          >
+            <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+              {announcement}
+            </p>
+
+            {current?.kind === 'text' && (
               <div>
-                <label htmlFor={`${id}-label`} className="sr-only">
-                  {`${nameOf(current.id)}: its own words`}
+                <label htmlFor={`${id}-text`} className="sr-only">
+                  {`${nameOf(current.id)}: what it says`}
                 </label>
-                <input
-                  ref={labelBox}
-                  id={`${id}-label`}
+                <textarea
+                  ref={textBox}
+                  id={`${id}-text`}
                   data-mark-text
-                  maxLength={LABEL_MAX_LENGTH}
-                  placeholder="Your own words"
+                  rows={Math.min(4, current.text.split('\n').length)}
+                  maxLength={TEXT_MAX_LENGTH}
+                  placeholder="Type here"
                   value={current.text}
-                  autoComplete="off"
                   aria-invalid={problems.length > 0}
                   aria-describedby={problems.length ? `${id}-problem` : undefined}
                   // 16px, or iOS zooms the page in when it's focused.
-                  className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                  className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
                   onChange={(event) => {
                     const text = event.target.value
                     update(current.id, (m) => ({ ...m, text }), false)
@@ -975,355 +913,396 @@ export const MarkEditor = ({
                 />
               </div>
             )}
-          </div>
-        )}
-        {current?.kind === 'field' && (
-          <div className="flex flex-col gap-2" data-field-panel>
-            <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-              <div className="min-w-0 flex-1 basis-32">
-                <label htmlFor={`${id}-field-kind`} className="mb-1 block text-xs text-ink-muted">
-                  Kind
+            {(current?.kind === 'note' || current?.kind === 'highlight') && (
+              <div>
+                <label htmlFor={`${id}-comment`} className="mb-1 block text-xs text-ink-muted">
+                  {current.kind === 'note' ? 'What the note says' : 'A comment on it (optional)'}
                 </label>
-                <select
-                  id={`${id}-field-kind`}
-                  className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
-                  value={current.field}
-                  onChange={(event) => {
-                    const kind = event.target.value as FieldKind
-                    update(
-                      current.id,
-                      (m) => (isFieldMark(m) ? asFieldKind(m, kind, page) : m),
-                      false,
-                    )
-                    announce(`${nameOf(current.id)} is a ${FIELD_KIND_NAMES[kind].toLowerCase()}.`)
-                  }}
-                >
-                  {(Object.keys(FIELD_KIND_NAMES) as FieldKind[]).map((kind) => (
-                    <option key={kind} value={kind}>
-                      {FIELD_KIND_NAMES[kind]}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="min-w-0 flex-[2] basis-48">
-                <label htmlFor={`${id}-field-label`} className="mb-1 block text-xs text-ink-muted">
-                  What it asks
-                </label>
-                <input
-                  ref={fieldLabel}
-                  id={`${id}-field-label`}
-                  data-field-label
-                  maxLength={FIELD_LABEL_MAX_LENGTH}
-                  placeholder="Your name"
-                  value={current.label}
-                  autoComplete="off"
-                  aria-describedby={`${id}-field-label-hint`}
+                <textarea
+                  ref={commentBox}
+                  id={`${id}-comment`}
+                  data-comment-text
+                  rows={2}
+                  maxLength={COMMENT_MAX_LENGTH}
+                  placeholder={current.kind === 'note' ? 'Type your note' : 'Why it matters'}
+                  value={current.text}
                   // 16px, or iOS zooms the page in when it's focused.
-                  className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                  className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
                   onChange={(event) => {
-                    const label = event.target.value
-                    update(current.id, (m) => ({ ...m, label }), false)
+                    const text = event.target.value
+                    update(current.id, (m) => ({ ...m, text }), false)
                   }}
                 />
               </div>
-              {current.field === 'text' && (
-                <label className="flex min-h-11 items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="accent-[var(--c-ink)]"
-                    checked={current.multiline}
-                    onChange={(event) => {
-                      const multiline = event.target.checked
-                      update(current.id, (m) => ({ ...m, multiline }), false)
-                    }}
-                  />
-                  Several lines
-                </label>
-              )}
-              {current.field === 'choice' && (
-                <div className="min-w-0 flex-[2] basis-48">
-                  <label
-                    htmlFor={`${id}-field-options`}
-                    className="mb-1 block text-xs text-ink-muted"
-                  >
-                    Choices, one per line
+            )}
+            {current?.kind === 'label' && (
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <div className="min-w-0 flex-1 basis-40">
+                    <label htmlFor={`${id}-label-words`} className="sr-only">
+                      {`${nameOf(current.id)}: words`}
+                    </label>
+                    <select
+                      id={`${id}-label-words`}
+                      className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                      value={
+                        ownWords === current.id || !isLabelWord(current.text) ? OWN : current.text
+                      }
+                      onChange={(event) => {
+                        const word = event.target.value
+                        if (word === OWN) {
+                          setOwnWords(current.id)
+                          focusNext.current = 'label'
+                          return
+                        }
+                        setOwnWords(null)
+                        update(current.id, (m) => ({ ...m, text: word }), false)
+                        announce(`${nameOf(current.id)} says ${word}.`)
+                      }}
+                    >
+                      {LABEL_WORDS.map((word) => (
+                        <option key={word} value={word}>
+                          {word}
+                        </option>
+                      ))}
+                      <option value={OWN}>Your own words…</option>
+                    </select>
+                  </div>
+                  <label className="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      className="accent-[var(--c-ink)]"
+                      checked={current.date !== ''}
+                      onChange={(event) => {
+                        const date = event.target.checked ? todayText() : ''
+                        update(current.id, (m) => ({ ...m, date }), false)
+                        announce(
+                          date
+                            ? `${nameOf(current.id)} dated ${date}.`
+                            : `${nameOf(current.id)} without a date.`,
+                        )
+                      }}
+                    />
+                    With today’s date
                   </label>
-                  <textarea
-                    id={`${id}-field-options`}
-                    data-field-options
-                    rows={2}
-                    value={optionsText[current.id] ?? current.options.join('\n')}
-                    className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
-                    onChange={(event) => {
-                      const text = event.target.value
-                      setOptionsText((all) => ({ ...all, [current.id]: text }))
-                      update(current.id, (m) => ({ ...m, options: text.split('\n') }), false)
-                    }}
-                  />
                 </div>
-              )}
-            </div>
-            <p id={`${id}-field-label-hint`} className="text-xs text-ink-muted max-sm:sr-only">
-              Its name in the PDF, which readers show and read out to whoever fills it in.
-            </p>
-          </div>
-        )}
-        {pictureProblem && (
-          <p role="alert" className="text-sm text-danger">
-            {pictureProblem}
-          </p>
-        )}
-        {problems.length > 0 && (
-          <p id={`${id}-problem`} role="alert" className="text-sm text-danger">
-            {`The text’s font can’t write ${problems.join(' ')}. Use Latin letters.`}
-          </p>
-        )}
-
-        <div className="flex flex-wrap items-center gap-2">
-          <fieldset
-            disabled={reading}
-            aria-busy={reading}
-            className="flex min-w-0 flex-wrap gap-1.5"
-            aria-label="Add"
-          >
-            <Button
-              ref={addButton}
-              size="sm"
-              onClick={() => {
-                setMaking(true)
-              }}
-            >
-              <SignIcon width={16} height={16} />
-              Signature
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                add(newText(crypto.randomUUID(), page, spot(), '', colourNow()), 'text')
-              }}
-            >
-              <TextIcon width={16} height={16} />
-              Text
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                add(newText(crypto.randomUUID(), page, spot(), todayText(), colourNow()), 'mark')
-              }}
-            >
-              <CalendarIcon width={16} height={16} />
-              Date
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => {
-                const colour = current?.kind === 'label' ? current.colour : undefined
-                add(newLabel(crypto.randomUUID(), page, spot(), 'Approved', '', colour), 'mark')
-              }}
-            >
-              <StampIcon width={16} height={16} />
-              Stamp
-            </Button>
-            <Button
-              size="sm"
-              data-add-field
-              onClick={() => {
-                add(newField(crypto.randomUUID(), 'text', page, spot()), 'field')
-              }}
-            >
-              <FieldIcon width={16} height={16} />
-              Field
-            </Button>
-            <Button
-              ref={pictureButton}
-              size="sm"
-              onClick={() => {
-                pictureInput.current?.click()
-              }}
-            >
-              <PictureIcon width={16} height={16} />
-              Picture
-            </Button>
-            <input
-              ref={pictureInput}
-              type="file"
-              accept={PICTURE_TYPES}
-              className="hidden"
-              tabIndex={-1}
-              aria-hidden="true"
-              onChange={(event) => {
-                const file = event.target.files?.[0]
-                event.target.value = ''
-                if (file) void addPicture(file)
-              }}
-            />
-            <IconButton
-              label="Tick"
-              variant="secondary"
-              onClick={() => {
-                add(newStamp(crypto.randomUUID(), 'tick', page, spot(), colourNow()), 'mark')
-              }}
-            >
-              <CheckIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label="Cross"
-              variant="secondary"
-              onClick={() => {
-                add(newStamp(crypto.randomUUID(), 'cross', page, spot(), colourNow()), 'mark')
-              }}
-            >
-              <CrossMarkIcon width={16} height={16} />
-            </IconButton>
-          </fieldset>
-          <fieldset
-            disabled={reading}
-            className="flex min-w-0 flex-wrap gap-1.5"
-            aria-label="Comment"
-          >
-            <Button
-              size="sm"
-              data-add-highlight
-              onClick={() => {
-                add(
-                  newHighlight(crypto.randomUUID(), page, spot(), commentColour('highlight')),
-                  'mark',
-                )
-              }}
-            >
-              <HighlightIcon width={16} height={16} />
-              Highlight
-            </Button>
-            <Button
-              size="sm"
-              data-add-note
-              onClick={() => {
-                add(newNote(crypto.randomUUID(), page, spot(), commentColour('note')), 'comment')
-              }}
-            >
-              <NoteIcon width={16} height={16} />
-              Note
-            </Button>
-            <Button
-              ref={penButton}
-              size="sm"
-              data-pen-toggle
-              aria-pressed={pen}
-              onClick={() => {
-                putPenDown(!pen)
-              }}
-            >
-              <PenIcon width={16} height={16} />
-              Pen
-            </Button>
-          </fieldset>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div
-            className="flex flex-wrap gap-1"
-            role="group"
-            aria-label={current ? nameOf(current.id) : 'Selected'}
-          >
-            <IconButton
-              label="Smaller"
-              disabled={!current || atMin(current)}
-              onClick={() => {
-                if (current) resize(current.id, 1 / SIZE_STEP)
-              }}
-            >
-              <MinusIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label="Larger"
-              disabled={!current || atMax(current)}
-              onClick={() => {
-                if (current) resize(current.id, SIZE_STEP)
-              }}
-            >
-              <PlusIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label="Turn left"
-              disabled={!current || !turnable(current) || current.angle <= -MARK_ANGLE_LIMIT}
-              onClick={() => {
-                if (current) turn(current.id, -TURN_STEP)
-              }}
-            >
-              <RotateLeftIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label="Turn right"
-              disabled={!current || !turnable(current) || current.angle >= MARK_ANGLE_LIMIT}
-              onClick={() => {
-                if (current) turn(current.id, TURN_STEP)
-              }}
-            >
-              <RotateRightIcon width={16} height={16} />
-            </IconButton>
-            <IconButton
-              label={current ? `Remove ${nameOf(current.id).toLowerCase()}` : 'Remove'}
-              disabled={!current}
-              onClick={() => {
-                if (current) remove(current.id)
-              }}
-            >
-              <TrashIcon width={16} height={16} />
-            </IconButton>
-          </div>
-          {current && (hasColour(current) || isCommentMark(current)) && (
-            <div className="flex gap-1" role="radiogroup" aria-label="Colour">
-              {coloursFor(current).map((colour) => (
-                <button
-                  key={colour.hex}
-                  type="button"
-                  role="radio"
-                  aria-checked={current.colour === colour.hex}
-                  aria-label={colour.name}
-                  title={colour.name}
-                  className={cx(
-                    'flex size-9 items-center justify-center rounded-full',
-                    current.colour === colour.hex && 'ring-2 ring-accent',
+                {(ownWords === current.id || !isLabelWord(current.text)) && (
+                  <div>
+                    <label htmlFor={`${id}-label`} className="sr-only">
+                      {`${nameOf(current.id)}: its own words`}
+                    </label>
+                    <input
+                      ref={labelBox}
+                      id={`${id}-label`}
+                      data-mark-text
+                      maxLength={LABEL_MAX_LENGTH}
+                      placeholder="Your own words"
+                      value={current.text}
+                      autoComplete="off"
+                      aria-invalid={problems.length > 0}
+                      aria-describedby={problems.length ? `${id}-problem` : undefined}
+                      // 16px, or iOS zooms the page in when it's focused.
+                      className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                      onChange={(event) => {
+                        const text = event.target.value
+                        update(current.id, (m) => ({ ...m, text }), false)
+                      }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+            {current?.kind === 'field' && (
+              <div className="flex flex-col gap-2" data-field-panel>
+                <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+                  <div className="min-w-0 flex-1 basis-32">
+                    <label
+                      htmlFor={`${id}-field-kind`}
+                      className="mb-1 block text-xs text-ink-muted"
+                    >
+                      Kind
+                    </label>
+                    <select
+                      id={`${id}-field-kind`}
+                      className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                      value={current.field}
+                      onChange={(event) => {
+                        const kind = event.target.value as FieldKind
+                        update(
+                          current.id,
+                          (m) => (isFieldMark(m) ? asFieldKind(m, kind, page) : m),
+                          false,
+                        )
+                        announce(
+                          `${nameOf(current.id)} is a ${FIELD_KIND_NAMES[kind].toLowerCase()}.`,
+                        )
+                      }}
+                    >
+                      {(Object.keys(FIELD_KIND_NAMES) as FieldKind[]).map((kind) => (
+                        <option key={kind} value={kind}>
+                          {FIELD_KIND_NAMES[kind]}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="min-w-0 flex-[2] basis-48">
+                    <label
+                      htmlFor={`${id}-field-label`}
+                      className="mb-1 block text-xs text-ink-muted"
+                    >
+                      What it asks
+                    </label>
+                    <input
+                      ref={fieldLabel}
+                      id={`${id}-field-label`}
+                      data-field-label
+                      maxLength={FIELD_LABEL_MAX_LENGTH}
+                      placeholder="Your name"
+                      value={current.label}
+                      autoComplete="off"
+                      aria-describedby={`${id}-field-label-hint`}
+                      // 16px, or iOS zooms the page in when it's focused.
+                      className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                      onChange={(event) => {
+                        const label = event.target.value
+                        update(current.id, (m) => ({ ...m, label }), false)
+                      }}
+                    />
+                  </div>
+                  {current.field === 'text' && (
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        className="accent-[var(--c-ink)]"
+                        checked={current.multiline}
+                        onChange={(event) => {
+                          const multiline = event.target.checked
+                          update(current.id, (m) => ({ ...m, multiline }), false)
+                        }}
+                      />
+                      Several lines
+                    </label>
                   )}
+                  {current.field === 'choice' && (
+                    <div className="min-w-0 flex-[2] basis-48">
+                      <label
+                        htmlFor={`${id}-field-options`}
+                        className="mb-1 block text-xs text-ink-muted"
+                      >
+                        Choices, one per line
+                      </label>
+                      <textarea
+                        id={`${id}-field-options`}
+                        data-field-options
+                        rows={2}
+                        value={optionsText[current.id] ?? current.options.join('\n')}
+                        className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
+                        onChange={(event) => {
+                          const text = event.target.value
+                          setOptionsText((all) => ({ ...all, [current.id]: text }))
+                          update(current.id, (m) => ({ ...m, options: text.split('\n') }), false)
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+                <p id={`${id}-field-label-hint`} className="text-xs text-ink-muted max-sm:sr-only">
+                  Its name in the PDF, which readers show and read out to whoever fills it in.
+                </p>
+              </div>
+            )}
+            {pictureProblem && (
+              <p role="alert" className="text-sm text-danger">
+                {pictureProblem}
+              </p>
+            )}
+            {problems.length > 0 && (
+              <p id={`${id}-problem`} role="alert" className="text-sm text-danger">
+                {`The text’s font can’t write ${problems.join(' ')}. Use Latin letters.`}
+              </p>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <fieldset
+                disabled={reading}
+                aria-busy={reading}
+                className="flex min-w-0 flex-wrap gap-1.5"
+                aria-label="Add"
+              >
+                <Button
+                  ref={addButton}
+                  size="sm"
                   onClick={() => {
-                    update(current.id, (m) => ({ ...m, colour: colour.hex }), false)
-                    announce(`${nameOf(current.id)} in ${colour.name.toLowerCase()}.`)
+                    setMaking(true)
                   }}
                 >
-                  <span
-                    className="block size-5 rounded-full border border-paper"
-                    style={{ background: colour.hex }}
-                  />
-                </button>
-              ))}
+                  <SignIcon width={16} height={16} />
+                  Signature
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    add(newText(crypto.randomUUID(), page, spot(), '', colourNow()), 'text')
+                  }}
+                >
+                  <TextIcon width={16} height={16} />
+                  Text
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    add(
+                      newText(crypto.randomUUID(), page, spot(), todayText(), colourNow()),
+                      'mark',
+                    )
+                  }}
+                >
+                  <CalendarIcon width={16} height={16} />
+                  Date
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    const colour = current?.kind === 'label' ? current.colour : undefined
+                    add(newLabel(crypto.randomUUID(), page, spot(), 'Approved', '', colour), 'mark')
+                  }}
+                >
+                  <StampIcon width={16} height={16} />
+                  Stamp
+                </Button>
+                <Button
+                  size="sm"
+                  data-add-field
+                  onClick={() => {
+                    add(newField(crypto.randomUUID(), 'text', page, spot()), 'field')
+                  }}
+                >
+                  <FieldIcon width={16} height={16} />
+                  Field
+                </Button>
+                <Button
+                  ref={pictureButton}
+                  size="sm"
+                  onClick={() => {
+                    pictureInput.current?.click()
+                  }}
+                >
+                  <PictureIcon width={16} height={16} />
+                  Picture
+                </Button>
+                <input
+                  ref={pictureInput}
+                  type="file"
+                  accept={PICTURE_TYPES}
+                  className="hidden"
+                  tabIndex={-1}
+                  aria-hidden="true"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0]
+                    event.target.value = ''
+                    if (file) void addPicture(file)
+                  }}
+                />
+                <IconButton
+                  label="Tick"
+                  variant="secondary"
+                  onClick={() => {
+                    add(newStamp(crypto.randomUUID(), 'tick', page, spot(), colourNow()), 'mark')
+                  }}
+                >
+                  <CheckIcon width={16} height={16} />
+                </IconButton>
+                <IconButton
+                  label="Cross"
+                  variant="secondary"
+                  onClick={() => {
+                    add(newStamp(crypto.randomUUID(), 'cross', page, spot(), colourNow()), 'mark')
+                  }}
+                >
+                  <CrossMarkIcon width={16} height={16} />
+                </IconButton>
+              </fieldset>
+              <fieldset
+                disabled={reading}
+                className="flex min-w-0 flex-wrap gap-1.5"
+                aria-label="Comment"
+              >
+                <Button
+                  size="sm"
+                  data-add-highlight
+                  onClick={() => {
+                    add(
+                      newHighlight(crypto.randomUUID(), page, spot(), commentColour('highlight')),
+                      'mark',
+                    )
+                  }}
+                >
+                  <HighlightIcon width={16} height={16} />
+                  Highlight
+                </Button>
+                <Button
+                  size="sm"
+                  data-add-note
+                  onClick={() => {
+                    add(
+                      newNote(crypto.randomUUID(), page, spot(), commentColour('note')),
+                      'comment',
+                    )
+                  }}
+                >
+                  <NoteIcon width={16} height={16} />
+                  Note
+                </Button>
+                <Button
+                  ref={penButton}
+                  size="sm"
+                  data-pen-toggle
+                  aria-pressed={pen}
+                  onClick={() => {
+                    putPenDown(!pen)
+                  }}
+                >
+                  <PenIcon width={16} height={16} />
+                  Pen
+                </Button>
+              </fieldset>
             </div>
-          )}
-          <div className="ml-auto flex gap-2">
-            <Button
-              onClick={() => {
-                dialog.current?.close()
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              inactive={problems.length > 0}
-              {...(problems.length ? { 'aria-describedby': `${id}-problem` } : {})}
-              onClick={() => {
-                const kept = marks.filter((m) => markReady(m, all))
-                const used = new Set(kept.flatMap((m) => (isImageMark(m) ? [m.assetId] : [])))
-                onApply(
-                  kept,
-                  Object.values(added).filter((a) => used.has(a.id)),
-                )
-                dialog.current?.close()
-              }}
-            >
-              Apply
-            </Button>
           </div>
         </div>
+        {/* Outside the scrolling part, so Cancel and Apply are always in view. */}
+        <MarkActions
+          mark={current}
+          name={current ? nameOf(current.id) : 'Selected'}
+          atMin={!!current && atMin(current)}
+          atMax={!!current && atMax(current)}
+          onResize={(larger) => {
+            if (current) resize(current.id, larger ? SIZE_STEP : 1 / SIZE_STEP)
+          }}
+          onTurn={(by) => {
+            if (current) turn(current.id, by * TURN_STEP)
+          }}
+          onRemove={() => {
+            if (current) remove(current.id)
+          }}
+          onColour={(colour) => {
+            if (!current) return
+            update(current.id, (m) => ({ ...m, colour: colour.hex }), false)
+            announce(`${nameOf(current.id)} in ${colour.name.toLowerCase()}.`)
+          }}
+          problem={problems.length ? `${id}-problem` : undefined}
+          onCancel={() => {
+            dialog.current?.close()
+          }}
+          onApply={() => {
+            const kept = marks.filter((m) => markReady(m, all))
+            const used = new Set(kept.flatMap((m) => (isImageMark(m) ? [m.assetId] : [])))
+            onApply(
+              kept,
+              Object.values(added).filter((a) => used.has(a.id)),
+            )
+            dialog.current?.close()
+          }}
+        />
       </div>
       {making && (
         <SignatureMaker

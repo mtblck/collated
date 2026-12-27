@@ -129,6 +129,10 @@
   --tipjar-z: 30;
 }
 
+/* A short, wide window: a phone on its side, or a laptop zoomed to 200% or more.
+   Fill and sign puts its tools beside the page there (#121). */
+@custom-variant short-wide (@media (max-height: 30rem) and (min-aspect-ratio: 4/3));
+
 @theme inline {
   --color-paper: var(--c-paper);
   --color-paper-sunk: var(--c-paper-sunk);
