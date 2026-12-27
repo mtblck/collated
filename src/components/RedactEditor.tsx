@@ -370,8 +370,11 @@ export const RedactEditor = ({
             Drag over anything the PDF must not show, like an account or ID number. What’s under a
             box is removed from the file, not just covered. Drag a box to move it, or its corner to
             size it; or tap a box and then tap where it goes. Pinch or use the zoom buttons to look
-            closer. With a keyboard, use Add a box, then the arrow keys on a box or its corner (hold
-            Shift for bigger steps); Delete removes it.
+            closer. {/* Read out everywhere, shown only where there's likely a keyboard. */}
+            <span className="[@media(pointer:coarse)]:sr-only">
+              With a keyboard, use Add a box, then the arrow keys on a box or its corner (hold Shift
+              for bigger steps); Delete removes it.
+            </span>
           </p>
         </div>
 
