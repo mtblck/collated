@@ -172,7 +172,9 @@ describe('task pages (#120)', () => {
   it('opens the app with its task, and the app knows every task', () => {
     for (const { task, html } of tasks) {
       expect(html).toContain(`href="${taskAppUrl(task)}"`)
-      expect(taskFrom(new URL(taskAppUrl(task), 'https://collatedpdf.com').search)).toBe(task)
+      expect(taskFrom(new URL(taskAppUrl(task), 'https://collatedpdf.com').search)?.slug).toBe(
+        task.slug,
+      )
     }
     expect(taskFrom('?task=nonsense')).toBeNull()
     expect(taskFrom('')).toBeNull()

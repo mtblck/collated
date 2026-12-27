@@ -291,7 +291,7 @@ Verify installs it in Chromium (no installability errors), then takes the server
 
 The pages load only the app's stylesheet and `theme.js`, so they sit under the app's CSP unchanged (no framework, no inline script). Verify loads each one under the production headers, runs axe and follows every internal link. A unit test fails if a link between docs doesn't resolve to a published page.
 
-The same file builds the task pages (`/sign-pdf/`, `/merge-pdf/` and four more, from `src/components/tasks.ts`) and `sitemap.xml`: one static page per task people search for, each opening the app with that task ready (ADR 0029).
+The same file builds the task pages (`/sign-pdf/`, `/merge-pdf/` and four more, from `src/components/tasks.ts`, with what the app needs of each in `src/core/taskCatalog.ts`) and `sitemap.xml`: one static page per task people search for, each opening the app with that task ready (ADR 0029).
 
 ### pdf.js is the legacy build, loaded on demand
 

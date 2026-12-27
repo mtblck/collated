@@ -60,14 +60,14 @@ if (
 }
 // Docs and task pages are folders; a URL typed without the slash would
 // otherwise get the app from the fallback. Every task page (#120) is named.
-const taskSlugs = [...read('src/components/tasks.ts').matchAll(/^\s+slug: '([a-z0-9-]+)',$/gm)].map(
+const taskSlugs = [...read('src/core/taskCatalog.ts').matchAll(/^\s+slug: '([a-z0-9-]+)',$/gm)].map(
   (m) => m[1],
 )
 // Written any other way, a task would be missed here: say so instead.
-const slugLines = read('src/components/tasks.ts').match(/^\s+slug:(?! string)/gm)?.length ?? 0
+const slugLines = read('src/core/taskCatalog.ts').match(/^\s+slug:(?! string)/gm)?.length ?? 0
 if (taskSlugs.length === 0 || taskSlugs.length !== slugLines) {
   problems.push(
-    "Couldn't read every task slug in src/components/tasks.ts (write each as `    slug: 'name',`).",
+    "Couldn't read every task slug in src/core/taskCatalog.ts (write each as `    slug: 'name',`).",
   )
 }
 const SLASH_SOURCE = `${BASE}:page(${['docs', 'docs/[^/.]+', 'privacy', 'terms', 'tools', ...taskSlugs].join('|')})`

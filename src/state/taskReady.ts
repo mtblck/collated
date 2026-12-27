@@ -3,7 +3,7 @@
  * an export choice, or the first page's button for the tool. Each is said
  * out loud, so nothing changes without the person knowing where to undo it.
  */
-import type { TaskReady } from '../components/tasks'
+import type { TaskReady } from '../core/taskCatalog'
 import type { Settings } from '../core/model'
 import type { SplitOptions } from '../core/split'
 
