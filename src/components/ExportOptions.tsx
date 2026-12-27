@@ -28,6 +28,7 @@ import { MarginTextOptions } from './MarginTextOptions'
 import { NumberField } from './NumberField'
 import { PrintLayout } from './PrintLayout'
 import { POPOVER_FRAME, POPOVER_WIDTH, closeOwnPopover, useCloseOnFocusOut } from './popover'
+import { ExportProgress } from './ExportProgress'
 import { TOOLBAR_ITEM } from './toolbarItem'
 
 const OPTIONS: readonly { value: Quality; label: string; hint: string }[] = [
@@ -1187,19 +1188,7 @@ export const ExportOptions = ({
                 </div>
               )}
             </dl>
-            {exporting.busy && (
-              <div className="mt-3 flex items-center justify-between gap-3">
-                <p className="text-sm text-ink-muted tabular-nums">{progress(exporting)}</p>
-                <Button
-                  onClick={(event) => {
-                    closeOwnPopover(event.currentTarget)
-                    onCancel()
-                  }}
-                >
-                  Cancel export
-                </Button>
-              </div>
-            )}
+            {exporting.busy && <ExportProgress text={progress(exporting)} onCancel={onCancel} />}
             <Button
               variant="primary"
               className={cx('mt-3 w-full', exporting.busy && 'hidden')}

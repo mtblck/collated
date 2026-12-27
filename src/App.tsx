@@ -37,6 +37,8 @@ import type { Skew } from './core/deskew'
 import { skewOf } from './lib/skew'
 import { looksBlank } from './lib/blank'
 import { useStable } from './hooks/useStable'
+import { useUndoNotice } from './hooks/useUndoNotice'
+import { Notices } from './components/Notices'
 import { useNotices } from './hooks/useNotices'
 import { useDiscardWait } from './hooks/useDiscardWait'
 import { type ExportRun, useExportRun } from './hooks/useExportRun'
@@ -72,7 +74,6 @@ import {
   Footer,
   Header,
   LeaveConfirm,
-  Notices,
   SupportPrompt,
 } from './components/Chrome'
 import { TipButton } from './components/TipButton'
@@ -924,33 +925,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     undo()
     announce(what ? `Undone: ${what}.` : 'Undone.')
   }, [announce, doc, keepFocusThrough, previous, undo])
-  /**
-   * The brief notice whose Undo undoes the change just made, and the document
-   * that change made. Any later change takes the notice down, so its Undo
-   * never undoes something else.
-   */
-  const undoable = useRef<{ id: number; doc: typeof doc | null } | null>(null)
-  const undoLatest = useStable(onUndo)
-  const flashUndo = useStable((text: string) => {
-    const id = flash(text, {
-      label: 'Undo',
-      run: () => {
-        if (undoable.current?.id === id) undoLatest()
-      },
-    })
-    undoable.current = id === null ? null : { id, doc: null }
-  })
-  useEffect(() => {
-    const u = undoable.current
-    if (!u) return
-    if (u.doc === null) {
-      u.doc = doc
-      return
-    }
-    if (u.doc === doc) return
-    undoable.current = null
-    drop(u.id)
-  }, [doc, drop])
+  const flashUndo = useUndoNotice({ flash, drop, doc, onUndo })
   const onRedo = useCallback(() => {
     if (!next) return
     const what = describeChange(doc, next)
@@ -1685,7 +1660,8 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     announce(
       `Removed ${ids.length === 1 ? '1 blank page' : `${ids.length} blank pages`}. Undo to bring ${ids.length === 1 ? 'it' : 'them'} back.`,
     )
-  }, [act, announce, blankIds, pages, requestFocus, selectOnly, selection.ids])
+    flashUndo(`Removed ${ids.length === 1 ? '1 blank page' : `${ids.length} blank pages`}.`)
+  }, [act, announce, blankIds, flashUndo, pages, requestFocus, selectOnly, selection.ids])
   const selectedAsset = selected ? assets[selected.assetId] : undefined
 
   const [straightening, setStraightening] = useState(false)

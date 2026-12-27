@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react'
-import type { Notice } from '../components/Chrome'
+import type { Notice } from '../components/notice'
 import { useStable } from './useStable'
 
 /** A notice, and what happens when it goes by any way but its own button. */

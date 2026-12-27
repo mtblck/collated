@@ -10,7 +10,8 @@ import type { Incoming } from './lib/incoming'
 import type { OutlineItem } from './core/outline'
 import { TASKS } from './components/tasks'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { BRIEF_MS, LandingShell } from './components/Chrome'
+import { LandingShell } from './components/Chrome'
+import { BRIEF_MS } from './components/notice'
 import { PHONE } from './hooks/useMediaQuery'
 
 // Counts (lib/track) are checked by what the app asks to count; peepless itself sends nothing off the live site.
@@ -709,7 +710,7 @@ describe('App', () => {
       })
     })
 
-    it('Discard stands when the page is left, or its notice is pushed out', async () => {
+    it('Discard stands when the page is left', async () => {
       const { backend, visit } = device()
       await visit().upload('a.jpg')
       await saved(backend)

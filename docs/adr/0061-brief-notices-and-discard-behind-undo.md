@@ -27,7 +27,7 @@ it too). Removing pages and Discard offer an Undo on theirs. Discard waits
 behind its Undo (`src/hooks/useDiscardWait.ts`): the offer is hidden and nothing
 saves meanwhile, and the saved document is deleted when the notice goes by any
 way but its Undo (dismissed, timed out, pushed out by a message) or when the
-page is hidden or left. Adding files instead ends the wait without deleting, as
+page is left (a page ended while hidden offers the document again next time). Adding files instead ends the wait without deleting, as
 before. Cancel export (`src/hooks/useExportRun.ts`) aborts the run's signal:
 the export worker building it is ended, nothing more is drawn or read, and late
 progress, status and files from it are dropped.

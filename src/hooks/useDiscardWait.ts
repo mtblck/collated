@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { Notice } from '../components/Chrome'
+import type { Notice } from '../components/notice'
 
 /**
  * Discard waits behind an Undo: the offer is hidden, and the saved document
  * is deleted only when the notice goes (dismissed, timed out or pushed out),
- * or when the page is left or hidden. Until then nothing saves, because the
+ * or when the page is left. Until then nothing saves, because the
  * offer is still there. Adding files instead ends the wait without deleting:
  * the new document replaces the saved one once it's saved (`end`).
  */
@@ -66,17 +66,13 @@ export const useDiscardWait = ({
     stop()
     drop(id)
   }, [drop, stop])
-  // Leaving, or hiding the page (it may never come back), while it waits: the discard stands.
+  // Leaving while it waits: the discard stands. Switching away keeps the Undo;
+  // if the page is ended meanwhile, the document is simply offered again.
   useEffect(() => {
     if (waiting === null) return
-    const hidden = () => {
-      if (document.visibilityState === 'hidden') commit()
-    }
     window.addEventListener('pagehide', commit)
-    document.addEventListener('visibilitychange', hidden)
     return () => {
       window.removeEventListener('pagehide', commit)
-      document.removeEventListener('visibilitychange', hidden)
     }
   }, [commit, waiting])
   return { discarding: waiting !== null, onDiscard, end }

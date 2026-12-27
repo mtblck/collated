@@ -100,12 +100,14 @@ describe('the export worker', () => {
     expect(FakeWorker.all).toHaveLength(2)
     // A late answer from the ended worker changes nothing; the next export uses the new one.
     FakeWorker.all[0]?.reply(done)
-    const next = exportPdf(doc)
+    const later = new AbortController()
+    const next = exportPdf(doc, undefined, { signal: later.signal })
     expect(FakeWorker.all).toHaveLength(2)
     FakeWorker.all[1]?.reply(done)
     await expect(next).resolves.toMatchObject({ fits: true })
-    cancel.abort() // that one is over: nothing happens
+    later.abort() // that one is over: its kept worker isn't ended
     expect(FakeWorker.all[1]?.terminated).toBe(false)
+    expect(FakeWorker.all).toHaveLength(2)
     // Cancelled before it starts: nothing is sent.
     await expect(exportPdf(doc, undefined, { signal: cancel.signal })).rejects.toBeInstanceOf(
       ExportCancelled,
