@@ -1018,6 +1018,21 @@ describe('App', () => {
       await new Promise((resolve) => setTimeout(resolve, 600))
       expect(screen.getAllByText(/too large for this browser/)).toHaveLength(1)
     })
+
+    it('keeps the next document after Start over, once one was too big', async () => {
+      const { backend, visit } = device(2)
+      const { user, upload } = visit()
+      await upload('a.jpg', 'b.jpg', 'c.jpg')
+      await screen.findByText(/too large for this browser to keep on this device/)
+      await user.click(screen.getByRole('button', { name: 'More' }))
+      await user.click(screen.getByRole('button', { name: 'Start over…', hidden: true }))
+      const dialog = screen.getByRole('dialog', { name: 'Start over?' })
+      await user.click(within(dialog).getByRole('button', { name: 'Start over' }))
+      await upload('d.jpg')
+      await waitFor(async () => {
+        expect((await backend.getDoc())?.history.present.pages).toHaveLength(1)
+      })
+    })
   })
 
   describe('blank pages (#68)', () => {

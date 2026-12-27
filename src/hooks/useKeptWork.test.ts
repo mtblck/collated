@@ -40,7 +40,7 @@ const setup = (work: WorkStore, keepWork = true) => {
   const notify = vi.fn()
   const hook = renderHook(
     ({ history, selectedId }: { history: History<DocState>; selectedId: string | null }) =>
-      useKeptWork({ work, keepWork, history, selectedId, notify }),
+      useKeptWork({ work, keepWork, history, keptSelection: selectedId, notify }),
     { initialProps: { history: historyOf(1), selectedId: null as string | null } },
   )
   return { ...hook, notify }
@@ -58,7 +58,13 @@ describe('useKeptWork', () => {
     const { work, answerPeek } = store({ savedAt: 1, pages: 3 })
     const { result, rerender } = setup(work)
     expect(result.current.offer).toBe('pending')
+    // The empty document this page starts with never overwrites the kept one.
     rerender({ history: historyOf(2), selectedId: null })
+    act(() => {
+      vi.advanceTimersByTime(1000)
+      window.dispatchEvent(new Event('pagehide'))
+    })
+    expect(work.save).not.toHaveBeenCalled()
     await answerPeek()
     expect(result.current.offer).toEqual({ savedAt: 1, pages: 3 })
     act(() => {
@@ -122,6 +128,20 @@ describe('useKeptWork', () => {
     expect(await result.current.saveNow()).toBe('too-big')
     expect(result.current.keeping()).toBe(false)
     expect(notify).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops a late answer once the offer is settled, and saves', async () => {
+    const { work, answerPeek } = store({ savedAt: 1, pages: 3 })
+    const { result } = setup(work)
+    act(() => {
+      result.current.setOffer(null)
+    })
+    await answerPeek()
+    expect(result.current.offer).toBeNull()
+    act(() => {
+      vi.advanceTimersByTime(400)
+    })
+    expect(work.save).toHaveBeenCalledTimes(1)
   })
 
   it('neither offers nor saves with Keep work off', () => {

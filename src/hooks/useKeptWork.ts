@@ -13,14 +13,14 @@ export const useKeptWork = ({
   work,
   keepWork,
   history,
-  selectedId,
+  keptSelection,
   notify,
 }: {
   work: WorkStore
   keepWork: boolean
   history: History<DocState>
-  /** The page selected when saved, selected again on restore. */
-  selectedId: string | null
+  /** The page selected when saved (the anchor, or the first selected), selected again on restore. */
+  keptSelection: string | null
   notify: (message: string) => void
 }) => {
   const [offer, setOffer] = useState<SavedSummary | null | 'pending'>(() =>
@@ -52,7 +52,7 @@ export const useKeptWork = ({
     const save = () => {
       if (!pending) return
       pending = false
-      void work.save(history, selectedId).then((result) => {
+      void work.save(history, keptSelection).then((result) => {
         if (result !== 'too-big' || tooBig.current) return
         tooBig.current = true
         notify(
@@ -71,7 +71,7 @@ export const useKeptWork = ({
       document.removeEventListener('visibilitychange', onHide)
       window.removeEventListener('pagehide', save)
     }
-  }, [work, history, selectedId, notify, saving])
+  }, [work, history, keptSelection, notify, saving])
 
   /** Whether this document is being kept: saving, and it fits. Read at the time. */
   const keeping = useCallback(() => saving && !tooBig.current, [saving])
@@ -81,14 +81,14 @@ export const useKeptWork = ({
    */
   const saveNow = useCallback(async (): Promise<SaveResult | null> => {
     if (!saving || tooBig.current) return null
-    const result = await work.save(history, selectedId)
+    const result = await work.save(history, keptSelection)
     if (result === 'too-big') tooBig.current = true
     return result
-  }, [history, saving, selectedId, work])
+  }, [history, saving, keptSelection, work])
   /** A new document, or the setting turned again: it may fit, so try again. */
   const retry = useCallback(() => {
     tooBig.current = false
   }, [])
 
-  return { offer, setOffer, saving, keeping, saveNow, retry }
+  return { offer, setOffer, keeping, saveNow, retry }
 }

@@ -388,7 +388,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     keepWork,
     history,
     // One page is enough to select again on restore.
-    selectedId: selection.anchor ?? selection.ids[0] ?? null,
+    keptSelection: selection.anchor ?? selection.ids[0] ?? null,
     notify,
   })
   const {
