@@ -55,7 +55,7 @@ it (ADR 0031).
 
 ### Changed
 
-- The home page now says it keeps only counts of visits, not daily totals, as Vercel's page views are counted one by one (#273).
+- The home page and the task pages now say Collated keeps only counts of visits, not daily totals, as Vercel's page views are counted one by one (#273).
 - On a phone, each task page’s button is on the first screen, above the strip that says nothing is uploaded (#269).
 - Tapping a page is quicker in long documents (about three times faster at 200 pages on a phone), and the app has less code to start up: the page editors and the scan camera load ahead, in the background, once they could be needed (#263).
 - The docs, tool pages and the page-not-found page have the home page's header: the privacy note, Docs, Source and the light and dark switch, in the same places (#195).
