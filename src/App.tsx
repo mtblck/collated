@@ -100,6 +100,7 @@ import { useDocument } from './state/useDocument'
 import { useDigitalId } from './hooks/useDigitalId'
 import { useFormFill } from './hooks/useFormFill'
 import { useAutoTools } from './hooks/useAutoTools'
+import type { PageActions } from './components/pageActions'
 import { useExport } from './hooks/useExport'
 import type { DocState } from './core/model'
 
@@ -1103,17 +1104,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     onFilled: onFormFilled,
   })
 
-  const inspectorActions = useMemo<InspectorActions | null>(() => {
+  /** What any one selected page can do, whatever kind it is: the inspectors build on it. */
+  const pageActions = useMemo<PageActions | null>(() => {
     if (!selected) return null
     const id = selected.id
     return {
-      onTransform: (patch, gesture) => {
-        act({ type: 'transformPage', id, patch }, gesture)
-      },
-      onGestureEnd: endGesture,
-      onRotate: (by) => {
-        act({ type: 'rotatePage', id, by })
-      },
       onMove: (by) => {
         act({ type: 'movePage', from: selectedIndex, to: selectedIndex + by })
         announce(`Moved to position ${selectedIndex + by + 1} of ${pages.length}.`)
@@ -1123,15 +1118,36 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         act({ type: 'duplicatePage', id, newId })
         selectOnly(newId)
       },
+      onRemove: () => {
+        onRemove(id)
+      },
+      onSection: (title) => {
+        act({ type: 'setSection', id, title }, `section:${id}`)
+      },
+      onMarks: (marks, added) => {
+        act({ type: 'setMarks', id, marks, assets: added })
+      },
+      onGestureEnd: endGesture,
+    }
+  }, [act, announce, deps, endGesture, onRemove, pages.length, selectOnly, selected, selectedIndex])
+
+  const inspectorActions = useMemo<InspectorActions | null>(() => {
+    if (!selected || !pageActions) return null
+    const id = selected.id
+    return {
+      ...pageActions,
+      onTransform: (patch, gesture) => {
+        act({ type: 'transformPage', id, patch }, gesture)
+      },
+      onRotate: (by) => {
+        act({ type: 'rotatePage', id, by })
+      },
       onReset: () => {
         act({ type: 'resetPage', id })
       },
       onApplyToAll: () => {
         act({ type: 'applyToAll', id })
         setStatus(`Applied this page’s rotation, scale and filter to all ${pages.length} pages.`)
-      },
-      onRemove: () => {
-        onRemove(id)
       },
       onAutoStraighten: (scope) => {
         void autoStraighten(scope === 'all' ? pages.map((p) => p.id) : [id])
@@ -1140,30 +1156,20 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       onAutoCropAll: () => {
         void autoCropAll()
       },
-      onSection: (title) => {
-        act({ type: 'setSection', id, title }, `section:${id}`)
-      },
-      onMarks: (marks, added) => {
-        act({ type: 'setMarks', id, marks, assets: added })
-      },
       onFillForm: () => {
         if (selectedAsset) openForm(selectedAsset)
       },
     }
   }, [
     act,
-    announce,
     autoCropAll,
     autoStraighten,
     deps,
-    endGesture,
-    onRemove,
     openForm,
+    pageActions,
     pages,
-    selectOnly,
     selected,
     selectedAsset,
-    selectedIndex,
   ])
 
   const groupActions = useMemo<GroupActions | null>(() => {
@@ -1254,24 +1260,16 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   ])
 
   const sheetActions = useMemo<SheetActions | null>(() => {
-    if (!selected?.sheet) return null
+    if (!selected?.sheet || !pageActions) return null
     const id = selected.id
     const { slots } = selected.sheet
     return {
+      ...pageActions,
       onKind: (kind: SheetKind) => {
         act({ type: 'setSheetKind', id, kind })
       },
       onRotate: (by) => {
         act({ type: 'rotatePage', id, by })
-      },
-      onMove: (by) => {
-        act({ type: 'movePage', from: selectedIndex, to: selectedIndex + by })
-        announce(`Moved to position ${selectedIndex + by + 1} of ${pages.length}.`)
-      },
-      onDuplicate: () => {
-        const newId = deps.newId()
-        act({ type: 'duplicatePage', id, newId })
-        selectOnly(newId)
       },
       onSplit: () => {
         const newIds = slots.map(() => deps.newId())
@@ -1281,58 +1279,19 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         requestFocus(newIds[0] ?? null, true)
         announce(`Split page ${selectedIndex + 1} into ${plural(newIds.length, 'page')}.`)
       },
-      onRemove: () => {
-        onRemove(id)
-      },
-      onSection: (title) => {
-        act({ type: 'setSection', id, title }, `section:${id}`)
-      },
-      onMarks: (marks, added) => {
-        act({ type: 'setMarks', id, marks, assets: added })
-      },
-      onGestureEnd: endGesture,
     }
-  }, [
-    act,
-    announce,
-    deps,
-    endGesture,
-    onRemove,
-    pages.length,
-    requestFocus,
-    selectOnly,
-    selected,
-    selectedIndex,
-  ])
+  }, [act, announce, deps, pageActions, requestFocus, selected, selectedIndex])
 
   const blankActions = useMemo<BlankActions | null>(() => {
-    if (!selected?.blank) return null
+    if (!selected?.blank || !pageActions) return null
     const id = selected.id
     return {
+      ...pageActions,
       onLandscape: (landscape) => {
         act({ type: 'transformPage', id, patch: { turns: landscape ? 1 : 0 } })
       },
-      onMove: (by) => {
-        act({ type: 'movePage', from: selectedIndex, to: selectedIndex + by })
-        announce(`Moved to position ${selectedIndex + by + 1} of ${pages.length}.`)
-      },
-      onDuplicate: () => {
-        const newId = deps.newId()
-        act({ type: 'duplicatePage', id, newId })
-        selectOnly(newId)
-      },
-      onRemove: () => {
-        onRemove(id)
-      },
-      onSection: (title) => {
-        act({ type: 'setSection', id, title }, `section:${id}`)
-      },
-      onMarks: (marks, added) => {
-        act({ type: 'setMarks', id, marks, assets: added })
-      },
-      onGestureEnd: endGesture,
     }
-  }, [act, announce, deps, endGesture, onRemove, pages.length, selectOnly, selected, selectedIndex])
+  }, [act, pageActions, selected])
 
   /**
    * Where Insert blank page (#80) puts it: after the selected page (the last

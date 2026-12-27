@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { layoutPage, singleSheet, visiblePart } from '../core/geometry'
 import { marginFacts, marginMarks, usesFoot } from '../core/margins'
 import { watermarkMark } from '../core/watermark'
-import type { Asset, Filter, FitMode, Mark, Page, PageTransform, Settings } from '../core/model'
+import type { Asset, Filter, FitMode, Page, PageTransform, Settings } from '../core/model'
 import type { Quad } from '../core/perspective'
 import { ANGLE_LIMIT, SCALE_MAX, SCALE_MIN, isVector } from '../core/model'
 import { formatBytes, formatLength } from '../core/units'
@@ -28,6 +28,7 @@ import { detailImage } from '../lib/detailImage'
 import { PagePreview } from './PagePreview'
 import { SectionField } from './SectionField'
 import { pageNumber } from './format'
+import type { PageActions } from './pageActions'
 
 /** Below this a scan starts to look soft on paper. */
 const LOW_DPI = 150
@@ -44,23 +45,15 @@ const FITS: readonly { value: FitMode; label: string }[] = [
   { value: 'cover', label: 'Fill' },
 ]
 
-export interface InspectorActions {
+export interface InspectorActions extends PageActions {
   onTransform: (patch: Partial<PageTransform>, gesture?: string) => void
-  onGestureEnd: () => void
   onRotate: (by: -1 | 1) => void
-  onMove: (by: -1 | 1) => void
-  onDuplicate: () => void
   onReset: () => void
   onApplyToAll: () => void
-  onRemove: () => void
   onAutoStraighten: (scope: 'page' | 'all') => void
   /** The paper's corners in this page's photo, if there's a clear sheet. */
   onFindPaper: () => Promise<Quad | null>
   onAutoCropAll: () => void
-  /** Names the section that starts at this page; blank removes it. */
-  onSection: (title: string) => void
-  /** Puts these signatures on the page (#111), with any pictures new to the document. */
-  onMarks: (marks: Mark[], added: Asset[]) => void
   /** Opens Fill in the form for this page's PDF (#216). */
   onFillForm: () => void
 }

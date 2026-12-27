@@ -3,12 +3,13 @@ import { layoutSheet } from '../core/geometry'
 import { marginFacts, marginMarks } from '../core/margins'
 import { placedMarks } from '../core/marks'
 import { SignSection } from './SignSection'
-import type { Asset, Mark, Page, Settings } from '../core/model'
+import type { Asset, Page, Settings } from '../core/model'
 import { Button, IconButton, Segmented } from './controls'
 import { ArrowLeftIcon, ArrowRightIcon, CopyIcon, TrashIcon } from './Icons'
 import { PagePreview } from './PagePreview'
 import { BLANK_NAME, pageNumber } from './format'
 import { SectionField } from './SectionField'
+import type { PageActions } from './pageActions'
 
 type Turn = 'portrait' | 'landscape'
 
@@ -17,16 +18,8 @@ const TURNS: readonly { value: Turn; label: string }[] = [
   { value: 'landscape', label: 'Landscape' },
 ]
 
-export interface BlankActions {
+export interface BlankActions extends PageActions {
   onLandscape: (landscape: boolean) => void
-  onMove: (by: -1 | 1) => void
-  onDuplicate: () => void
-  onRemove: () => void
-  /** Names the section that starts at this page; blank removes it. */
-  onSection: (title: string) => void
-  /** Puts these signatures on the page (#111), with any pictures new to the document. */
-  onMarks: (marks: Mark[], added: Asset[]) => void
-  onGestureEnd: () => void
 }
 
 /**
