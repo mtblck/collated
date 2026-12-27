@@ -816,10 +816,13 @@ export const MarkEditor = ({
                         aria-pressed={isSelected}
                         className={cx(
                           // Small marks (a tick) still get a finger-sized target.
-                          'absolute top-1/2 left-1/2 h-full min-h-6 w-full min-w-6 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-sm',
+                          'absolute top-1/2 left-1/2 h-full min-h-6 w-full min-w-6 -translate-x-1/2 -translate-y-1/2 cursor-move rounded-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+                          // The page is light in both themes, and the dark theme's accent is
+                          // too: a dark band in the offset gap keeps the ring visible on it.
+                          'focus-visible:shadow-[0_0_0_2px_rgb(28_25_23)]',
                           isSelected
-                            ? 'outline-2 outline-offset-2 outline-accent'
-                            : 'outline-1 outline-accent/50 outline-dashed',
+                            ? 'shadow-[0_0_0_2px_rgb(28_25_23)] outline-2 outline-offset-2 outline-accent'
+                            : 'outline-1 outline-accent/50 outline-dashed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid',
                         )}
                         onFocus={() => {
                           setSelected(mark.id)
@@ -891,8 +894,9 @@ export const MarkEditor = ({
 
             {current?.kind === 'text' && (
               <div>
-                <label htmlFor={`${id}-text`} className="sr-only">
-                  {`${nameOf(current.id)}: what it says`}
+                <label htmlFor={`${id}-text`} className="mb-1 block text-xs text-ink-muted">
+                  <span className="sr-only">{`${nameOf(current.id)}: `}</span>
+                  What it says
                 </label>
                 <textarea
                   ref={textBox}
@@ -905,7 +909,7 @@ export const MarkEditor = ({
                   aria-invalid={problems.length > 0}
                   aria-describedby={problems.length ? `${id}-problem` : undefined}
                   // 16px, or iOS zooms the page in when it's focused.
-                  className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
+                  className="block min-h-11 w-full resize-none rounded-lg border border-control bg-paper px-3 py-2 text-base"
                   onChange={(event) => {
                     const text = event.target.value
                     update(current.id, (m) => ({ ...m, text }), false)
@@ -927,7 +931,7 @@ export const MarkEditor = ({
                   placeholder={current.kind === 'note' ? 'Type your note' : 'Why it matters'}
                   value={current.text}
                   // 16px, or iOS zooms the page in when it's focused.
-                  className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
+                  className="block min-h-11 w-full resize-none rounded-lg border border-control bg-paper px-3 py-2 text-base"
                   onChange={(event) => {
                     const text = event.target.value
                     update(current.id, (m) => ({ ...m, text }), false)
@@ -944,7 +948,7 @@ export const MarkEditor = ({
                     </label>
                     <select
                       id={`${id}-label-words`}
-                      className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                      className="block min-h-11 w-full rounded-lg border border-control bg-paper px-3 py-2 text-base"
                       value={
                         ownWords === current.id || !isLabelWord(current.text) ? OWN : current.text
                       }
@@ -1002,7 +1006,7 @@ export const MarkEditor = ({
                       aria-invalid={problems.length > 0}
                       aria-describedby={problems.length ? `${id}-problem` : undefined}
                       // 16px, or iOS zooms the page in when it's focused.
-                      className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                      className="block min-h-11 w-full rounded-lg border border-control bg-paper px-3 py-2 text-base"
                       onChange={(event) => {
                         const text = event.target.value
                         update(current.id, (m) => ({ ...m, text }), false)
@@ -1024,7 +1028,7 @@ export const MarkEditor = ({
                     </label>
                     <select
                       id={`${id}-field-kind`}
-                      className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                      className="block min-h-11 w-full rounded-lg border border-control bg-paper px-3 py-2 text-base"
                       value={current.field}
                       onChange={(event) => {
                         const kind = event.target.value as FieldKind
@@ -1062,7 +1066,7 @@ export const MarkEditor = ({
                       autoComplete="off"
                       aria-describedby={`${id}-field-label-hint`}
                       // 16px, or iOS zooms the page in when it's focused.
-                      className="border-line block min-h-11 w-full rounded-lg border bg-paper px-3 py-2 text-base"
+                      className="block min-h-11 w-full rounded-lg border border-control bg-paper px-3 py-2 text-base"
                       onChange={(event) => {
                         const label = event.target.value
                         update(current.id, (m) => ({ ...m, label }), false)
@@ -1096,7 +1100,7 @@ export const MarkEditor = ({
                         data-field-options
                         rows={2}
                         value={optionsText[current.id] ?? current.options.join('\n')}
-                        className="border-line block w-full resize-none rounded-lg border bg-paper px-3 py-2 text-base"
+                        className="block min-h-11 w-full resize-none rounded-lg border border-control bg-paper px-3 py-2 text-base"
                         onChange={(event) => {
                           const text = event.target.value
                           setOptionsText((all) => ({ ...all, [current.id]: text }))

@@ -20,7 +20,7 @@ import { describePlan, type Plan, type SplitMode, type SplitOptions } from '../c
 import { formatBytes } from '../core/units'
 import { WATERMARK_OPACITY_MIN, unsupportedCharacters } from '../core/watermark'
 import { SignWithId, type SigningProps } from './SignWithId'
-import { Button } from './controls'
+import { Button, checkBox, checkRow } from './controls'
 import { cx } from './cx'
 import type { ExportState } from './DocumentBar'
 import { ArrowRightIcon, DownloadIcon, LockIcon } from './Icons'
@@ -651,10 +651,10 @@ export const ExportOptions = ({
 
             {!paged && (
               <div className="mt-5 border-t border-rule pt-4">
-                <label className="flex items-start gap-2 text-sm">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)]"
+                    className={checkBox}
                     checked={settings.ocr}
                     aria-describedby={`${id}-ocr-hint`}
                     onChange={(event) => {
@@ -663,14 +663,17 @@ export const ExportOptions = ({
                   />
                   Make text searchable (OCR)
                 </label>
-                <p id={`${id}-ocr-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-ocr-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   Recognised on this device — nothing is uploaded. The text is added to the PDF
                   invisibly, so anyone with the file can search and copy it. The first time, it
                   downloads about {Math.round(1 + ocrLanguageInfo(settings.ocrLanguage).mb)} MB;
                   then a few seconds per page.
                 </p>
                 {settings.ocr && (
-                  <div className="mt-3 ml-6">
+                  <div className="mt-3 ml-6 pointer-coarse:ml-7">
                     <label htmlFor={`${id}-ocrlang`} className="label mb-2 block text-ink-faint">
                       Language of the text
                     </label>
@@ -697,10 +700,10 @@ export const ExportOptions = ({
             {!text && (
               <>
                 <div className="mt-4">
-                  <label className="flex items-center gap-2 text-sm">
+                  <label className={checkRow}>
                     <input
                       type="checkbox"
-                      className="accent-[var(--c-ink)]"
+                      className={checkBox}
                       checked={settings.pageNumbers.show}
                       onChange={(event) => {
                         onSettings({
@@ -793,10 +796,10 @@ export const ExportOptions = ({
 
             {!paged && (
               <div className="mt-4">
-                <label className="flex items-start gap-2 text-sm">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)]"
+                    className={checkBox}
                     checked={settings.bookmarkFiles}
                     aria-describedby={`${id}-bookmarks-hint`}
                     onChange={(event) => {
@@ -805,7 +808,10 @@ export const ExportOptions = ({
                   />
                   Bookmark each imported file
                 </label>
-                <p id={`${id}-bookmarks-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-bookmarks-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   Named after the file, at its first page. Sections you name in a page’s settings
                   are always bookmarked
                   {splitting ? ', and each file opens under the section it starts in' : ''}.
@@ -815,10 +821,10 @@ export const ExportOptions = ({
 
             {!text && (
               <div className="mt-4">
-                <label className="flex items-center gap-2 text-sm">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="accent-[var(--c-ink)]"
+                    className={checkBox}
                     checked={watermark.show}
                     onChange={(event) => {
                       setWatermark({ show: event.target.checked })
@@ -1000,10 +1006,10 @@ export const ExportOptions = ({
                       </p>
                     </fieldset>
                     <div>
-                      <label className="flex items-start gap-2 text-sm">
+                      <label className={checkRow}>
                         <input
                           type="checkbox"
-                          className="mt-0.5 accent-[var(--c-ink)]"
+                          className={checkBox}
                           checked={watermark.flatten}
                           aria-describedby={`${id}-wm-flatten-hint`}
                           onChange={(event) => {
@@ -1012,7 +1018,10 @@ export const ExportOptions = ({
                         />
                         Burn into image pages
                       </label>
-                      <p id={`${id}-wm-flatten-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                      <p
+                        id={`${id}-wm-flatten-hint`}
+                        className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                      >
                         Each photo or scan page becomes one picture with the watermark in it, so it
                         can’t be lifted off. Larger files; PDF pages keep it as text.
                       </p>
@@ -1024,10 +1033,10 @@ export const ExportOptions = ({
 
             {!paged && hasForm && (
               <div className="mt-5 border-t border-rule pt-4">
-                <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5"
+                    className={checkBox}
                     checked={keepForm}
                     aria-describedby={`${id}-keep-form-hint`}
                     data-keep-form
@@ -1037,7 +1046,10 @@ export const ExportOptions = ({
                   />
                   Keep the form fillable
                 </label>
-                <p id={`${id}-keep-form-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-keep-form-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   {keepForm
                     ? keepFormNote
                     : 'Off: your answers are printed onto the pages, and the form can’t be changed.'}
@@ -1047,10 +1059,10 @@ export const ExportOptions = ({
 
             {!paged && hasComments && (
               <div className="mt-5 border-t border-rule pt-4">
-                <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5"
+                    className={checkBox}
                     checked={keepComments}
                     aria-describedby={`${id}-keep-comments-hint`}
                     data-keep-comments
@@ -1060,7 +1072,10 @@ export const ExportOptions = ({
                   />
                   Keep comments
                 </label>
-                <p id={`${id}-keep-comments-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-keep-comments-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   {keepComments
                     ? keepCommentsNote
                     : 'Off: comments in your PDFs are drawn onto the pages as they show, and what they say is left out.'}
@@ -1070,11 +1085,10 @@ export const ExportOptions = ({
 
             {!paged && (
               <div className="mt-5 border-t border-rule pt-4">
-                {/* The row is the target: 44px tall on touch screens. */}
-                <label className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center">
+                <label className={checkRow}>
                   <input
                     type="checkbox"
-                    className="mt-0.5 accent-[var(--c-ink)] pointer-coarse:mt-0 pointer-coarse:size-5"
+                    className={checkBox}
                     checked={archive}
                     aria-describedby={`${id}-pdfa-hint`}
                     onChange={(event) => {
@@ -1083,7 +1097,10 @@ export const ExportOptions = ({
                   />
                   PDF/A, for archiving
                 </label>
-                <p id={`${id}-pdfa-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-pdfa-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   The kind courts, governments and records offices ask for (PDF/A-2b): fonts and
                   colours are kept in the file, so it opens the same for decades. PDF pages you
                   added become pictures of themselves
