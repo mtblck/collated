@@ -10,7 +10,8 @@ import {
   type WidgetData,
 } from '../core/formFields'
 import { unsupportedCharacters } from '../core/watermark'
-import { loadPdfJs, pdfThumbs } from './importPdf'
+import { withPdf } from '../lib/pdfjs'
+import { pdfThumbs } from './importPdf'
 
 /**
  * Reading and filling a PDF's own form (#216, ADR 0049) with pdf.js, on this
@@ -70,24 +71,9 @@ export const filledBytes = async (
   return saved
 }
 
-const open = async (bytes: Uint8Array) => {
-  const pdfjs = await loadPdfJs()
-  // pdf.js transfers (detaches) the buffer it's given, so hand it a copy.
-  return pdfjs.getDocument({
-    data: bytes.slice(),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-}
-
 /** A PDF's form fields; none for a PDF without a form. */
 export const readForm = async (bytes: Uint8Array): Promise<FormField[]> => {
-  const task = await open(bytes)
-  try {
-    return await fieldsOf(await task.promise)
-  } finally {
-    void task.destroy()
-  }
+  return withPdf(bytes, fieldsOf)
 }
 
 /**
@@ -99,13 +85,6 @@ export const fillForm = async (
   answers: Answers,
   pageIndexes: readonly number[],
 ): Promise<{ bytes: Uint8Array; thumbs: Blob[] }> => {
-  const task = await open(bytes)
-  let filled: Uint8Array
-  try {
-    const pdf = await task.promise
-    filled = await filledBytes(pdf, await fieldsOf(pdf), answers)
-  } finally {
-    void task.destroy()
-  }
+  const filled = await withPdf(bytes, async (pdf) => filledBytes(pdf, await fieldsOf(pdf), answers))
   return { bytes: filled, thumbs: await pdfThumbs(filled, pageIndexes) }
 }

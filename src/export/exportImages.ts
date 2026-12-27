@@ -1,4 +1,5 @@
 import type { Zippable } from 'fflate'
+import { withPdf } from '../lib/pdfjs'
 import { IMAGE_TYPES, pagePixels, type ImageFormat } from '../core/imageExport'
 import { MAX_CANVAS_PIXELS } from '../core/limits'
 import { ZIP_TIME } from '../core/zipTime'
@@ -23,15 +24,7 @@ export const pdfToImages = async (
   options: ImageOptions,
   onProgress?: (done: number, total: number) => void,
 ): Promise<Blob[]> => {
-  const { loadPdfJs } = await import('../import/importPdf')
-  const pdfjs = await loadPdfJs()
-  const task = pdfjs.getDocument({
-    data: new Uint8Array(await pdf.arrayBuffer()),
-    verbosity: pdfjs.VerbosityLevel.ERRORS,
-    useSystemFonts: true,
-  })
-  const doc = await task.promise
-  try {
+  return withPdf(pdf, async (doc) => {
     const images: Blob[] = []
     for (let n = 1; n <= doc.numPages; n += 1) {
       onProgress?.(n - 1, doc.numPages)
@@ -55,9 +48,7 @@ export const pdfToImages = async (
     }
     onProgress?.(doc.numPages, doc.numPages)
     return images
-  } finally {
-    void task.destroy()
-  }
+  })
 }
 
 /** Several images in one ZIP, stored: JPEG and PNG are compressed already. */
