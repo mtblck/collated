@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { PASSWORD_MAX_BYTES } from './core/limits'
 import type { Asset, Settings, SheetKind, Slot } from './core/model'
 import { SHEET_CAPACITY, picturesOf, sizeModel } from './core/model'
-import { markupFilename, timeLabel } from './core/filename'
+import { timeLabel } from './core/filename'
 import { imagesWord, DOCUMENT_WORDS, isDocumentFormat } from './core/imageExport'
 import { compressionFor, estimateBytes } from './core/compression'
 import type { Skew } from './core/deskew'
@@ -74,34 +74,16 @@ import { DEFAULT_TRANSFORM } from './core/model'
 import { DEFAULT_SPLIT, pagesUsed, planExport, type SplitOptions } from './core/split'
 import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages'
 import { pdfToExcel, pdfToText, pdfToWord } from './export/lazyDocuments'
-import { download as saveFile, exportPdf, markUpPdf, prepareExport } from './export/exportPdf'
+import { download as saveFile, exportPdf, prepareExport } from './export/exportPdf'
 import { trackAll, trackOnce } from './lib/track'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
 import { clearInbox, listenForIncoming, type Incoming } from './lib/incoming'
 import { sentLog } from './lib/sentLog'
 import { SentDialog } from './components/SentReport'
-import { LeakCheck } from './components/LeakCheck'
-import { HiddenData } from './components/HiddenData'
-import { SignatureCheck } from './components/SignatureCheck'
-import {
-  PdfCompare,
-  type ComparePictures,
-  type DrawOverlay,
-  type DrawPage,
-  type ReadWords,
-  type SaveMarkup,
-} from './components/PdfCompare'
+import { ReportDialogs } from './components/ReportDialogs'
 import { FormFill } from './components/FormFill'
 import type { Answers, FormField } from './core/formFields'
-import {
-  hiddenFiles,
-  signatureFiles,
-  useFileReport,
-  useHiddenData,
-  type HiddenFile,
-  type InspectPdf,
-} from './hooks/useHiddenData'
-import { leakTargets, useLeakCheck, type CheckLeaks } from './hooks/useLeakCheck'
+import { useReports, type Report } from './hooks/useReports'
 import { assetStore } from './import/assetStore'
 import { ImportError, importFile, type ImportOptions, type Imported } from './import/importFile'
 import {
@@ -390,7 +372,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
    */
   const toolNext = useRef<string | null>(null)
   /** A task page's report, opened once its pages are in (#209, #210, #220). */
-  const reportNext = useRef<'leaks' | 'hidden' | 'signatures' | 'compare' | null>(null)
+  const reportNext = useRef<Report | null>(null)
   /**
    * Last visit's document, offered until it's restored or discarded; `pending`
    * until we've looked. Nothing is saved meanwhile, so the empty document
@@ -1612,83 +1594,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     button.focus({ preventScroll: true })
   }, [pages])
 
-  // The check for hidden text (#209): opened from the More menu, or by its
-  // task page once the pages are in.
-  const [leakOpen, setLeakOpen] = useState(false)
-  const checkLeaks = useCallback<CheckLeaks>(async (bytesId, pdfPages, onPage) => {
-    const { checkPdfLeaks } = await import('./import/leakCheck')
-    return checkPdfLeaks(assetStore.get(bytesId), pdfPages, onPage)
-  }, [])
-  const leaks = useLeakCheck(checkLeaks)
-  const startLeaks = leaks.start
-  const checkPages = useCallback(() => {
-    startLeaks(leakTargets(pages, assets))
-  }, [assets, pages, startLeaks])
-  const showLeaks = useCallback(() => {
-    checkPages()
-    setLeakOpen(true)
-  }, [checkPages])
-  // What the files carry besides what shows (#210): from the More menu, or
-  // the remove-metadata task page.
-  const [hiddenOpen, setHiddenOpen] = useState(false)
-  const inspectPdf = useCallback<InspectPdf>(async (bytesId) => {
-    const { inspectPdf: inspect } = await import('./import/hiddenData')
-    return inspect(assetStore.get(bytesId))
-  }, [])
-  const bytesOf = useCallback((bytesId: string) => assetStore.get(bytesId), [])
-  const hidden = useHiddenData(inspectPdf, bytesOf)
-  const startHidden = hidden.start
-  const showHidden = useCallback(() => {
-    startHidden(hiddenFiles(pages, assets))
-    setHiddenOpen(true)
-  }, [assets, pages, startHidden])
-  // Who signed the PDFs, and whether they changed since (#220): from the
-  // More menu, or the check-signatures task page.
-  const [signaturesOpen, setSignaturesOpen] = useState(false)
-  const readSignatures = useCallback(async (file: HiddenFile) => {
-    // An unlocked copy isn't the file that was signed (the dialog says so).
-    if (file.format !== 'pdf' || file.converted || file.unlocked) return []
-    const { checkPdfSignatures } = await import('./import/pdfSignatures')
-    return checkPdfSignatures(assetStore.get(file.bytesId))
-  }, [])
-  const signatures = useFileReport(readSignatures)
-  const startSignatures = signatures.start
-  const showSignatures = useCallback(() => {
-    startSignatures(signatureFiles(pages, assets))
-    setSignaturesOpen(true)
-  }, [assets, pages, startSignatures])
-  // Two versions of a document, word by word (#217): from the More menu, or
-  // the compare-pdf task page.
-  const [compareOpen, setCompareOpen] = useState(false)
-  const readWords = useCallback<ReadWords>(async (bytesId) => {
-    const { readPdfWords } = await import('./import/pdfCompare')
-    return readPdfWords(assetStore.get(bytesId))
-  }, [])
-  const drawComparePage = useCallback<DrawPage>(async (bytesId, page) => {
-    const { drawPdfPage } = await import('./import/pdfCompare')
-    return drawPdfPage(assetStore.get(bytesId), page, 1200)
-  }, [])
-  const comparePictures = useCallback<ComparePictures>(async (older, newer, onPage) => {
-    const { comparePdfPictures } = await import('./import/pdfCompare')
-    return comparePdfPictures(assetStore.get(older), assetStore.get(newer), onPage)
-  }, [])
-  const drawOverlay = useCallback<DrawOverlay>(async (older, newer, page) => {
-    const { drawPictureOverlay } = await import('./import/pdfCompare')
-    return drawPictureOverlay(assetStore.get(older), assetStore.get(newer), page)
-  }, [])
-  const saveMarkup = useCallback<SaveMarkup>(
-    async (bytesId, notes, name) => {
-      const file = await markUpPdf(assetStore.get(bytesId), notes)
-      deps.download(
-        new Blob([file as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
-        markupFilename(name),
-      )
-    },
-    [deps],
-  )
-  const showCompare = useCallback(() => {
-    setCompareOpen(true)
-  }, [])
+  const reports = useReports({ pages, assets, download: deps.download })
+  const { showLeaks, showHidden, showSignatures, showCompare } = reports
+  // A task page's report (#209, #210, #217, #220) opens once its pages are in.
   useEffect(() => {
     const report = reportNext.current
     if (!report || pages.length === 0) return
@@ -1794,43 +1702,11 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
         onApply={fillForm}
         onClose={closeForm}
       />
-      <HiddenData
-        open={hiddenOpen}
-        onClose={() => {
-          setHiddenOpen(false)
-        }}
-        state={hidden.state}
-        files={hiddenFiles(pages, assets)}
-      />
-      <SignatureCheck
-        open={signaturesOpen}
-        onClose={() => {
-          setSignaturesOpen(false)
-        }}
-        state={signatures.state}
-        files={signatureFiles(pages, assets)}
-      />
-      <PdfCompare
-        open={compareOpen}
-        onClose={() => {
-          setCompareOpen(false)
-        }}
-        files={signatureFiles(pages, assets)}
-        readWords={readWords}
-        drawPage={drawComparePage}
-        comparePictures={comparePictures}
-        drawOverlay={drawOverlay}
-        onSaveMarkup={saveMarkup}
+      <ReportDialogs
+        reports={reports}
+        pages={pages}
+        assets={assets}
         onAddFiles={chooseFiles}
-      />
-      <LeakCheck
-        open={leakOpen}
-        onClose={() => {
-          setLeakOpen(false)
-        }}
-        onCheck={checkPages}
-        state={leaks.state}
-        targets={leakTargets(pages, assets)}
         onBlackOut={(patches) => {
           act({ type: 'transformPages', patches })
         }}
