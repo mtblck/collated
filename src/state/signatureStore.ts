@@ -30,16 +30,21 @@ export const SIGNATURES_KEPT = 12
 
 const newestFirst = (all: SavedSignature[]) => all.toSorted((a, b) => b.savedAt - a.savedAt)
 
+/** Which saved signatures go when `adding` is saved: the oldest past the cap. Both stores use it. */
+export const droppedBy = (kept: readonly SavedSignature[], adding: SavedSignature): string[] =>
+  newestFirst([...kept.filter((s) => s.id !== adding.id), adding])
+    .slice(SIGNATURES_KEPT)
+    .map((s) => s.id)
+
 /** For tests (and browsers without IndexedDB, where nothing outlives the page). */
 export const memorySignatures = (): SignatureStore => {
   const kept = new Map<string, SavedSignature>()
   return {
     list: () => Promise.resolve(newestFirst([...kept.values()])),
     save: (signature) => {
+      const gone = droppedBy([...kept.values()], signature)
       kept.set(signature.id, signature)
-      for (const old of newestFirst([...kept.values()]).slice(SIGNATURES_KEPT)) {
-        kept.delete(old.id)
-      }
+      for (const id of gone) kept.delete(id)
       return Promise.resolve()
     },
     remove: (id) => {
@@ -112,12 +117,12 @@ export const idbSignatures = (idb: IDBFactory): SignatureStore => {
   return {
     list,
     save: async (signature) => {
-      const old = (await list()).slice(SIGNATURES_KEPT - 1)
+      const gone = droppedBy(await list(), signature)
       const tx = (await db()).transaction(STORE, 'readwrite')
       const end = finished(tx)
       const store = tx.objectStore(STORE)
       store.put(signature)
-      for (const { id } of old) if (id !== signature.id) store.delete(id)
+      for (const id of gone) store.delete(id)
       await end
     },
     remove: async (id) => {
