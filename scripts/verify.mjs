@@ -5607,15 +5607,19 @@ for (const [label, viewport] of [
     await settled(p)
     await allTouchable(p, `export options, ${at}`)
     // And every option further down, a screenful at a time (the checkbox rows, #121 audit).
-    const scroller = p
-      .locator('[role=dialog] .overflow-y-auto, dialog[open] .overflow-y-auto')
-      .last()
-    const steps = await scroller.evaluate((el) => Math.ceil(el.scrollHeight / el.clientHeight))
-    for (let step = 1; step < steps; step++) {
-      await scroller.evaluate((el, n) => {
-        el.scrollTo(0, n * el.clientHeight * 0.9)
-      }, step)
-      await allTouchable(p, `export options, screen ${String(step + 1)} of ${String(steps)}, ${at}`)
+    const scroller = p.getByRole('dialog', { name: 'Export options' }).locator('.overflow-y-auto')
+    check(
+      await scroller.evaluate((el) => el.clientHeight > 0),
+      `the export options have a scrolling list, ${at}`,
+    )
+    for (let screen = 2; screen < 20; screen++) {
+      const more = await scroller.evaluate((el) => {
+        if (el.scrollTop + el.clientHeight >= el.scrollHeight - 1) return false
+        el.scrollBy(0, el.clientHeight * 0.9)
+        return true
+      })
+      if (!more) break
+      await allTouchable(p, `export options, screen ${String(screen)}, ${at}`)
     }
     if (viewport.width === 375) {
       await p.screenshot({ path: join(shots, 'touch-export-phone.png') })
@@ -8874,15 +8878,24 @@ for (const [width, height, touch, least] of [
   await p.getByRole('button', { name: 'Page 1: doc-photo.jpg' }).click()
   const panel = p.locator('aside[aria-label="Selected page"]')
   const filter = panel.getByRole('group', { name: 'Filter' })
+  // The system's Highlight, as this browser draws it.
+  const highlight = await p.evaluate(() => {
+    const probe = document.createElement('div')
+    probe.style.cssText = 'background: Highlight; forced-color-adjust: none'
+    document.body.append(probe)
+    const colour = getComputedStyle(probe).backgroundColor
+    probe.remove()
+    return colour
+  })
   const backgrounds = await filter.locator('label').evaluateAll((labels) =>
     labels.map((l) => ({
       checked: l.querySelector('input')?.checked ?? false,
       bg: getComputedStyle(l).backgroundColor,
     })),
   )
-  const chosen = backgrounds.find((b) => b.checked)
   check(
-    chosen !== undefined && backgrounds.every((b) => b.checked || b.bg !== chosen.bg),
+    backgrounds.some((b) => b.checked && b.bg === highlight) &&
+      backgrounds.every((b) => b.checked || b.bg !== highlight),
     'in forced colours, the chosen segment has its own background',
     JSON.stringify(backgrounds),
   )

@@ -149,7 +149,7 @@ export const Segmented = <T extends string>({
               'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
               // In forced colours the fill is dropped, so the chosen one takes the system's.
               value === option.value &&
-                'forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none',
+                'forced-colors:bg-[Highlight] forced-colors:text-[HighlightText] forced-colors:forced-color-adjust-none forced-colors:has-[:focus-visible]:outline-[CanvasText]',
               disabled
                 ? value === option.value
                   ? 'bg-ink/15 text-ink-muted'

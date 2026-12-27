@@ -456,7 +456,8 @@ export const MoreMenu = ({
               <p>The counts differ, so the extra pages will go at the end.</p>
             )}
           </div>
-          <label className={checkRow}>
+          {/* Its words run to two lines or more: the box stays by the first, by touch too. */}
+          <label className={cx(checkRow, 'pointer-coarse:items-start')}>
             <input
               type="checkbox"
               className={checkBox}

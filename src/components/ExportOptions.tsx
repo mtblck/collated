@@ -663,14 +663,17 @@ export const ExportOptions = ({
                   />
                   Make text searchable (OCR)
                 </label>
-                <p id={`${id}-ocr-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-ocr-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   Recognised on this device — nothing is uploaded. The text is added to the PDF
                   invisibly, so anyone with the file can search and copy it. The first time, it
                   downloads about {Math.round(1 + ocrLanguageInfo(settings.ocrLanguage).mb)} MB;
                   then a few seconds per page.
                 </p>
                 {settings.ocr && (
-                  <div className="mt-3 ml-6">
+                  <div className="mt-3 ml-6 pointer-coarse:ml-7">
                     <label htmlFor={`${id}-ocrlang`} className="label mb-2 block text-ink-faint">
                       Language of the text
                     </label>
@@ -805,7 +808,10 @@ export const ExportOptions = ({
                   />
                   Bookmark each imported file
                 </label>
-                <p id={`${id}-bookmarks-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-bookmarks-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   Named after the file, at its first page. Sections you name in a page’s settings
                   are always bookmarked
                   {splitting ? ', and each file opens under the section it starts in' : ''}.
@@ -1012,7 +1018,10 @@ export const ExportOptions = ({
                         />
                         Burn into image pages
                       </label>
-                      <p id={`${id}-wm-flatten-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                      <p
+                        id={`${id}-wm-flatten-hint`}
+                        className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                      >
                         Each photo or scan page becomes one picture with the watermark in it, so it
                         can’t be lifted off. Larger files; PDF pages keep it as text.
                       </p>
@@ -1037,7 +1046,10 @@ export const ExportOptions = ({
                   />
                   Keep the form fillable
                 </label>
-                <p id={`${id}-keep-form-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-keep-form-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   {keepForm
                     ? keepFormNote
                     : 'Off: your answers are printed onto the pages, and the form can’t be changed.'}
@@ -1060,7 +1072,10 @@ export const ExportOptions = ({
                   />
                   Keep comments
                 </label>
-                <p id={`${id}-keep-comments-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-keep-comments-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   {keepComments
                     ? keepCommentsNote
                     : 'Off: comments in your PDFs are drawn onto the pages as they show, and what they say is left out.'}
@@ -1082,7 +1097,10 @@ export const ExportOptions = ({
                   />
                   PDF/A, for archiving
                 </label>
-                <p id={`${id}-pdfa-hint`} className="mt-1 ml-6 text-xs text-ink-muted">
+                <p
+                  id={`${id}-pdfa-hint`}
+                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
+                >
                   The kind courts, governments and records offices ask for (PDF/A-2b): fonts and
                   colours are kept in the file, so it opens the same for decades. PDF pages you
                   added become pictures of themselves
