@@ -1,12 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import type { SheetLayout } from '../core/geometry'
 import {
-  LABEL_MAX_LENGTH,
-  LABEL_WORDS,
-  TEXT_MAX_LENGTH,
   cleanMark,
-  FIELD_KIND_NAMES,
-  FIELD_LABEL_MAX_LENGTH,
   asFieldKind,
   hasColour,
   isFieldMark,
@@ -21,22 +16,35 @@ import {
   newStamp,
   newText,
   placedMarks,
-  sizeLimits,
-  fieldName,
   sizeOf,
   todayText,
   withSize,
 } from '../core/marks'
 import {
   PEN_COLOURS,
-  COMMENT_MAX_LENGTH,
   inkFrom,
   isCommentMark,
   newHighlight,
   newNote,
   type DrawnStroke,
 } from '../core/comments'
-import type { Asset, FieldKind, InkMark, Mark } from '../core/model'
+import {
+  SIZE_STEP,
+  TAP_SLOP,
+  TURN_STEP,
+  atMaxSize,
+  atMinSize,
+  dragged,
+  fingersOf,
+  keyAction,
+  markName,
+  markWhere,
+  pageFraction,
+  percent,
+  pinched,
+  type Gesture,
+} from '../core/markGestures'
+import type { Asset, InkMark, Mark } from '../core/model'
 import type { NumberMark } from '../core/pageNumbers'
 import type { Quad } from '../core/perspective'
 import type { WatermarkMark } from '../core/watermark'
@@ -45,6 +53,7 @@ import { PICTURE_TYPES, pictureFromFile, type PictureBytes } from '../import/pic
 import type { SavedSignature, SignatureStore } from '../state/signatureStore'
 import { Button, IconButton } from './controls'
 import { MarkActions } from './MarkActions'
+import { CommentOptions, FieldOptions, LabelOptions, TextOptions } from './MarkOptions'
 import { coloursFor, turnable } from './markRules'
 import {
   CalendarIcon,
@@ -62,15 +71,6 @@ import {
 import { PagePreview } from './PagePreview'
 import { SignatureMaker } from './SignatureMaker'
 import { cx } from './cx'
-
-/** How far (px) a press can move and still count as a tap. */
-const TAP_SLOP = 8
-/** Keyboard and button steps: a nudge, and with Shift a stride. */
-const MOVE_STEP = 0.005
-const MOVE_STRIDE = 0.05
-const SIZE_STEP = 1.1
-const TURN_STEP = 1
-const TURN_STRIDE = 5
 
 /** Made this page load, so placing one again reuses its bytes and preview URL. */
 const made = new Map<string, Asset>()
@@ -101,32 +101,6 @@ const pngAsset = (id: string, name: string, picture: PictureBytes): Asset => {
 /** A saved signature as a picture the document holds. */
 const signatureAsset = (signature: SavedSignature): Asset =>
   pngAsset(`signature-${signature.id}`, 'Signature', signature)
-
-type Gesture =
-  | { kind: 'move' | 'size' | 'turn'; id: string; from: Mark; x: number; y: number; moved: boolean }
-  | { kind: 'pinch'; id: string; from: Mark; distance: number; angle: number }
-  | { kind: 'tap'; x: number; y: number; moved: boolean }
-  /** A pen stroke being drawn (#218): its points, as fractions of the page. */
-  | { kind: 'draw'; points: { x: number; y: number }[] }
-
-/** The words menu's choice for typing your own. */
-const OWN = ''
-const isLabelWord = (text: string) => (LABEL_WORDS as readonly string[]).includes(text)
-
-const percent = (n: number) => `${String(Math.round(n * 1000) / 10)}%`
-
-const KIND_NAMES: Record<Mark['kind'], string> = {
-  signature: 'Signature',
-  picture: 'Picture',
-  label: 'Stamp',
-  text: 'Text',
-  tick: 'Tick',
-  cross: 'Cross',
-  field: 'Field',
-  highlight: 'Highlight',
-  note: 'Note',
-  ink: 'Pen drawing',
-}
 
 /**
  * The part of the screen the page can use: on a phone, the on-screen
@@ -286,44 +260,8 @@ export const MarkEditor = ({
       }, delay)
   }
 
-  /** "Signature 1", "Tick 2": counted within its kind, in the order they were added. */
-  const nameOf = (markId: string, list: readonly Mark[] = marks) => {
-    const mark = list.find((m) => m.id === markId)
-    if (!mark) return ''
-    // A form field by what it asks, else by its kind ("Text box 2").
-    if (isFieldMark(mark)) {
-      const label = fieldName(mark)
-      if (label) return label
-      const same = list.filter((m) => isFieldMark(m) && m.field === mark.field && !fieldName(m))
-      return `${FIELD_KIND_NAMES[mark.field]} ${String(same.indexOf(mark) + 1)}`
-    }
-    const same = list.filter((m) => m.kind === mark.kind)
-    return `${KIND_NAMES[mark.kind]} ${String(same.indexOf(mark) + 1)}`
-  }
-  const where = (mark: Mark) => {
-    const size =
-      mark.kind === 'text' || mark.kind === 'label'
-        ? `${String(Math.round(mark.size * page.width))} pt`
-        : mark.kind === 'field' || mark.kind === 'highlight'
-          ? `${String(Math.round(mark.width * page.width))} by ${String(Math.round(mark.height * page.width))} pt`
-          : `${percent(mark.width)} of the page wide`
-    const turned = mark.angle ? `, turned ${String(Math.round(mark.angle))}°` : ''
-    const says =
-      mark.kind === 'field'
-        ? mark.label
-          ? `${FIELD_KIND_NAMES[mark.field].toLowerCase()}, `
-          : ''
-        : mark.kind === 'text'
-          ? `“${mark.text.trim() || 'empty'}”, `
-          : mark.kind === 'label'
-            ? `“${[mark.text.trim() || 'empty', mark.date].filter(Boolean).join(', ')}”, `
-            : (mark.kind === 'note' || mark.kind === 'highlight') && mark.text.trim()
-              ? `“${mark.text.trim()}”, `
-              : mark.kind === 'note'
-                ? '“empty”, '
-                : ''
-    return `${says}${percent(mark.x)} across, ${percent(mark.y)} down, ${size}${turned}`
-  }
+  const nameOf = (markId: string, list: readonly Mark[] = marks) => markName(markId, list)
+  const where = (mark: Mark) => markWhere(mark, page.width)
 
   const update = (markId: string, fn: (mark: Mark) => Mark, say = true) => {
     const mark = marks.find((m) => m.id === markId)
@@ -331,6 +269,11 @@ export const MarkEditor = ({
     const next = cleanMark(fn(mark))
     setMarks((list) => list.map((m) => (m.id === markId ? next : m)))
     if (say) announce(`${nameOf(markId)}, ${where(next)}.`, 300)
+  }
+
+  /** A setting typed or picked under the page: changed quietly, as it's read out where it's made. */
+  const edit = (markId: string, patch: Partial<Mark>) => {
+    update(markId, (m) => ({ ...m, ...patch }) as Mark, false)
   }
 
   const remove = (markId: string) => {
@@ -460,17 +403,9 @@ export const MarkEditor = ({
 
   /** A point of the page under the pointer, as fractions; and the overlay's box. */
   const frame = () => overlay.current?.getBoundingClientRect() ?? null
-  const centreOf = (mark: Mark, rect: DOMRect) => ({
-    x: rect.left + mark.x * rect.width,
-    y: rect.top + mark.y * rect.height,
-  })
   const twoFingers = () => {
     const [a, b] = [...pointers.current.values()]
-    if (!a || !b) return null
-    return {
-      distance: Math.hypot(b.x - a.x, b.y - a.y),
-      angle: (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI,
-    }
+    return a && b ? fingersOf(a, b) : null
   }
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -481,10 +416,7 @@ export const MarkEditor = ({
       // One finger draws; a second one means it wasn't a stroke.
       const rect = frame()
       if (pointers.current.size === 1 && rect && rect.width > 0) {
-        const point = {
-          x: (event.clientX - rect.left) / rect.width,
-          y: (event.clientY - rect.top) / rect.height,
-        }
+        const point = pageFraction({ x: event.clientX, y: event.clientY }, rect)
         gesture.current = { kind: 'draw', points: [point] }
         setStroke([point])
       } else {
@@ -534,68 +466,20 @@ export const MarkEditor = ({
           ? event.nativeEvent.getCoalescedEvents()
           : []
       for (const e of events.length ? events : [event.nativeEvent])
-        g.points.push({
-          x: (e.clientX - rect.left) / rect.width,
-          y: (e.clientY - rect.top) / rect.height,
-        })
+        g.points.push(pageFraction({ x: e.clientX, y: e.clientY }, rect))
       setStroke([...g.points])
       return
     }
     if (g.kind === 'pinch') {
       const fingers = twoFingers()
-      if (!fingers || g.distance === 0) return
-      update(
-        g.id,
-        () => ({
-          ...g.from,
-          ...withSize(g.from, sizeOf(g.from) * (fingers.distance / g.distance)),
-          angle: g.from.angle + fingers.angle - g.angle,
-        }),
-        false,
-      )
+      const next = fingers && pinched(g, fingers)
+      if (next) update(g.id, () => next, false)
       return
     }
     if (!g.moved && Math.hypot(event.clientX - g.x, event.clientY - g.y) > TAP_SLOP) g.moved = true
     if (!g.moved || g.kind === 'tap') return
-    const { from } = g
-    if (g.kind === 'move') {
-      update(
-        g.id,
-        () => ({
-          ...from,
-          x: from.x + (event.clientX - g.x) / rect.width,
-          y: from.y + (event.clientY - g.y) / rect.height,
-        }),
-        false,
-      )
-      return
-    }
-    const c = centreOf(from, rect)
-    if (g.kind === 'size' && (isFieldMark(from) || from.kind === 'highlight')) {
-      // A field's or highlight's corner sizes its width and height apart; its middle stays put.
-      update(
-        g.id,
-        () => ({
-          ...from,
-          width: from.width + (2 * (event.clientX - g.x)) / rect.width,
-          height: from.height + (2 * (event.clientY - g.y)) / rect.width,
-        }),
-        false,
-      )
-      return
-    }
-    if (g.kind === 'size') {
-      const start = Math.hypot(g.x - c.x, g.y - c.y)
-      const now = Math.hypot(event.clientX - c.x, event.clientY - c.y)
-      if (start > 0) update(g.id, () => withSize(from, (sizeOf(from) * now) / start), false)
-      return
-    }
-    const turned =
-      (Math.atan2(event.clientY - c.y, event.clientX - c.x) - Math.atan2(g.y - c.y, g.x - c.x)) *
-      (180 / Math.PI)
-    // Past ±180° the difference wraps; keep the short way round.
-    const delta = ((((turned + 180) % 360) + 360) % 360) - 180
-    update(g.id, () => ({ ...from, angle: from.angle + delta }), false)
+    const next = dragged(g, { x: event.clientX, y: event.clientY }, rect)
+    if (next) update(g.id, () => next, false)
   }
 
   const onPointerEnd = (event: PointerEvent<HTMLDivElement>) => {
@@ -630,8 +514,7 @@ export const MarkEditor = ({
     const rect = frame()
     const mark = marks.find((m) => m.id === selected)
     if (g.moved || !rect || !mark) return
-    const x = (event.clientX - rect.left) / rect.width
-    const y = (event.clientY - rect.top) / rect.height
+    const { x, y } = pageFraction({ x: event.clientX, y: event.clientY }, rect)
     update(mark.id, (m) => ({ ...m, x, y }), false)
     announce(`${nameOf(mark.id)} moved, ${where(cleanMark({ ...mark, x, y }))}.`)
   }
@@ -644,47 +527,16 @@ export const MarkEditor = ({
   }
 
   const onKeyDown = (markId: string) => (event: KeyboardEvent<HTMLButtonElement>) => {
-    const stride = event.shiftKey
-    const moves: Record<string, [number, number]> = {
-      ArrowLeft: [-1, 0],
-      ArrowRight: [1, 0],
-      ArrowUp: [0, -1],
-      ArrowDown: [0, 1],
-    }
-    const move = moves[event.key]
-    if (move) {
-      event.preventDefault()
-      const step = stride ? MOVE_STRIDE : MOVE_STEP
-      update(markId, (m) => ({ ...m, x: m.x + move[0] * step, y: m.y + move[1] * step }))
-    } else if (event.key === '+' || event.key === '=') {
-      event.preventDefault()
-      resize(markId, stride ? SIZE_STEP ** 3 : SIZE_STEP)
-    } else if (event.key === '-' || event.key === '_') {
-      event.preventDefault()
-      resize(markId, stride ? SIZE_STEP ** -3 : 1 / SIZE_STEP)
-    } else if (event.key === '[' || event.key === '{') {
-      event.preventDefault()
-      turn(markId, -(stride ? TURN_STRIDE : TURN_STEP))
-    } else if (event.key === ']' || event.key === '}') {
-      event.preventDefault()
-      turn(markId, stride ? TURN_STRIDE : TURN_STEP)
-    } else if (event.key === 'Delete' || event.key === 'Backspace') {
-      event.preventDefault()
-      remove(markId)
-    }
+    const action = keyAction(event.key, event.shiftKey)
+    if (!action) return
+    event.preventDefault()
+    if (action.kind === 'move')
+      update(markId, (m) => ({ ...m, x: m.x + action.x, y: m.y + action.y }))
+    else if (action.kind === 'size') resize(markId, action.by)
+    else if (action.kind === 'turn') turn(markId, action.by)
+    else remove(markId)
   }
 
-  // A field's smaller side stops it shrinking, its larger side growing.
-  const atMin = (mark: Mark) =>
-    (isFieldMark(mark) || mark.kind === 'highlight'
-      ? Math.min(mark.width, mark.height)
-      : sizeOf(mark)) <=
-    sizeLimits(mark).min + 1e-9
-  const atMax = (mark: Mark) =>
-    (isFieldMark(mark) || mark.kind === 'highlight'
-      ? Math.max(mark.width, mark.height)
-      : sizeOf(mark)) >=
-    sizeLimits(mark).max - 1e-9
   const boxOf = (mark: Mark) =>
     markBox(mark, page, isImageMark(mark) ? all[mark.assetId] : undefined)
   const problems = [...new Set(marks.flatMap(markTextProblems))]
@@ -893,227 +745,67 @@ export const MarkEditor = ({
             </p>
 
             {current?.kind === 'text' && (
-              <div>
-                <label htmlFor={`${id}-text`} className="mb-1 block text-xs text-ink-muted">
-                  <span className="sr-only">{`${nameOf(current.id)}: `}</span>
-                  What it says
-                </label>
-                <textarea
-                  ref={textBox}
-                  id={`${id}-text`}
-                  data-mark-text
-                  rows={Math.min(4, current.text.split('\n').length)}
-                  maxLength={TEXT_MAX_LENGTH}
-                  placeholder="Type here"
-                  value={current.text}
-                  aria-invalid={problems.length > 0}
-                  aria-describedby={problems.length ? `${id}-problem` : undefined}
-                  // 16px, or iOS zooms the page in when it's focused.
-                  className="block min-h-11 w-full resize-none rounded-lg border border-control bg-paper px-3 py-2 text-base"
-                  onChange={(event) => {
-                    const text = event.target.value
-                    update(current.id, (m) => ({ ...m, text }), false)
-                  }}
-                />
-              </div>
+              <TextOptions
+                id={id}
+                mark={current}
+                name={nameOf(current.id)}
+                problem={problems.length > 0}
+                inputRef={textBox}
+                onEdit={(patch) => {
+                  edit(current.id, patch)
+                }}
+              />
             )}
             {(current?.kind === 'note' || current?.kind === 'highlight') && (
-              <div>
-                <label htmlFor={`${id}-comment`} className="mb-1 block text-xs text-ink-muted">
-                  {current.kind === 'note' ? 'What the note says' : 'A comment on it (optional)'}
-                </label>
-                <textarea
-                  ref={commentBox}
-                  id={`${id}-comment`}
-                  data-comment-text
-                  rows={2}
-                  maxLength={COMMENT_MAX_LENGTH}
-                  placeholder={current.kind === 'note' ? 'Type your note' : 'Why it matters'}
-                  value={current.text}
-                  // 16px, or iOS zooms the page in when it's focused.
-                  className="block min-h-11 w-full resize-none rounded-lg border border-control bg-paper px-3 py-2 text-base"
-                  onChange={(event) => {
-                    const text = event.target.value
-                    update(current.id, (m) => ({ ...m, text }), false)
-                  }}
-                />
-              </div>
+              <CommentOptions
+                id={id}
+                mark={current}
+                inputRef={commentBox}
+                onEdit={(patch) => {
+                  edit(current.id, patch)
+                }}
+              />
             )}
             {current?.kind === 'label' && (
-              <div className="flex flex-col gap-2">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                  <div className="min-w-0 flex-1 basis-40">
-                    <label htmlFor={`${id}-label-words`} className="sr-only">
-                      {`${nameOf(current.id)}: words`}
-                    </label>
-                    <select
-                      id={`${id}-label-words`}
-                      className="block min-h-11 w-full rounded-lg border border-control bg-paper px-3 py-2 text-base"
-                      value={
-                        ownWords === current.id || !isLabelWord(current.text) ? OWN : current.text
-                      }
-                      onChange={(event) => {
-                        const word = event.target.value
-                        if (word === OWN) {
-                          setOwnWords(current.id)
-                          focusNext.current = 'label'
-                          return
-                        }
-                        setOwnWords(null)
-                        update(current.id, (m) => ({ ...m, text: word }), false)
-                        announce(`${nameOf(current.id)} says ${word}.`)
-                      }}
-                    >
-                      {LABEL_WORDS.map((word) => (
-                        <option key={word} value={word}>
-                          {word}
-                        </option>
-                      ))}
-                      <option value={OWN}>Your own words…</option>
-                    </select>
-                  </div>
-                  <label className="flex min-h-11 items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="accent-[var(--c-ink)]"
-                      checked={current.date !== ''}
-                      onChange={(event) => {
-                        const date = event.target.checked ? todayText() : ''
-                        update(current.id, (m) => ({ ...m, date }), false)
-                        announce(
-                          date
-                            ? `${nameOf(current.id)} dated ${date}.`
-                            : `${nameOf(current.id)} without a date.`,
-                        )
-                      }}
-                    />
-                    With today’s date
-                  </label>
-                </div>
-                {(ownWords === current.id || !isLabelWord(current.text)) && (
-                  <div>
-                    <label htmlFor={`${id}-label`} className="sr-only">
-                      {`${nameOf(current.id)}: its own words`}
-                    </label>
-                    <input
-                      ref={labelBox}
-                      id={`${id}-label`}
-                      data-mark-text
-                      maxLength={LABEL_MAX_LENGTH}
-                      placeholder="Your own words"
-                      value={current.text}
-                      autoComplete="off"
-                      aria-invalid={problems.length > 0}
-                      aria-describedby={problems.length ? `${id}-problem` : undefined}
-                      // 16px, or iOS zooms the page in when it's focused.
-                      className="block min-h-11 w-full rounded-lg border border-control bg-paper px-3 py-2 text-base"
-                      onChange={(event) => {
-                        const text = event.target.value
-                        update(current.id, (m) => ({ ...m, text }), false)
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
+              <LabelOptions
+                id={id}
+                mark={current}
+                name={nameOf(current.id)}
+                problem={problems.length > 0}
+                own={ownWords === current.id}
+                inputRef={labelBox}
+                onEdit={(patch) => {
+                  edit(current.id, patch)
+                }}
+                onOwn={(own) => {
+                  setOwnWords(own ? current.id : null)
+                  if (own) focusNext.current = 'label'
+                }}
+                onSay={announce}
+              />
             )}
             {current?.kind === 'field' && (
-              <div className="flex flex-col gap-2" data-field-panel>
-                <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-                  <div className="min-w-0 flex-1 basis-32">
-                    <label
-                      htmlFor={`${id}-field-kind`}
-                      className="mb-1 block text-xs text-ink-muted"
-                    >
-                      Kind
-                    </label>
-                    <select
-                      id={`${id}-field-kind`}
-                      className="block min-h-11 w-full rounded-lg border border-control bg-paper px-3 py-2 text-base"
-                      value={current.field}
-                      onChange={(event) => {
-                        const kind = event.target.value as FieldKind
-                        update(
-                          current.id,
-                          (m) => (isFieldMark(m) ? asFieldKind(m, kind, page) : m),
-                          false,
-                        )
-                        announce(
-                          `${nameOf(current.id)} is a ${FIELD_KIND_NAMES[kind].toLowerCase()}.`,
-                        )
-                      }}
-                    >
-                      {(Object.keys(FIELD_KIND_NAMES) as FieldKind[]).map((kind) => (
-                        <option key={kind} value={kind}>
-                          {FIELD_KIND_NAMES[kind]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="min-w-0 flex-[2] basis-48">
-                    <label
-                      htmlFor={`${id}-field-label`}
-                      className="mb-1 block text-xs text-ink-muted"
-                    >
-                      What it asks
-                    </label>
-                    <input
-                      ref={fieldLabel}
-                      id={`${id}-field-label`}
-                      data-field-label
-                      maxLength={FIELD_LABEL_MAX_LENGTH}
-                      placeholder="Your name"
-                      value={current.label}
-                      autoComplete="off"
-                      aria-describedby={`${id}-field-label-hint`}
-                      // 16px, or iOS zooms the page in when it's focused.
-                      className="block min-h-11 w-full rounded-lg border border-control bg-paper px-3 py-2 text-base"
-                      onChange={(event) => {
-                        const label = event.target.value
-                        update(current.id, (m) => ({ ...m, label }), false)
-                      }}
-                    />
-                  </div>
-                  {current.field === 'text' && (
-                    <label className="flex min-h-11 items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        className="accent-[var(--c-ink)]"
-                        checked={current.multiline}
-                        onChange={(event) => {
-                          const multiline = event.target.checked
-                          update(current.id, (m) => ({ ...m, multiline }), false)
-                        }}
-                      />
-                      Several lines
-                    </label>
-                  )}
-                  {current.field === 'choice' && (
-                    <div className="min-w-0 flex-[2] basis-48">
-                      <label
-                        htmlFor={`${id}-field-options`}
-                        className="mb-1 block text-xs text-ink-muted"
-                      >
-                        Choices, one per line
-                      </label>
-                      <textarea
-                        id={`${id}-field-options`}
-                        data-field-options
-                        rows={2}
-                        value={optionsText[current.id] ?? current.options.join('\n')}
-                        className="block min-h-11 w-full resize-none rounded-lg border border-control bg-paper px-3 py-2 text-base"
-                        onChange={(event) => {
-                          const text = event.target.value
-                          setOptionsText((all) => ({ ...all, [current.id]: text }))
-                          update(current.id, (m) => ({ ...m, options: text.split('\n') }), false)
-                        }}
-                      />
-                    </div>
-                  )}
-                </div>
-                <p id={`${id}-field-label-hint`} className="text-xs text-ink-muted max-sm:sr-only">
-                  Its name in the PDF, which readers show and read out to whoever fills it in.
-                </p>
-              </div>
+              <FieldOptions
+                id={id}
+                mark={current}
+                name={nameOf(current.id)}
+                optionsText={optionsText[current.id]}
+                inputRef={fieldLabel}
+                onEdit={(patch) => {
+                  edit(current.id, patch)
+                }}
+                onKind={(kind) => {
+                  update(
+                    current.id,
+                    (m) => (isFieldMark(m) ? asFieldKind(m, kind, page) : m),
+                    false,
+                  )
+                }}
+                onOptionsText={(text) => {
+                  setOptionsText((all) => ({ ...all, [current.id]: text }))
+                }}
+                onSay={announce}
+              />
             )}
             {pictureProblem && (
               <p role="alert" className="text-sm text-danger">
@@ -1277,8 +969,8 @@ export const MarkEditor = ({
         <MarkActions
           mark={current}
           name={current ? nameOf(current.id) : 'Selected'}
-          atMin={!!current && atMin(current)}
-          atMax={!!current && atMax(current)}
+          atMin={!!current && atMinSize(current)}
+          atMax={!!current && atMaxSize(current)}
           onResize={(larger) => {
             if (current) resize(current.id, larger ? SIZE_STEP : 1 / SIZE_STEP)
           }}
