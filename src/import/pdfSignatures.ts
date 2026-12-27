@@ -35,8 +35,11 @@ const hashName = (info: pkijs.SignerInfo): string | null => {
   return 'name' in found ? found.name : null
 }
 
+const kindOf = (span: SignatureSpan) =>
+  span.subFilter === 'ETSI.RFC3161' ? ('timestamp' as const) : ('signature' as const)
+
 const unreadable = (span: SignatureSpan): SignatureReport => ({
-  kind: 'signature',
+  kind: kindOf(span),
   verdict: 'unreadable',
   signer: '',
   issuer: '',
@@ -125,7 +128,7 @@ export const checkSignature = async (
   bytes: Uint8Array,
   span: SignatureSpan,
 ): Promise<SignatureReport> => {
-  const kind = span.subFilter === 'ETSI.RFC3161' ? 'timestamp' : 'signature'
+  const kind = kindOf(span)
   const detached = DETACHED.includes(span.subFilter)
   if (!detached && span.subFilter !== 'adbe.pkcs7.sha1') return unreadable(span)
   const cms = readCms(span)

@@ -5,7 +5,7 @@ import * as asn1js from 'asn1js'
 import * as pkijs from 'pkijs'
 import { describe, expect, it } from 'vitest'
 import { openDigitalId } from '../core/digitalId'
-import { derLength, findSignatures, pdfDate, pdfStringAt } from '../core/pdfSignatures'
+import { derLength, findSignatures, pdfDate, pdfStringAt, signedBytes } from '../core/pdfSignatures'
 import { checkPdfSignatures } from './pdfSignatures'
 
 const fixtureFile = (name: string) =>
@@ -45,6 +45,68 @@ const bareSignatureOver = async (content: Uint8Array) => {
         sid: new pkijs.IssuerAndSerialNumber({
           issuer: signer.issuer,
           serialNumber: signer.serialNumber,
+        }),
+      }),
+    ],
+    certificates: certs,
+  })
+  await signed.sign(id.key, 0, 'SHA-256')
+  const info = new pkijs.ContentInfo({
+    contentType: pkijs.ContentInfo.SIGNED_DATA,
+    content: signed.toSchema(true),
+  })
+  return new Uint8Array(info.toSchema().toBER(false))
+}
+
+/**
+ * A document-timestamp token over `data` made with the test ID, whose signed
+ * content-type attribute says `signedType` (TSTInfo in a real one).
+ */
+const tokenSignedAs = async (data: Uint8Array, signedType: string) => {
+  const id = await openDigitalId(fixtureFile('id-rsa.p12'), 'collated')
+  const certs = id.chain.map((der) => pkijs.Certificate.fromBER(der.slice().buffer))
+  const signer = certs[0]
+  if (!signer) throw new Error('no certificate')
+  const tst = new pkijs.TSTInfo({
+    version: 1,
+    policy: '1.2.3.4',
+    messageImprint: new pkijs.MessageImprint({
+      hashAlgorithm: new pkijs.AlgorithmIdentifier({ algorithmId: '2.16.840.1.101.3.4.2.1' }),
+      hashedMessage: new asn1js.OctetString({
+        valueHex: await crypto.subtle.digest('SHA-256', data.slice().buffer),
+      }),
+    }),
+    serialNumber: new asn1js.Integer({ value: 7 }),
+    genTime: new Date('2001-02-03T04:05:06Z'),
+  })
+  const tstDer = tst.toSchema().toBER(false)
+  const signed = new pkijs.SignedData({
+    version: 3,
+    encapContentInfo: new pkijs.EncapsulatedContentInfo({
+      eContentType: '1.2.840.113549.1.9.16.1.4',
+      eContent: new asn1js.OctetString({ valueHex: tstDer }),
+    }),
+    signerInfos: [
+      new pkijs.SignerInfo({
+        version: 1,
+        sid: new pkijs.IssuerAndSerialNumber({
+          issuer: signer.issuer,
+          serialNumber: signer.serialNumber,
+        }),
+        signedAttrs: new pkijs.SignedAndUnsignedAttributes({
+          type: 0,
+          attributes: [
+            new pkijs.Attribute({
+              type: '1.2.840.113549.1.9.3',
+              values: [new asn1js.ObjectIdentifier({ value: signedType })],
+            }),
+            new pkijs.Attribute({
+              type: '1.2.840.113549.1.9.4',
+              values: [
+                new asn1js.OctetString({ valueHex: await crypto.subtle.digest('SHA-256', tstDer) }),
+              ],
+            }),
+          ],
         }),
       }),
     ],
@@ -184,7 +246,7 @@ describe('checking a PDF’s signatures (#220)', () => {
     const seq = der.indexOf(0x30, der.indexOf(0x04, at + TST_INFO.length))
     der[seq] = 0x31
     const [report] = await checkPdfSignatures(withContents(bytes, der))
-    expect(report?.verdict).toBe('unreadable')
+    expect(report).toMatchObject({ kind: 'timestamp', verdict: 'unreadable' })
   })
 
   it('refuses a signature without signed attributes that carries content of its own', async () => {
@@ -193,6 +255,24 @@ describe('checking a PDF’s signatures (#220)', () => {
       withContents(fixture('signed'), await bareSignatureOver(Uint8Array.of(1, 2, 3))),
     )
     expect(report?.verdict).toBe('unreadable')
+  })
+
+  it('takes a token’s time only when its signer signed it as a timestamp', async () => {
+    const bytes = fixture('timestamp')
+    const span = findSignatures(bytes)[0]
+    if (!span) throw new Error('no signature')
+    const data = signedBytes(bytes, span)
+    // Signed as a TSTInfo: a timestamp (by a self-made ID here, which the report says).
+    const [real] = await checkPdfSignatures(
+      withContents(bytes, await tokenSignedAs(data, '1.2.840.113549.1.9.16.1.4')),
+    )
+    expect(real).toMatchObject({ verdict: 'intact', time: { source: 'timestamp' } })
+    // Signed as plain data, with TSTInfo only in the unsigned type: vouches for nothing.
+    const [other] = await checkPdfSignatures(
+      withContents(bytes, await tokenSignedAs(data, '1.2.840.113549.1.7.1')),
+    )
+    expect(other?.verdict).toBe('unreadable')
+    expect(other?.time).toBeNull()
   })
 
   it('finds the signer by key id as well as by issuer and serial', async () => {
