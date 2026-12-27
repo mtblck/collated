@@ -21,6 +21,8 @@ const EMAIL = '1.2.840.113549.1.9.1'
 const SIGNING_TIME = '1.2.840.113549.1.9.5'
 const MESSAGE_DIGEST = '1.2.840.113549.1.9.4'
 const TIMESTAMP_TOKEN = '1.2.840.113549.1.9.16.2.14'
+const CONTENT_TYPE = '1.2.840.113549.1.9.3'
+const TST_INFO = '1.2.840.113549.1.9.16.1.4'
 
 const plain = (u8: Uint8Array) => u8.slice().buffer
 
@@ -88,10 +90,42 @@ const signerOf = async (
   return null
 }
 
+/**
+ * The content type a signer info's signed attributes vouch for, if it has any.
+ * The eContentType beside it is not signed, so only this one counts.
+ */
+const signedContentType = (info: pkijs.SignerInfo): string | null => {
+  const attr = info.signedAttrs?.attributes.find((a) => a.type === CONTENT_TYPE)
+  const value = attr?.values[0] as { getValue?: () => string } | undefined
+  return typeof value?.getValue === 'function' ? value.getValue() : null
+}
+
+/**
+ * A timestamp token's TSTInfo, only if the token really is one: its content
+ * type says TSTInfo both where it's signed and where it isn't, and the imprint
+ * it carries is the hash of `imprinted`. PKI.js checks the imprint only when
+ * the unsigned type says TSTInfo, and otherwise verifies the token over its own
+ * content, so a token with that one byte changed would vouch for anything.
+ */
+const tstInfoOf = async (signed: pkijs.SignedData, imprinted: Uint8Array) => {
+  const info = signed.signerInfos[0]
+  const content = signed.encapContentInfo.eContent
+  if (!info || !content) return null
+  if (signed.encapContentInfo.eContentType !== TST_INFO) return null
+  if (signedContentType(info) !== TST_INFO) return null
+  const tst = pkijs.TSTInfo.fromBER(content.getValue())
+  const algorithm = pkijs.getAlgorithmByOID(tst.messageImprint.hashAlgorithm.algorithmId)
+  if (!('name' in algorithm)) return null
+  const digest = await crypto.subtle.digest(algorithm.name, plain(imprinted))
+  return same(digest, tst.messageImprint.hashedMessage.valueBlock.valueHexView) ? tst : null
+}
+
 /** A timestamp token's time, if it vouches for `imprinted` (the signature it stamps) and its own signature holds. */
 const timestampOf = async (token: pkijs.ContentInfo, imprinted: Uint8Array) => {
   try {
     const signed = new pkijs.SignedData({ schema: token.content })
+    const tst = await tstInfoOf(signed, imprinted)
+    if (!tst) return null
     const result = await signed.verify({
       signer: 0,
       data: plain(imprinted),
@@ -99,14 +133,9 @@ const timestampOf = async (token: pkijs.ContentInfo, imprinted: Uint8Array) => {
       checkChain: false,
     })
     if (!result.signatureVerified) return null
-    const content = signed.encapContentInfo.eContent
-    if (!content) return null
     const info = signed.signerInfos[0]
     const stamper = info ? await signerOf(signed, info) : null
-    return {
-      at: pkijs.TSTInfo.fromBER(content.getValue()).genTime,
-      by: stamper ? nameOf(stamper.subject) : '',
-    }
+    return { at: tst.genTime, by: stamper ? nameOf(stamper.subject) : '' }
   } catch {
     return null
   }
@@ -165,8 +194,28 @@ export const checkSignature = async (
             checkChain: false,
           })
         ).signatureVerified === true
+    } else if (kind === 'timestamp') {
+      // A document timestamp: a real TSTInfo whose imprint is these bytes, signed by the TSA.
+      const tst = await tstInfoOf(signed, data).catch(() => null)
+      if (!tst) {
+        // A token that isn't a TSTInfo vouches for nothing; one over other bytes is a changed file.
+        if (signed.encapContentInfo.eContentType !== TST_INFO || !signed.encapContentInfo.eContent)
+          return unreadable(span)
+        if (signedContentType(info) !== TST_INFO) return unreadable(span)
+        matches = false
+      } else {
+        const result = await signed.verify({
+          signer: 0,
+          data: plain(data),
+          extendedMode: true,
+          checkChain: false,
+        })
+        matches = result.signatureVerified === true
+      }
     } else if (detached) {
-      // A timestamp, or a signature over the bytes themselves (no signed attributes).
+      // A signature over the bytes themselves (no signed attributes). With content of its
+      // own, PKI.js would verify that instead of the file, so it must carry none.
+      if (signed.encapContentInfo.eContent) return unreadable(span)
       const result = await signed.verify({
         signer: 0,
         data: plain(data),
