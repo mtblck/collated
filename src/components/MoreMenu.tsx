@@ -525,7 +525,7 @@ export const MoreMenu = ({
               Cancel
             </Button>
             <Button
-              variant="primary"
+              variant="danger"
               onClick={() => {
                 // Something may have started since the dialog opened.
                 if (busy) {

@@ -7,7 +7,7 @@ order: 5
 
 When a lease, contract or letter comes back as a new version, **Compare two PDFs** shows every word that was taken out, put in or changed, so you don't have to read both side by side.
 
-Add both versions as PDFs, then choose **More**, then **Compare two PDFs**. The first PDF in your document is taken as the **older version** and the second as the **newer version**; pick others under each, or choose **Swap**. If only one is in, **Add files…** adds the other.
+Add both versions as PDFs, then choose **More**, then **Compare two PDFs**. The first PDF in your document is taken as the **older version** and the second as the **newer version**; pick others under each, or choose **Swap older and newer**. If only one is in, **Add the other version…** adds it.
 
 Collated lists each change by the page it's on in the newer version (and in the older one, when that's a different page):
 

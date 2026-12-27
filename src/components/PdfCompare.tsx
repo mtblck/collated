@@ -495,7 +495,7 @@ export const PdfCompare = ({
                 setPicked({ older: newer, newer: older })
               }}
             >
-              Swap
+              Swap older and newer
             </Button>
           </div>
         )}
@@ -535,7 +535,7 @@ export const PdfCompare = ({
         {files.length < 2 && (
           <div>
             <Button onClick={onAddFiles} data-compare-add>
-              Add files…
+              {files.length === 1 ? 'Add the other version…' : 'Add two PDFs…'}
             </Button>
           </div>
         )}

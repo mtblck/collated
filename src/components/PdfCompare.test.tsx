@@ -148,7 +148,7 @@ describe('Compare two PDFs (#217)', () => {
       expect(drawPage).toHaveBeenCalledWith('b', 1)
     })
     expect(screen.getByText('Newer, page 2')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Swap' }))
+    await user.click(screen.getByRole('button', { name: 'Swap older and newer' }))
     await waitFor(() => {
       expect(listed()).toEqual(['Page 1 Was: fifteen Now: twelve', 'Page 2 Taken out: not'])
     })
@@ -158,7 +158,7 @@ describe('Compare two PDFs (#217)', () => {
   it('says what’s missing: a second file, two different ones, or any words', async () => {
     const one = setup([file('a', 'v1.pdf')])
     expect(summary()).toBe('Add the other version as a PDF to compare it with this one.')
-    await one.user.click(screen.getByRole('button', { name: 'Add files…' }))
+    await one.user.click(screen.getByRole('button', { name: 'Add the other version…' }))
     expect(one.onAddFiles).toHaveBeenCalled()
     one.view.unmount()
 
@@ -186,7 +186,7 @@ describe('Compare two PDFs (#217)', () => {
       expect(listed()).toHaveLength(2)
     })
     await act(async () => {
-      await userEvent.setup().click(screen.getByRole('button', { name: 'Swap' }))
+      await userEvent.setup().click(screen.getByRole('button', { name: 'Swap older and newer' }))
     })
     expect(readWords).toHaveBeenCalledTimes(2)
     view.unmount()
@@ -306,7 +306,7 @@ describe('Compare two PDFs (#217)', () => {
       expect(summary()).toMatch(/^scan\.pdf has no words to compare, like a scan, so the pages/)
     })
     // Swapped, the note stays.
-    await user.click(screen.getByRole('button', { name: 'Swap' }))
+    await user.click(screen.getByRole('button', { name: 'Swap older and newer' }))
     await waitFor(() => {
       expect(summary()).toMatch(/^scan\.pdf has no words to compare, like a scan, so the pages/)
     })
