@@ -304,16 +304,36 @@ export const LeaveConfirm = ({
   )
 }
 
-/** A page lying on the table, drawn in CSS: lines of text and a margin. */
+/** Its lines' lengths, as classes: the static pages allow no inline styles. */
+const LINE_WIDTHS = [
+  'w-[92%]',
+  'w-full',
+  'w-[86%]',
+  'w-[97%]',
+  'w-[74%]',
+  'w-full',
+  'w-[90%]',
+  'w-[95%]',
+  'w-[62%]',
+  'w-full',
+  'w-[88%]',
+]
+
+/** A page lying on the table, drawn in CSS: lines of text and a margin (at most 11). */
 const Sheet = ({ className, lines = 11 }: { className: string; lines?: number }) => (
   <div className={cx('sheet absolute flex flex-col gap-[6%] overflow-hidden p-[11%]', className)}>
-    {Array.from({ length: lines }, (_, i) => (
-      <span
-        key={i}
-        className="h-[3%] min-h-1 rounded-full bg-[#2a2c31]/55"
-        style={{ width: `${[92, 100, 86, 97, 74, 100, 90, 95, 62, 100, 88, 79, 96, 54][i % 14]}%` }}
-      />
+    {LINE_WIDTHS.slice(0, lines).map((width, i) => (
+      <span key={i} className={cx('h-[3%] min-h-1 rounded-full bg-[#2a2c31]/55', width)} />
     ))}
+  </div>
+)
+
+/** Three pages lying on the table: the drop target's drawing here and on the task pages (docs-site.ts). */
+export const Sheets = ({ className }: { className: string }) => (
+  <div className={cx('relative', className)} aria-hidden="true">
+    <Sheet className="top-4 left-3 aspect-[17/22] h-[82%] -rotate-[9deg]" />
+    <Sheet className="top-6 right-2 aspect-[17/22] h-[82%] rotate-[8deg]" lines={8} />
+    <Sheet className="top-0 left-1/2 aspect-[17/22] h-[92%] -translate-x-1/2" />
   </div>
 )
 
@@ -586,11 +606,7 @@ export const EmptyState = ({
 
         {/* The drop target: an empty patch of the light table. */}
         <div className="relative flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border border-dashed border-control/70 bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
-          <div className="relative h-44 w-64 sm:h-52 sm:w-72" aria-hidden="true">
-            <Sheet className="top-4 left-3 aspect-[17/22] h-[82%] -rotate-[9deg]" />
-            <Sheet className="top-6 right-2 aspect-[17/22] h-[82%] rotate-[8deg]" lines={8} />
-            <Sheet className="top-0 left-1/2 aspect-[17/22] h-[92%] -translate-x-1/2" />
-          </div>
+          <Sheets className="h-44 w-64 sm:h-52 sm:w-72" />
           {task && <p className="label text-accent">{task.heading}</p>}
           <p className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
             {task?.drop ?? 'Drop scans, photos or PDFs here'}
@@ -709,7 +725,7 @@ export const LandingShell = () => (
   </div>
 )
 
-/** Landing-view footer; the docs pages render the same columns (docs-site.ts). */
+/** The site's footer: the landing view's, and every static page's (docs-site.ts renders it). */
 export const Footer = () => (
   <footer className="border-t border-rule">
     <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 sm:px-6 lg:grid-cols-4">
