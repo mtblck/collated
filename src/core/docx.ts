@@ -1,4 +1,5 @@
 import { strToU8, zipSync, type Zippable } from 'fflate'
+import { ZIP_TIME } from './zipTime'
 import type { Block, LayoutDocument, Span } from './pdfLayout'
 
 /**
@@ -217,5 +218,5 @@ export const buildDocx = (
     // Pictures are compressed already: stored as they are.
     if (picture) files[`word/media/${u.file}`] = [picture.bytes, { level: 0 }]
   }
-  return zipSync(files)
+  return zipSync(files, { mtime: ZIP_TIME })
 }

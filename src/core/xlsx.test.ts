@@ -1,5 +1,5 @@
 import { unzipSync } from 'fflate'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Block, LayoutDocument } from './pdfLayout'
 import { buildXlsx, cellOf, columnName, sheetsOf } from './xlsx'
 
@@ -192,5 +192,19 @@ describe('buildXlsx', () => {
     expect(styles).toMatch(
       /<cellXfs count="3"><xf numFmtId="0"[^>]*\/><xf numFmtId="4"[^>]*\/><xf numFmtId="164"/,
     )
+  })
+})
+
+describe('the .xlsx says nothing of when it was made', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('is the same file whenever it is saved', () => {
+    const at = (iso: string) => {
+      vi.useFakeTimers({ now: new Date(iso) })
+      return buildXlsx([{ name: 'Table', header: false, rows: [['1']] }], 'Q3')
+    }
+    expect(at('2026-03-04T09:15:00')).toEqual(at('2027-11-30T23:59:00'))
   })
 })

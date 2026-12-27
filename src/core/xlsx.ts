@@ -7,6 +7,7 @@
  */
 import { strToU8, zipSync, type Zippable } from 'fflate'
 import { xmlText } from './docx'
+import { ZIP_TIME } from './zipTime'
 import type { Block, LayoutDocument } from './pdfLayout'
 
 export interface Sheet {
@@ -281,5 +282,5 @@ export const buildXlsx = (sheets: readonly Sheet[], title = ''): Uint8Array => {
   sheetFiles.forEach((bytes, k) => {
     files[`xl/worksheets/sheet${String(k + 1)}.xml`] = bytes
   })
-  return zipSync(files, { level: 6 })
+  return zipSync(files, { level: 6, mtime: ZIP_TIME })
 }

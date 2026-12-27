@@ -31,7 +31,7 @@ export const sentRows = (summary: SentSummary, watched = true) => [
     term: 'Anonymous counts',
     value: String(summary.count),
     about:
-      'Daily totals of visits and of features used, such as saving a PDF. Nothing about you or your files.',
+      'Counts of visits (page views for Vercel Web Analytics, daily totals for peepless) and of features used, such as saving a PDF. Nothing about you or your files.',
   },
   {
     term: 'Collated’s own files',
