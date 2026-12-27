@@ -54,6 +54,7 @@ interface CardProps {
   onRemove: (id: string) => void
 }
 
+/** A page in the grid. Off screen it isn't laid out or painted (content-visibility, #263); -m-3 p-3 gives shadows room. */
 const PageCard = memo(function PageCard({
   page,
   like,
@@ -108,7 +109,6 @@ const PageCard = memo(function PageCard({
     <li
       ref={ref}
       className={cx(
-        // Off screen not laid out or painted (#263); -m-3 p-3 leaves room for shadows.
         'group relative -m-3 flex min-w-0 flex-col p-3 transition-opacity [contain-intrinsic-size:auto_14.5rem] [content-visibility:auto] sm:[contain-intrinsic-size:auto_18rem]',
         isDragging && 'z-10 opacity-90',
         carried && 'opacity-40',

@@ -38,7 +38,7 @@ import { skewOf } from './lib/skew'
 import { looksBlank } from './lib/blank'
 import { useStable } from './hooks/useStable'
 import { ScanCamera } from './components/lazyEditors'
-import { preloadEditors, reportEditorFailuresTo } from './components/editorLoaders'
+import { editorLoaders, preloadEditors, reportEditorFailuresTo } from './components/editorLoaders'
 import { useBlankPages } from './hooks/useBlankPages'
 import { paperInFrame, paperOf } from './lib/paper'
 import { pageOrientation } from './lib/orientation'
@@ -609,7 +609,9 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   useEffect(() => {
     if (hasPages) deps.prepareExport()
     if (hasPages) preloadEditors()
-  }, [deps, hasPages])
+    // The camera can open from the landing page, before there are pages.
+    else if (touch && deps.canScan) void editorLoaders.camera().catch(() => undefined)
+  }, [deps, hasPages, touch])
 
   useLayoutEffect(() => {
     const pending = focusRequest
@@ -637,9 +639,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     // A problem outranks asking for support.
     setSupportNote(false)
   }, [])
-  useEffect(() => {
-    reportEditorFailuresTo(notify)
-  }, [notify])
+  useEffect(() => reportEditorFailuresTo(notify), [notify])
 
   // Is there a document from last time to offer?
   useEffect(() => {

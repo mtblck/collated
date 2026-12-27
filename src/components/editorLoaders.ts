@@ -24,9 +24,13 @@ let report: (text: string) => void = (text) => {
   console.error(text)
 }
 
-/** Where to say that an editor couldn't load (App's notice). */
+/** Where to say that an editor couldn't load (App's notice); returns the undo. */
 export const reportEditorFailuresTo = (to: (text: string) => void) => {
+  const was = report
   report = to
+  return () => {
+    report = was
+  }
 }
 
 export const editorFailed = (error: unknown) => {
