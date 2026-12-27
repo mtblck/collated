@@ -351,6 +351,7 @@ export const renderPage = (
  * ready, how to, the privacy promise, and the other tasks. Plain HTML, so it
  * reads without JavaScript and is indexed as it stands.
  */
+// The button comes before the proof strip, on a phone's first screen; on a laptop the proof sits under the lead.
 export const renderTaskPage = (
   task: Task,
   css: string,
@@ -394,18 +395,18 @@ export const renderTaskPage = (
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:bg-paper focus:px-3 focus:py-2">Skip to content</a>
     ${siteHeader()}
     <main id="main" class="mx-auto flex max-w-6xl flex-col gap-14 px-4 pt-10 pb-16 sm:px-6 sm:pt-16">
-      <section class="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
-        <div class="flex flex-col items-start gap-6">
+      <section class="grid items-center gap-x-14 gap-y-8 lg:grid-cols-2 lg:gap-y-6">
+        <div class="flex flex-col items-start gap-6 lg:col-start-1 lg:self-end">
           <h1 class="text-display font-semibold text-ink">${escape(task.heading)}</h1>
           <p class="max-w-xl text-lg leading-relaxed text-ink-muted">${escape(task.lead)}</p>
-          ${renderToStaticMarkup(createElement(ProofStrip))}
         </div>
-        <div${task.ready === 'scan' ? '' : ' data-drop-zone'} class="task-drop relative flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border ${task.ready === 'scan' ? 'border-rule' : 'border-dashed border-control/70'} bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
+        <div${task.ready === 'scan' ? '' : ' data-drop-zone'} class="task-drop relative lg:col-start-2 lg:row-span-2 lg:row-start-1 flex flex-col items-center gap-5 overflow-hidden rounded-[1.75rem] border ${task.ready === 'scan' ? 'border-rule' : 'border-dashed border-control/70'} bg-[radial-gradient(ellipse_at_50%_35%,var(--c-glow),transparent_70%)] px-6 pt-10 pb-12 text-center sm:pt-12">
           ${SHEETS}
           <p class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">${escape(task.ready === 'scan' ? 'Scan pages with your phone’s camera' : task.drop)}</p>
           <a href="${app}"${task.ready === 'scan' ? '' : ' data-task-drop'} class="min-h-12 px-6 text-base ${BUTTON}">${escape(task.ready === 'scan' ? 'Open the scanner' : task.action)}</a>
           ${task.ready === 'scan' ? '' : '<p class="label text-ink-faint">PDF · JPEG · PNG · HEIC · TIFF · WebP · AVIF · GIF</p>\n          <p data-drop-status role="status" class="text-sm text-ink-muted empty:hidden"></p>'}
         </div>
+        <div class="lg:col-start-1 lg:row-start-2 lg:self-start">${renderToStaticMarkup(createElement(ProofStrip))}</div>
       </section>
       <section aria-labelledby="how" class="flex flex-col gap-6">
         <h2 id="how" class="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">How it works</h2>
@@ -466,7 +467,7 @@ export const renderToolsPage = (css: string, fonts: readonly string[] = []): Ren
     const items = tasks
       .map(
         (t) =>
-          `<li data-tool="${escape([t.heading, t.summary, t.title, t.description, group.label, t.slug.replace(/-/g, ' ')].join(' '))}"><a class="tool-card flex h-full min-h-11 flex-col gap-1 rounded-[1.125rem] bg-paper p-5 shadow-panel hover:bg-[color-mix(in_oklab,var(--c-paper),var(--c-ink)_5%)]" href="${taskUrl(t)}"><span class="font-medium text-ink">${escape(t.heading)}</span><span class="text-sm leading-relaxed text-ink-muted">${escape(t.summary)}</span></a></li>`,
+          `<li data-tool="${escape([t.heading, t.summary, t.keywords ?? '', t.title, t.description, group.label, t.slug.replace(/-/g, ' ')].join(' '))}"><a class="tool-card flex h-full min-h-11 flex-col gap-1 rounded-[1.125rem] bg-paper p-5 shadow-panel hover:bg-[color-mix(in_oklab,var(--c-paper),var(--c-ink)_5%)]" href="${taskUrl(t)}"><span class="font-medium text-ink">${escape(t.heading)}</span><span class="text-sm leading-relaxed text-ink-muted">${escape(t.summary)}</span></a></li>`,
       )
       .join('')
     return `<section aria-labelledby="${group.id}" data-tool-group class="flex flex-col gap-4">
@@ -585,7 +586,7 @@ const sheet = (place: string, lines: number) =>
     .slice(0, lines)
     .map((w) => `<span class="h-[3%] min-h-1 rounded-full bg-[#2a2c31]/55 ${w}"></span>`)
     .join('')}</div>`
-const SHEETS = `<div class="relative h-44 w-64 sm:h-52 sm:w-72" aria-hidden="true">${sheet('top-4 left-3 aspect-[17/22] h-[82%] -rotate-[9deg]', 11)}${sheet('top-6 right-2 aspect-[17/22] h-[82%] rotate-[8deg]', 8)}${sheet('top-0 left-1/2 aspect-[17/22] h-[92%] -translate-x-1/2', 11)}</div>`
+const SHEETS = `<div class="relative h-32 w-48 sm:h-52 sm:w-72" aria-hidden="true">${sheet('top-4 left-3 aspect-[17/22] h-[82%] -rotate-[9deg]', 11)}${sheet('top-6 right-2 aspect-[17/22] h-[82%] rotate-[8deg]', 8)}${sheet('top-0 left-1/2 aspect-[17/22] h-[92%] -translate-x-1/2', 11)}</div>`
 
 /** Every public page, for search engines: the app, All tools, the task pages and the docs. */
 export const sitemap = () => {
