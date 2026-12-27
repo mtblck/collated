@@ -613,9 +613,6 @@ export const useExport = ({
       if (run.live()) setExporting({ busy: false, done: 0, total: 0 })
     }
   }, [
-    setStatus,
-    setSupportNote,
-    supportAskedRef,
     deps,
     doc,
     flash,
@@ -637,6 +634,9 @@ export const useExport = ({
     split.print,
     onExportImages,
     onExportText,
+    setStatus,
+    setSupportNote,
+    supportAskedRef,
   ])
 
   return {

@@ -356,7 +356,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   }, [])
   /** The support note after an export; once a visit at most, and see supportPromptDue. */
   const [supportNote, setSupportNote] = useState(false)
-  const supportAsked = useRef(false)
+  const supportAskedRef = useRef(false)
   const {
     notices,
     notify,
@@ -1023,7 +1023,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     announce,
     setStatus,
     setSupportNote,
-    supportAskedRef: supportAsked,
+    supportAskedRef,
   })
 
   const onRotate = useCallback(
