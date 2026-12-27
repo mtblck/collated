@@ -220,8 +220,11 @@ export const CropEditor = ({
           <p id={`${id}-help`} className="mt-1 text-sm text-ink-muted">
             Drag each corner onto a corner of the paper, or tap a corner and then tap where it goes;
             it will be flattened into a straight rectangle. The handles on the edges move a whole
-            side, for a straight crop. Pinch or use the zoom buttons to look closer. With a
-            keyboard, focus a handle and use the arrow keys (hold Shift for bigger steps).
+            side, for a straight crop. Pinch or use the zoom buttons to look closer.{' '}
+            {/* Read out everywhere, shown only where there's likely a keyboard. */}
+            <span className="[@media(pointer:coarse)]:sr-only">
+              With a keyboard, focus a handle and use the arrow keys (hold Shift for bigger steps).
+            </span>
           </p>
           {found && (
             <p id={`${id}-found`} className="mt-2 text-sm font-medium text-ink">

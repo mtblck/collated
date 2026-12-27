@@ -315,7 +315,8 @@ describe('PDF/A-2b export (#116)', () => {
     await expect(attempt).rejects.toBeInstanceOf(NeedsDrawing)
   })
 
-  it(
+  // Only veraPDF's verdict to check: skipped, not passed, without it.
+  it.skipIf(!VERAPDF)(
     'conforms with a PDF page drawn, OCR words on it and a burned-in watermark',
     async () => {
       const pdf = fixture('quad-3pages.pdf')

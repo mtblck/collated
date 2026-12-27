@@ -391,6 +391,18 @@
   :root:has(.dock) body {
     padding-bottom: var(--dock-room);
   }
+  /* On a short window (a phone on its side, 400% zoom) a dock pinned over
+     the page takes too much of it, so it sits at the end of the page, as the
+     header scrolls away (brand.ts HEADER_STICKY). */
+  @media (max-height: 30rem) {
+    :root:has(.dock) {
+      --dock-room: 0px;
+    }
+    .dock {
+      position: static;
+      margin: 0.75rem;
+    }
+  }
 }
 /* The page tools' sheet (App, below lg) slides up as it opens; with reduced
    motion it just appears (the rule above shortens every animation). */
