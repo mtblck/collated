@@ -10,7 +10,7 @@ Images → one PDF, client-only, at https://collatedpdf.com/ (own Vercel project
 `CHROME_PATH=$(ls -d /opt/pw-browsers/chromium-*/chrome-linux64/chrome | head -1)`.
 
 PRs: open as drafts and mark them ready only when the work is done. Before marking one ready, run
-`/pr-review:review <n>` and fix what it finds; the `pr-review` plugin holds the PR at draft until then.
+`/proofmark:review <n>` and fix what it finds; the Proofmark plugin (`proofmark@mtblck`) holds the PR at draft until then.
 Marking it ready also triggers the Claude review workflow.
 
 ## Load-bearing decisions
