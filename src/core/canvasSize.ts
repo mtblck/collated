@@ -1,4 +1,4 @@
-import { rotatedBounds, type Part } from './geometry'
+import { FULL_PART, rotatedBounds, type Part } from './geometry'
 import { MAX_CANVAS_PIXELS } from './limits'
 import { toPixels, warpSize, type Quad } from './perspective'
 
@@ -39,7 +39,7 @@ export const sourceRect = (
   corners: Quad | null,
   part: Part | null,
 ): SourceRect => {
-  const crop = part && !corners ? part : { x0: 0, y0: 0, x1: 1, y1: 1 }
+  const crop = part && !corners ? part : FULL_PART
   const sx = crop.x0 * width
   const sy = crop.y0 * height
   const sw = Math.max(1, (crop.x1 - crop.x0) * width)

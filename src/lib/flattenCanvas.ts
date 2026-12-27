@@ -1,4 +1,4 @@
-import { withinCanvas } from '../core/canvasSize'
+import { MAX_CANVAS_PIXELS } from '../core/limits'
 import type { FlattenJob } from '../core/pdf'
 import { WATERMARK_FONT } from '../core/watermark'
 import { STAMP_STROKE, type VectorMark } from '../core/marks'
@@ -55,8 +55,12 @@ const drawVectorMark = (ctx: OffscreenCanvasRenderingContext2D, mark: VectorMark
  * everything.
  */
 export const flattenToBlob = async (job: FlattenJob) => {
-  const size = withinCanvas(job.page.width * job.scale, job.page.height * job.scale)
-  const canvas = new OffscreenCanvas(size.width, size.height)
+  const want = job.page.width * job.page.height * job.scale * job.scale
+  const scale = job.scale * Math.min(1, Math.sqrt(MAX_CANVAS_PIXELS / want))
+  const canvas = new OffscreenCanvas(
+    Math.max(1, Math.round(job.page.width * scale)),
+    Math.max(1, Math.round(job.page.height * scale)),
+  )
   const ctx = context(canvas, false)
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, canvas.width, canvas.height)

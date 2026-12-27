@@ -152,7 +152,7 @@ export const draw = async (
 export const encode = (canvas: OffscreenCanvas, as: { type: string; quality?: number }) =>
   canvas.convertToBlob(as.quality === undefined ? { type: as.type } : as)
 
-export const render = async (
+const render = async (
   source: Blob,
   size: (natural: { width: number; height: number }) => { width: number; height: number },
   filter: Filter,

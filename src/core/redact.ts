@@ -1,4 +1,4 @@
-import { rotatedBounds, type Part } from './geometry'
+import { FULL_PART, rotatedBounds, type Part } from './geometry'
 import { picturesOf, type Asset, type Page, type Redaction } from './model'
 import { apply, homography, FULL_IMAGE, type Point, type Quad } from './perspective'
 import type { OcrWord } from './textLayer'
@@ -10,8 +10,6 @@ import type { OcrWord } from './textLayer'
  * or filtering, draws a PDF page as a picture, and drops recognised words
  * that touch it. Pure geometry here; the painting is in lib/filterCanvas.ts.
  */
-
-const FULL_PART: Part = { x0: 0, y0: 0, x1: 1, y1: 1 }
 
 /** Smaller than this share of a side isn't a box anyone meant to draw. */
 export const MIN_SIDE = 0.005

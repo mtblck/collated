@@ -35,7 +35,7 @@ im.save(out, 'JPEG', quality=round(job['quality'] * 100))
 sys.stdout.buffer.write(out.getvalue())
 `
 
-/** What lib/filterCanvas.ts's shrinkToJpeg does, via Pillow. */
+/** What lib/shrinkJpeg.ts's shrinkToJpeg does, via Pillow. */
 const shrinkStandIn = (jobs: ShrinkJob[]) => (job: ShrinkJob) => {
   jobs.push(job)
   const { source } = job
