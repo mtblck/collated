@@ -28,10 +28,11 @@ export const HEADER_RULE = 'shadow-[0_1px_0_var(--c-rule)]'
  * passes under. In the wide-screen app the window doesn't scroll, so
  * nothing passes under. Focusing a control in it never scrolls the page:
  * they're always in view, but the page's scroll-padding-top (index.css)
- * covers them.
+ * covers them. On a short window (a phone on its side, 400% zoom) it scrolls
+ * away with the page, which needs every pixel (index.css drops the padding).
  */
 export const HEADER_STICKY =
-  'sticky top-0 z-20 bg-ground pt-[env(safe-area-inset-top)] [&_*]:scroll-mt-[-100dvh]'
+  'sticky top-0 z-20 bg-ground pt-[env(safe-area-inset-top)] [&_*]:scroll-mt-[-100dvh] [@media(max-height:30rem)]:static'
 
 /**
  * The browser's bar colour (`theme-color`, the manifest's too): the header's

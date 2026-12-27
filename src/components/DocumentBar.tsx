@@ -274,8 +274,9 @@ export const DocumentBar = ({
     )
 
   return (
-    // One pill beside the name: below md, Add pages is its icon and the
-    // setup summary gives way (truncates) before the name does.
+    // One pill beside the name: below lg, Add pages is its icon (at md its
+    // words left the setup summary one letter), and the summary gives way
+    // (truncates) before the name does.
     <Toolbar
       label="Document"
       className="flex-none flex-nowrap gap-x-1 rounded-full bg-paper p-1 shadow-panel"
@@ -294,7 +295,7 @@ export const DocumentBar = ({
         aria-label="Add pages"
       >
         <PlusIcon width={16} height={16} />
-        <span className="hidden md:inline" aria-hidden="true">
+        <span className="hidden lg:inline" aria-hidden="true">
           Add pages
         </span>
       </Button>

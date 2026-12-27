@@ -54,6 +54,7 @@ it (ADR 0031).
 
 ### Changed
 
+- Small fixes from a review: Start over asks with a red button; a page from a PDF with a form shows a Form badge; on phones a page's rotate and remove buttons sit under its picture, not over it; a file Collated can't read says what to add instead; Compare's buttons say what they do; and on a short window or at 400% zoom the header scrolls away with the page (#PR).
 - Tapping a page is quicker in long documents (about three times faster at 200 pages on a phone), and the app has less code to start up: the page editors and the scan camera load ahead, in the background, once they could be needed (#263).
 - The docs, tool pages and the page-not-found page have the home page's header: the privacy note, Docs, Source and the light and dark switch, in the same places (#195).
 - Collated's pages show up faster on phones: the home page draws before the app starts, and the browser's bar matches the header. On the docs, guide and tool pages every link is big enough to tap, and the docs' contents fold above the page on a phone (#184).
