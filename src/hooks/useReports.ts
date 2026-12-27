@@ -78,15 +78,12 @@ export const useReports = ({
     signatures: false,
     compare: false,
   })
-  const setOpen = useCallback((report: Report, shown = true) => {
-    setOpenState((all) => ({ ...all, [report]: shown }))
+  const setOpen = useCallback((report: Report) => {
+    setOpenState((all) => ({ ...all, [report]: true }))
   }, [])
-  const close = useCallback(
-    (report: Report) => {
-      setOpen(report, false)
-    },
-    [setOpen],
-  )
+  const close = useCallback((report: Report) => {
+    setOpenState((all) => ({ ...all, [report]: false }))
+  }, [])
 
   const leaks = useLeakCheck(checkLeaks)
   const startLeaks = leaks.start
