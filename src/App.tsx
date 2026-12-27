@@ -58,7 +58,7 @@ import { PdfPasswordPrompt } from './components/PdfPasswordPrompt'
 import { SaveImages } from './components/SaveImages'
 import { ShareConfirm } from './components/ShareConfirm'
 import { canScan } from './lib/camera'
-import { taskFrom, type Task } from './components/tasks'
+import { taskFrom, type TaskEntry } from './core/taskCatalog'
 import { CHECK_READY, EXPORT_READY, SETTINGS_READY, TOOL_READY } from './state/taskReady'
 import { APP_URL } from './components/links'
 import { SheetInspector, type SheetActions } from './components/SheetInspector'
@@ -191,7 +191,7 @@ export interface AppDeps {
   canScan: boolean
   paperInFrame: (frame: ImageBitmap) => Promise<PaperGuess | null>
   /** The task page (#120) this visit came from, `?task=`; null for the app itself. */
-  task: Task | null
+  task: TaskEntry | null
   /** Takes `?task=` out of the address once the task has its files, so a reload is the plain app. */
   forgetTask: () => void
 }
@@ -562,7 +562,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       const read = await readFiles(files, corners)
       if (!read) return
       const { added, cropped, failed } = read
-      let ready: Task['ready']
+      let ready: TaskEntry['ready']
       /** The form task's PDF has no fields (#216): said instead of its button. */
       let noForm = false
       if (added.length > 0) {

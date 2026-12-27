@@ -19,7 +19,7 @@ import { savedWhen } from './format'
 import { SentBadge } from './SentReport'
 import { useBottomCard } from './bottomCard'
 import { PROOF } from './proof'
-import type { Task } from './tasks'
+import type { TaskEntry } from '../core/taskCatalog'
 import { useTheme } from './theme'
 
 /** The landing view's theme switch; in the workspace it lives in More. */
@@ -562,7 +562,7 @@ export const EmptyState = ({
   dock = false,
 }: {
   /** The task page this visit came from (#120): its words on the drop target. */
-  task?: Pick<Task, 'heading' | 'action' | 'drop' | 'ready'> | null
+  task?: Pick<TaskEntry, 'heading' | 'action' | 'drop' | 'ready'> | null
   onChoose: () => void
   /** Opens the camera; only on touch devices (#72). */
   onTakePhoto?: () => void

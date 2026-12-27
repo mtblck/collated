@@ -10,7 +10,8 @@ Read by Proofmark's `review` skill (from the base branch) on top of CLAUDE.md.
 ## Size and structure
 
 - `scripts/verify.mjs` may be long: it is one end-to-end sequence that later steps build on.
-- `src/components/tasks.ts` may be long: it is the task pages' copy, as data.
+- `src/components/tasks.ts` may be long: it is the task pages' copy, as data. The app imports only
+  `src/core/taskCatalog.ts`; importing `components/tasks` from app code is 🔴 (it puts the copy in the main chunk).
 - `src/App.tsx` is being split into hooks (`src/hooks/use*.ts`): the digital ID, forms, auto tools,
   export, reports, reading added files (`useReadFiles`) and kept work (`useKeptWork`) are out, and the
   page inspectors share `components/pageActions.ts`. New feature state goes in a hook or component of its

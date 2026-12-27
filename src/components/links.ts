@@ -1,6 +1,6 @@
 /** Where Collated points, inside and outside itself. One place, so the app,
  * the docs pages (docs-site.ts) and verify all agree. */
-import { TASKS, taskUrl } from './tasks'
+import { TASK_CATALOG, taskUrl } from '../core/taskCatalog'
 
 const BASE = '/'
 
@@ -50,7 +50,7 @@ export const FOOTER: readonly { title: string; links: readonly FooterLink[] }[] 
     title: 'Tools',
     links: [
       { label: 'All tools', href: TOOLS_URL },
-      ...TASKS.map((task) => ({ label: task.heading, href: taskUrl(task) })),
+      ...TASK_CATALOG.map((task) => ({ label: task.heading, href: taskUrl(task) })),
     ],
   },
   {
