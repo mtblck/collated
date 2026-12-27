@@ -577,8 +577,12 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
       setOffer(null)
       endDiscardWait()
       setStatus(`Reading ${plural(files.length, 'file')}…`)
+      const started = generation.current
       const read = await readFiles(files, corners)
-      if (!read) return
+      // The pages come in with the components that draw them, so focus and
+      // the page tools have somewhere to go (a failed load is said there).
+      if (read?.added.length) await loadWorkspace().catch(() => undefined)
+      if (!read || generation.current !== started) return
       const { added, cropped, failed } = read
       let ready: Task['ready']
       /** The form task's PDF has no fields (#216): said instead of its button. */
@@ -1294,7 +1298,7 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
   const onRestore = useCallback(async () => {
     if (restoring) return
     setRestoring(true)
-    const saved = await deps.work.restore()
+    const [saved] = await Promise.all([deps.work.restore(), loadWorkspace().catch(() => undefined)])
     setRestoring(false)
     setOffer(null)
     if (!saved) {
@@ -1541,6 +1545,14 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
     />
   )
 
+  /** How far reading the files has got; also shown while the workspace's code loads. */
+  const readingLine = importing && (
+    <p className="label mb-4 text-ink-faint" aria-hidden="true">
+      Reading file {importing.file} of {importing.files}
+      {importing.pages && ` · page ${importing.pages.done} of ${importing.pages.total}`}…
+    </p>
+  )
+
   return (
     // On a wide screen the window never scrolls: the header stays put and the
     // page grid and the inspector scroll on their own. On narrower screens the
@@ -1610,27 +1622,21 @@ export const App = ({ deps: injected }: { deps?: Partial<AppDeps> } = {}) => {
           <>
             <h1 className="sr-only">Collated: arrange pages and export a PDF</h1>
             <WorkspaceBoundary
+              report
               fallback={
                 <p className="px-4 py-6 text-sm text-ink-muted sm:px-6 lg:px-8">
                   The page tools couldn’t load. Reload the page to try again.
                 </p>
               }
             >
-              <Suspense fallback={null}>
+              <Suspense fallback={<div className="px-4 py-6 sm:px-6 lg:px-8">{readingLine}</div>}>
                 <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
                   <section
                     inert={sheet}
                     aria-label="Pages"
                     className="scroll-pane min-w-0 flex-1 px-4 py-6 sm:px-6 lg:overflow-y-auto lg:overscroll-contain lg:px-8"
                   >
-                    {importing && (
-                      <p className="label mb-4 text-ink-faint" aria-hidden="true">
-                        Reading file {importing.file} of {importing.files}
-                        {importing.pages &&
-                          ` · page ${importing.pages.done} of ${importing.pages.total}`}
-                        …
-                      </p>
-                    )}
+                    {readingLine}
                     {pages.length > 0 && (
                       <SelectionBar
                         count={pages.length}

@@ -7,7 +7,7 @@ vi.mock('./workspaceLoader', () => {
   // One promise, as the real loader keeps.
   const failed = Promise.reject(new TypeError('Failed to fetch dynamically imported module'))
   failed.catch(() => undefined)
-  return { loadWorkspace: () => failed }
+  return { loadWorkspace: () => failed, loadedWorkspace: () => null }
 })
 
 const { SelectionBar, WorkspaceBoundary } = await import('./lazyWorkspace')
@@ -20,7 +20,7 @@ describe('WorkspaceBoundary', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     await act(async () => {
       render(
-        <WorkspaceBoundary fallback={<p>Reload the page.</p>}>
+        <WorkspaceBoundary report fallback={<p>Reload the page.</p>}>
           <Suspense fallback={null}>
             <SelectionBar
               count={2}
