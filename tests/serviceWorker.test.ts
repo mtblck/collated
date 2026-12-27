@@ -9,13 +9,13 @@ const root = join(import.meta.dirname, '..')
 const f = (name: string, bytes = name): BuiltFile => ({ name, bytes })
 const build = [
   f('index.html'),
-  f('assets/index-a1.js'),
-  f('assets/index-a1.js.map'),
-  f('assets/pdf.worker.min-b2.mjs'),
-  f('assets/heic.worker-c3.js'),
-  f('assets/libheif-d4.js'),
-  f('assets/libheif-e5.wasm'),
-  f('assets/tiff.worker-f6.js'),
+  f('assets/index-A1b2C3d4.js'),
+  f('assets/index-A1b2C3d4.js.map'),
+  f('assets/pdf.worker.min-B2c3D4e5.mjs'),
+  f('assets/heic.worker-C3d4E5f6.js'),
+  f('assets/libheif-D4e5F6g7.js'),
+  f('assets/libheif-E5f6G7h8.wasm'),
+  f('assets/tiff.worker-F6g7H8i9.js'),
   f('ocr/worker.min.js'),
   f('ocr/lang/eng.traineddata.gz'),
   f('docs/index.html'),
@@ -31,20 +31,20 @@ describe('service worker build (#73)', () => {
     const plan = planCaches(build)
     expect(plan.shell).toEqual([
       '/',
-      '/assets/index-a1.js',
-      '/assets/pdf.worker.min-b2.mjs',
+      '/assets/index-A1b2C3d4.js',
+      '/assets/pdf.worker.min-B2c3D4e5.mjs',
       '/docs/',
       '/docs/keyboard/',
       '/theme.js',
     ])
     expect(plan.onDemand).toEqual(
       [
-        '/assets/heic.worker-c3.js',
-        '/assets/libheif-d4.js',
-        '/assets/libheif-e5.wasm',
+        '/assets/heic.worker-C3d4E5f6.js',
+        '/assets/libheif-D4e5F6g7.js',
+        '/assets/libheif-E5f6G7h8.wasm',
         '/ocr/lang/eng.traineddata.gz',
         '/ocr/worker.min.js',
-        '/assets/tiff.worker-f6.js',
+        '/assets/tiff.worker-F6g7H8i9.js',
       ].sort(),
     )
   })
@@ -68,6 +68,8 @@ describe('service worker build (#73)', () => {
   it('fails the build if the HEIC or OCR files are renamed out of its lists', () => {
     expect(() => planCaches(build.filter((x) => !x.name.startsWith('assets/heic')))).toThrow(/heic/)
     expect(() => planCaches(build.filter((x) => x.name !== 'index.html'))).toThrow(/index.html/)
+    // An update would keep an unhashed asset from the last build forever.
+    expect(() => planCaches([...build, f('assets/logo.svg')])).toThrow(/logo.svg/)
   })
 
   it('builds one classic script with the lists written in', async () => {

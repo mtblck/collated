@@ -19,6 +19,7 @@ import {
   staleCaches,
   type SwManifest,
 } from './routes'
+import { fillShell } from './install'
 
 declare const __SW_MANIFEST__: SwManifest
 const manifest = __SW_MANIFEST__
@@ -56,9 +57,7 @@ const PAGE_TIMEOUT_MS = 4000
 scope.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
-      const cache = await caches.open(shellCache(manifest))
-      // `cache: 'reload'` skips the HTTP cache, so the files match this build.
-      await cache.addAll(manifest.shell.map((path) => new Request(path, { cache: 'reload' })))
+      await fillShell(manifest, caches, scope.location.origin)
       // A new build takes over at once. Pages load from the network first, so
       // an open tab is already on the newest build or about to be; one still on
       // an older one meets the stale-build message (#42) as without a worker.

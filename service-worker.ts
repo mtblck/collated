@@ -47,6 +47,9 @@ const hash = (files: readonly BuiltFile[]) => {
 /** The URL a file is served at: folders' index.html by the folder, as the server does. */
 const urlOf = (name: string) => `/${name.replace(/(^|\/)index\.html$/, '$1')}`
 
+/** Vite's content hash before the extension: `main-CBqnzK1Z.js`. */
+const HASHED = /-[\w-]{8}\.\w+$/
+
 /** Sorts a build's files into the service worker's two caches. */
 export const planCaches = (files: readonly BuiltFile[]): SwManifest => {
   const kept = files.filter((f) => !SKIP.some((re) => re.test(f.name)))
@@ -59,6 +62,10 @@ export const planCaches = (files: readonly BuiltFile[]): SwManifest => {
     }
   }
   if (!shell.some((f) => f.name === 'index.html')) throw new Error('service-worker: no index.html')
+  // An update copies `/assets/` files from the last build's cache by name
+  // (routes.ts isHashed): one there without a content hash would never update.
+  const unhashed = shell.find((f) => f.name.startsWith('assets/') && !HASHED.test(f.name))
+  if (unhashed) throw new Error(`service-worker: ${unhashed.name} has no content hash in its name`)
   return {
     version: hash(shell),
     shell: shell.map((f) => urlOf(f.name)).sort(),
