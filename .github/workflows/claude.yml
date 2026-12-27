@@ -38,7 +38,28 @@ jobs:
       id-token: write
       actions: read
     steps:
-      - uses: actions/checkout@v7
+      # Claude reads the whole thread, not just the comment that called it, so a
+      # stranger's comment anywhere in it could steer a run that can push. Run only
+      # when every comment and review in the thread is from the owner, a member, a
+      # collaborator, or one of the bots this repo runs (Actions, Claude, Vercel, code scanning).
+      - name: Thread is from trusted people only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          IS_PR: ${{ github.event.pull_request != null || github.event.issue.pull_request != null }}
+        run: |
+          trusted='select((.author_association | IN("OWNER","MEMBER","COLLABORATOR")) or (.user.login | IN("github-actions[bot]","claude[bot]","vercel[bot]","github-advanced-security[bot]")) | not)'
+          strangers=$(gh api "repos/$REPO/issues/$NUMBER/comments?per_page=100" --paginate --jq ".[] | $trusted | .user.login")
+          if [ "$IS_PR" = true ]; then
+            strangers+=$'\n'$(gh api "repos/$REPO/pulls/$NUMBER/comments?per_page=100" --paginate --jq ".[] | $trusted | .user.login")
+            strangers+=$'\n'$(gh api "repos/$REPO/pulls/$NUMBER/reviews?per_page=100" --paginate --jq ".[] | $trusted | .user.login")
+          fi
+          if [ -n "$(echo "$strangers" | xargs)" ]; then
+            echo "::error::This thread has comments from people outside the repo ($(echo "$strangers" | sort -u | xargs)), so Claude doesn't run here."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
       - uses: anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c # v1, pinned: it runs with the token
