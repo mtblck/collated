@@ -25,8 +25,36 @@ export const TESSERACT_CORE_LICENSES = [
   'giflib.txt',
   'openlibm.txt',
 ] as const
-const fromPackage = (pkg: string, file: string) =>
-  join(dirname(require.resolve(`${pkg}/package.json`)), file)
+/** Packages whose notice ships as `<name>-LICENSE.txt`, with the file it's in. */
+export const NOTICE_PACKAGES: readonly (readonly [string, string])[] = [
+  ['react', 'LICENSE'],
+  ['react-dom', 'LICENSE'],
+  ['scheduler', 'LICENSE'],
+  ['@dnd-kit/react', 'LICENSE'],
+  ['@dnd-kit/dom', 'LICENSE'],
+  ['@dnd-kit/abstract', 'LICENSE'],
+  ['@dnd-kit/collision', 'LICENSE'],
+  ['@dnd-kit/geometry', 'LICENSE'],
+  ['@dnd-kit/state', 'LICENSE'],
+  ['@preact/signals-core', 'LICENSE'],
+  ['tipjar', 'LICENSE'],
+  ['peepless', 'LICENSE'],
+  ['@cantoo/pdf-lib', 'LICENSE.md'],
+  ['fflate', 'LICENSE'],
+  ['culori', 'LICENSE'],
+  ['html-entities', 'LICENSE'],
+  ['node-html-better-parser', 'LICENSE'],
+  ['tslib', 'LICENSE.txt'],
+  ['regenerator-runtime', 'LICENSE'],
+]
+/** A file in an installed package (some export no package.json: they sit in node_modules). */
+const fromPackage = (pkg: string, file: string) => {
+  try {
+    return join(dirname(require.resolve(`${pkg}/package.json`)), file)
+  } catch {
+    return join(import.meta.dirname, 'node_modules', pkg, file)
+  }
+}
 
 export const LICENSE_FILES: Record<string, string> = {
   // libheif's own licence file: LGPL-3.0 followed by the GPL-3.0 it
@@ -50,6 +78,17 @@ export const LICENSE_FILES: Record<string, string> = {
     'LICENSE',
   ),
   'peculiar-utils-LICENSE.txt': fromPackage('@peculiar/utils', 'LICENSE'),
+  // MIT and 0BSD notices for the code in the app and its export worker: the
+  // minifier drops the copyright comments, so the texts ship here instead.
+  ...Object.fromEntries(
+    NOTICE_PACKAGES.map(([pkg, file]) => [
+      `${pkg.replace('/', '-').replace('@', '')}-LICENSE.txt`,
+      fromPackage(pkg, file),
+    ]),
+  ),
+  // The interface's typefaces (src/assets/fonts), vendored.
+  'geist-OFL.txt': vendored('geist-OFL.txt'),
+  'dancing-script-OFL.txt': vendored('dancing-script-OFL.txt'),
   // Arimo, embedded in PDF/A exports (#116), vendored with scripts/make-archive-font.py.
   'arimo-OFL.txt': vendored('arimo-OFL.txt'),
   'tesseract-worker-NOTICES.txt': fromPackage('tesseract.js', 'dist/worker.min.js.LICENSE.txt'),
