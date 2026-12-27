@@ -61,8 +61,7 @@ import { CloseIcon } from './components/Icons'
 import { forgetLayered, layeredImage, pictureOnlyPage } from './export/layered'
 import type { OcrWord } from './core/textLayer'
 import type { OcrLanguage } from './core/ocrLanguages'
-import type { SplitPart } from './core/splitBuild'
-import { buildOutline, sectionBefore, type OutlineItem } from './core/outline'
+import { buildOutline, sectionBefore } from './core/outline'
 import { layoutSheet } from './core/geometry'
 import { formatBytes } from './core/units'
 import { describeChange } from './core/describeChange'
@@ -102,7 +101,7 @@ import {
   type Selection,
 } from './core/selection'
 import { DEFAULT_TRANSFORM } from './core/model'
-import { imposition, type Imposition } from './core/impose'
+import { imposition } from './core/impose'
 import { localeDefaults } from './core/pageSizes'
 import { DEFAULT_SPLIT, pagesUsed, planExport, type SplitOptions } from './core/split'
 import { pdfToImages, zipImages, type ImageOptions } from './export/exportImages'
@@ -114,7 +113,6 @@ import {
   exportPdf,
   markUpPdf,
   prepareExport,
-  type Exported,
 } from './export/exportPdf'
 import { madeWith, trackAll, trackOnce, type Action } from './lib/track'
 import { STALE_BUILD_MESSAGE, isStaleBuild } from './lib/staleBuild'
@@ -163,23 +161,7 @@ import type { DocState } from './core/model'
 
 export interface AppDeps {
   importFile: (file: File, newId: () => string, options?: ImportOptions) => Promise<Imported>
-  exportPdf: (
-    doc: DocState,
-    /** `drawing`: PDF pages being drawn first (PDF/A draws them all, #116). */
-    onProgress: (done: number, total: number, attempt: number, drawing?: boolean) => void,
-    options?: {
-      password?: string
-      text?: Record<string, OcrWord[]>
-      readDrawn?: (assetId: string, jpeg: Uint8Array) => Promise<Record<string, OcrWord[]>>
-      /** Several files, as one ZIP (#66); see exportPdf.ts. */
-      parts?: SplitPart[]
-      /** Bookmarks for a single file (#75); each part carries its own. */
-      outline?: OutlineItem[]
-      /** Cancel: the build stops and the export rejects with ExportCancelled. */
-      signal?: AbortSignal
-      print?: Imposition
-    },
-  ) => Promise<Exported>
+  exportPdf: typeof exportPdf
   download: (blob: Blob, filename: string) => void
   /** Each page of an exported PDF as an image (#117). */
   pdfToImages: (
