@@ -5817,7 +5817,9 @@ for (const [label, viewport] of [
     const editor = p.getByRole('dialog', { name: /^Fill and sign/ })
     await editor.waitFor()
     const inside = await editor.evaluate((d, i) => {
-      const boxes = [...d.querySelectorAll('h2, button')]
+      // What's on screen: on a short screen the tools scroll (step 86).
+      const boxes = [...d.querySelectorAll('h2, button, [data-mark-stage]')]
+        .filter((e) => e.checkVisibility() && !e.closest('[data-mark-tools] fieldset'))
         .map((e) => e.getBoundingClientRect())
         .filter((r) => r.width > 0)
       return boxes.every(
@@ -8673,6 +8675,81 @@ for (const viewport of [
     `the .xlsx has the statement's table as one sheet, amounts as numbers, ${size}`,
     JSON.stringify({ name, ...book }),
   )
+  await context.close()
+}
+
+// 86. Fill and sign on short screens (#121, audit 2026-12): on small phones,
+//     a phone on its side and a laptop zoomed to 200% (640×400) and 400%
+//     (320×256), the page is drawn at a usable size, Cancel and Apply are on
+//     screen without scrolling (they stay put while the tools scroll, with
+//     the tools beside the page on a short, wide screen), every tool can be
+//     scrolled to, nothing scrolls sideways, and axe is clean. On touch the
+//     keyboard keys aren't shown, but they are still read out.
+for (const [width, height, touch, least] of [
+  [320, 256, false, 120],
+  [640, 400, false, 200],
+  [320, 568, true, 200],
+  [375, 667, true, 240],
+  [844, 390, true, 200],
+]) {
+  const size = `${String(width)}×${String(height)}`
+  const { context, page: p } = await open({
+    viewport: { width, height },
+    hasTouch: touch,
+    isMobile: touch,
+  })
+  await p.goto(URL_ROOT, { waitUntil: 'networkidle' })
+  await p.setInputFiles('[data-testid="file-input"]', [join(fixtures, 'doc-photo.jpg')])
+  await p.waitForSelector('ol[aria-label="1 page"]')
+  await p.getByRole('button', { name: 'Page 1: doc-photo.jpg' }).click()
+  await p.getByRole('button', { name: 'Add text or ticks…' }).click()
+  const editor = p.getByRole('dialog', { name: /^Fill and sign/ })
+  await editor.waitFor()
+  await p.waitForTimeout(300)
+  const shown = await editor.evaluate((d) => {
+    const stage = d.querySelector('[data-mark-stage]')?.getBoundingClientRect()
+    const buttons = [...d.querySelectorAll('button')]
+    const at = (name) => buttons.find((b) => b.textContent === name)?.getBoundingClientRect()
+    const onScreen = (r) => !!r && r.top >= 0 && r.bottom <= innerHeight + 0.5
+    const help = d.querySelector(`#${CSS.escape(d.getAttribute('aria-describedby') ?? '')}`)
+    const keys = [...(help?.querySelectorAll('span') ?? [])].find((e) =>
+      e.textContent.startsWith('Keys:'),
+    )
+    return {
+      stage: stage ? Math.round(stage.height) : 0,
+      apply: onScreen(at('Apply')),
+      cancel: onScreen(at('Cancel')),
+      sideways: document.documentElement.scrollWidth > innerWidth,
+      keysShown: !!keys && keys.getBoundingClientRect().width > 1,
+      keysRead: !!help?.textContent.includes('Keys: arrows move'),
+    }
+  })
+  check(
+    shown.stage >= least && !shown.sideways,
+    `Fill and sign draws the page at least ${String(least)}px tall and nothing scrolls sideways, ${size}`,
+    JSON.stringify(shown),
+  )
+  if (height >= 300)
+    check(
+      shown.apply && shown.cancel,
+      `Cancel and Apply are on screen, ${size}`,
+      JSON.stringify(shown),
+    )
+  check(
+    shown.keysRead && shown.keysShown === !touch,
+    `the editor's keys are read out, and shown only without touch, ${size}`,
+    JSON.stringify(shown),
+  )
+  // Every tool can be reached: the last one scrolls into view.
+  const pen = editor.getByRole('button', { name: 'Pen' })
+  await pen.scrollIntoViewIfNeeded()
+  const penBox = await pen.boundingBox()
+  check(
+    !!penBox && penBox.y >= 0 && penBox.y + penBox.height <= height + 0.5,
+    `every tool can be scrolled to, ${size}`,
+  )
+  await p.screenshot({ path: join(shots, `fill-sign-short-${size}.png`) })
+  await axe(p, `Fill and sign, ${size}`)
   await context.close()
 }
 

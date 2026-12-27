@@ -66,6 +66,7 @@ it (ADR 0031).
 
 ### Fixed
 
+- Fill and sign works on short screens and when zoomed in: the page keeps a usable size and the editor scrolls instead of squeezing it away, on a phone on its side the tools sit beside the page, Cancel and Apply stay in view, and on touch screens the keyboard keys are no longer listed (screen readers still hear them) (#PR).
 - Check signatures is stricter about timestamps: it only takes a time from a token that is really a timestamp of what was signed (#258).
 - Some AVIF pictures, the ones that call themselves HEIF, were sent to the HEIC reader and refused with a HEIC message; they now open through the browser like other AVIFs (#204).
 - A mistyped Collated address now says the page wasn't found and links to the app and its tools, instead of quietly showing the home page (#183).
