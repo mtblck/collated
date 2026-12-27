@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { boxesFor, isDealtWith, type LeakKind } from '../core/leaks'
 import type { Redaction } from '../core/model'
+import { pagesWord } from '../core/units'
 import { leakKey, type LeakState, type LeakTarget } from '../hooks/useLeakCheck'
 import { Button } from './controls'
 
@@ -18,8 +19,6 @@ const KIND: Record<LeakKind, string> = {
 }
 
 const clip = (text: string) => (text.length > 80 ? `${text.slice(0, 79)}…` : text)
-
-const pagesWord = (n: number) => `${String(n)} ${n === 1 ? 'page' : 'pages'}`
 
 /**
  * The redaction check (#209, ADR 0042): text the document's PDF pages still

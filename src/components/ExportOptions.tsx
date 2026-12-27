@@ -1,13 +1,5 @@
 import { useId, useRef, useState } from 'react'
-import { QUALITY_PRESETS } from '../core/compression'
-import type {
-  NumberPosition,
-  Quality,
-  Settings,
-  Watermark,
-  WatermarkPosition,
-  WatermarkSize,
-} from '../core/model'
+import type { Settings, Watermark } from '../core/model'
 import {
   IMAGE_TYPES,
   imagesWord,
@@ -15,34 +7,26 @@ import {
   takesPageChoice,
   type ExportFormat,
 } from '../core/imageExport'
-import { OCR_LANGUAGES, isOcrLanguage, ocrLanguageInfo } from '../core/ocrLanguages'
 import { describePlan, type Plan, type SplitMode, type SplitOptions } from '../core/split'
-import { formatBytes } from '../core/units'
-import { WATERMARK_OPACITY_MIN, unsupportedCharacters } from '../core/watermark'
+import { formatBytes, pagesWord } from '../core/units'
 import { SignWithId, type SigningProps } from './SignWithId'
 import { Button, checkBox, checkRow } from './controls'
 import { cx } from './cx'
 import type { ExportState } from './DocumentBar'
-import { ArrowRightIcon, DownloadIcon, LockIcon } from './Icons'
+import { DownloadIcon, LockIcon } from './Icons'
 import { MarginTextOptions } from './MarginTextOptions'
 import { NumberField } from './NumberField'
 import { PrintLayout } from './PrintLayout'
 import { POPOVER_FRAME, POPOVER_WIDTH, closeOwnPopover, useCloseOnFocusOut } from './popover'
 import { ExportProgress } from './ExportProgress'
 import { TOOLBAR_ITEM } from './toolbarItem'
-
-const OPTIONS: readonly { value: Quality; label: string; hint: string }[] = [
-  {
-    value: 'original',
-    label: 'Original',
-    hint: 'Images go in as they are, unless a filter, crop or Fill changes them — best quality, largest file',
-  },
-  ...(['high', 'balanced', 'small'] as const).map((value) => ({
-    value,
-    label: QUALITY_PRESETS[value].label,
-    hint: QUALITY_PRESETS[value].hint,
-  })),
-]
+import { DocumentInfo } from './DocumentInfo'
+import { KeepCommentsOption, KeepFormOption } from './KeepOptions'
+import { OcrOption, TextLanguage } from './OcrOptions'
+import { PageNumberOptions } from './PageNumberOptions'
+import { ArchiveOption, PasswordOption } from './ProtectOptions'
+import { QualityChoice, SizeLimit } from './QualityOptions'
+import { WatermarkOptions } from './WatermarkOptions'
 
 const FORMATS: readonly { value: ExportFormat; label: string }[] = [
   { value: 'pdf', label: 'PDF' },
@@ -55,11 +39,6 @@ const FORMATS: readonly { value: ExportFormat; label: string }[] = [
 
 /** Images are one file per page and text one file in all, so only these choose their pages. */
 const IMAGE_MODES: readonly SplitMode[] = ['all', 'selection']
-
-const MB = 1024 * 1024
-
-/** "1 page", "3 pages". */
-const pages = (n: number) => `${String(n)} ${n === 1 ? 'page' : 'pages'}`
 
 /**
  * What the export makes, as the dock shows it on a phone: the number alone
@@ -93,13 +72,6 @@ const progress = (exporting: ExportState) =>
       : (exporting.attempt ?? 1) > 1
         ? `Shrinking, try ${String(exporting.attempt)} · ${String(exporting.done)}/${String(exporting.total)}…`
         : `Building ${String(exporting.done)}/${String(exporting.total)}…`
-
-/** The document properties besides the title (#211), in the order readers list them. */
-const DETAILS = [
-  { key: 'author', label: 'Author', placeholder: 'Your name' },
-  { key: 'subject', label: 'Subject', placeholder: 'What it’s about' },
-  { key: 'keywords', label: 'Keywords', placeholder: 'tax, 2026, receipts' },
-] as const
 
 /**
  * Export, in one place (#49): the toolbar button says what will be exported
@@ -192,34 +164,13 @@ export const ExportOptions = ({
   const panelId = givenPanelId ?? `${id}-export-options`
   const passwordId = `${panelId}-password`
   const [showPassword, setShowPassword] = useState(false)
-  // Opens when something comes into it (typed, restored or undone back), so
-  // what will be written is in view; closing it is up to the person.
-  const filled = (settings.author + settings.subject + settings.keywords).trim() !== ''
-  const [details, setDetails] = useState(filled)
-  const [wasFilled, setWasFilled] = useState(filled)
-  if (filled !== wasFilled) {
-    setWasFilled(filled)
-    if (filled) setDetails(true)
-  }
   const panel = useRef<HTMLDivElement>(null)
 
   useCloseOnFocusOut(panel, panelId)
   /** PDF/A can't be locked (#116): a typed password is kept but not used. */
   const archive = settings.pdfa
   const keepForm = settings.keepForm === true
-  /** What keeping the form does, and where it can't (#216, ADR 0050). */
-  const keepFormNote = archive
-    ? 'Not in PDF/A: an archive file has its answers printed onto the pages.'
-    : split.print.kind !== 'pages'
-      ? 'Not in a booklet or poster: their sheets have the answers printed on.'
-      : 'Anyone can still type into its fields, in any PDF reader. Pages you sign, watermark, straighten or black out have their answers printed on.'
   const keepComments = settings.keepComments === true
-  /** What keeping comments does, and where it can't (#218, ADR 0057). */
-  const keepCommentsNote = archive
-    ? 'Not in PDF/A: an archive file has them drawn onto the pages.'
-    : split.print.kind !== 'pages'
-      ? 'Not in a booklet or poster: their sheets have them drawn on.'
-      : 'They stay comments, with what they say, who wrote them and when, so any PDF reader lists them. Pages you sign, watermark, straighten or black out have them drawn on.'
   /** A signed PDF isn't locked (#220): a typed password is kept but not used. */
   const signed = signing?.id != null
   const locked = password !== '' && !archive && !signed
@@ -247,13 +198,6 @@ export const ExportOptions = ({
   const setWatermark = (patch: Partial<Watermark>, coalesce?: string) => {
     onSettings({ watermark: { ...watermark, ...patch } }, coalesce)
   }
-  const missing = unsupportedCharacters(watermark.text)
-  const chosen = watermark.pageIds
-  /** The selection differs from the pages the watermark is on. */
-  const newSelection =
-    chosen !== null &&
-    selectedIds.length > 0 &&
-    (selectedIds.length !== chosen.length || selectedIds.some((p) => !chosen.includes(p)))
   /** The field to fix when the plan can't be made. */
   const planField = () =>
     document.getElementById(
@@ -274,7 +218,7 @@ export const ExportOptions = ({
           ? imagesWord(imageCount, format)
           : files > 1
             ? `${String(files)} files`
-            : pages(only?.pageIds.length ?? pageCount)
+            : pagesWord(only?.pageIds.length ?? pageCount)
 
   return (
     <>
@@ -327,75 +271,7 @@ export const ExportOptions = ({
               Export options
             </h2>
 
-            <div className="mt-4">
-              <label htmlFor={`${id}-doc-title`} className="label mb-2 block text-ink-faint">
-                Title &amp; filename
-              </label>
-              <input
-                id={`${id}-doc-title`}
-                className="field w-full"
-                placeholder="Untitled scans"
-                value={settings.title}
-                maxLength={120}
-                autoComplete="off"
-                spellCheck={false}
-                aria-describedby={`${id}-doc-title-hint`}
-                onChange={(event) => {
-                  onSettings({ title: event.target.value })
-                }}
-              />
-              <p id={`${id}-doc-title-hint`} className="mt-1.5 text-xs text-ink-muted">
-                {paged
-                  ? 'Optional. Names the file.'
-                  : 'Optional. Shown by PDF readers, and names the file.'}
-              </p>
-            </div>
-
-            {/* Images and text files carry no document properties. */}
-            {!paged && (
-              <details
-                className="group/details mt-3"
-                open={details}
-                onToggle={(event) => {
-                  setDetails(event.currentTarget.open)
-                }}
-              >
-                <summary className="flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-sm text-ink-muted hover:text-ink pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
-                  <ArrowRightIcon className="size-3.5 shrink-0 transition-transform group-open/details:rotate-90 motion-reduce:transition-none" />
-                  Author, subject and keywords
-                </summary>
-                <div className="mt-2 flex flex-col gap-3">
-                  {DETAILS.map(({ key, label, placeholder }) => (
-                    <div key={key}>
-                      <label
-                        htmlFor={`${id}-doc-${key}`}
-                        className="label mb-2 block text-ink-faint"
-                      >
-                        {label}
-                      </label>
-                      <input
-                        id={`${id}-doc-${key}`}
-                        className="field w-full"
-                        placeholder={placeholder}
-                        value={settings[key]}
-                        maxLength={200}
-                        autoComplete="off"
-                        spellCheck={false}
-                        aria-describedby={`${id}-doc-details-hint`}
-                        onChange={(event) => {
-                          // One undo step for what's typed in a field, as for the title.
-                          onSettings({ [key]: event.target.value }, key)
-                        }}
-                      />
-                    </div>
-                  ))}
-                  <p id={`${id}-doc-details-hint`} className="text-xs text-ink-muted">
-                    Optional, shown in PDF readers’ document properties. Left empty, the PDF says
-                    nothing. Not kept for your next document.
-                  </p>
-                </div>
-              </details>
-            )}
+            <DocumentInfo id={id} settings={settings} onSettings={onSettings} paged={paged} />
 
             <fieldset className="mt-4">
               <legend className="label mb-2 text-ink-faint">Save as</legend>
@@ -546,248 +422,61 @@ export const ExportOptions = ({
             )}
 
             {!text && (
-              <fieldset className="mt-4" aria-describedby={`${id}-quality-hint`}>
-                <legend className="label mb-2 text-ink-faint">Image quality</legend>
-                <div className="flex flex-col gap-1">
-                  {OPTIONS.map((option) => (
-                    <label
-                      key={option.value}
-                      className={cx(
-                        'flex cursor-pointer gap-3 rounded-xl border px-3 py-2 pointer-coarse:min-h-11',
-                        'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent',
-                        settings.quality === option.value
-                          ? 'border-ink bg-ink/[0.04]'
-                          : 'border-transparent hover:bg-ink/[0.03]',
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={`${id}-quality`}
-                        className="mt-1 accent-[var(--c-ink)]"
-                        value={option.value}
-                        checked={settings.quality === option.value}
-                        onChange={() => {
-                          onSettings({ quality: option.value })
-                        }}
-                      />
-                      <span>
-                        <span className="block text-sm font-medium">{option.label}</span>
-                        <span className="block text-xs text-ink-muted">
-                          {images && option.value === 'original'
-                            ? '300 dpi — least compression, largest files'
-                            : option.hint}
-                        </span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-                <p id={`${id}-quality-hint`} className="mt-1.5 text-xs text-ink-muted">
-                  {images
-                    ? 'The resolution each page is drawn at, text included.'
-                    : 'Photos, scans and the pictures inside PDF pages. Text in PDF pages stays sharp.'}
-                </p>
-              </fieldset>
+              <QualityChoice
+                id={id}
+                quality={settings.quality}
+                images={images}
+                onQuality={(quality) => {
+                  onSettings({ quality })
+                }}
+              />
             )}
 
             {!paged && (
-              <div className="mt-4">
-                <label htmlFor={`${id}-max`} className="label mb-2 block text-ink-faint">
-                  Keep the file under <span className="sr-only">(megabytes)</span>
-                </label>
-                <div className="flex items-center gap-3">
-                  <NumberField
-                    id={`${id}-max`}
-                    className="w-28"
-                    value={
-                      settings.maxBytes === null
-                        ? null
-                        : Math.round((settings.maxBytes / MB) * 10) / 10
-                    }
-                    min={0}
-                    max={2000}
-                    step={0.5}
-                    suffix="MB"
-                    aria-describedby={`${id}-max-hint`}
-                    onCommit={(value) => {
-                      onSettings({ maxBytes: value > 0 ? Math.round(value * MB) : null })
-                    }}
-                    onClear={() => {
-                      onSettings({ maxBytes: null })
-                    }}
-                  />
-                  <p id={`${id}-max-hint`} className="text-xs text-ink-muted">
-                    Optional. Leave empty for no limit; lower quality is tried until it fits
-                    {splitting ? ' (each file on its own)' : ''}.
-                  </p>
-                </div>
-              </div>
+              <SizeLimit
+                id={id}
+                maxBytes={settings.maxBytes}
+                splitting={splitting}
+                onMaxBytes={(maxBytes) => {
+                  onSettings({ maxBytes })
+                }}
+              />
             )}
 
             {text && (
-              <div className="mt-5 border-t border-rule pt-4">
-                <label htmlFor={`${id}-ocrlang`} className="label mb-2 block text-ink-faint">
-                  Language of the text
-                </label>
-                <select
-                  id={`${id}-ocrlang`}
-                  className="field w-full"
-                  value={settings.ocrLanguage}
-                  aria-describedby={`${id}-ocr-hint`}
-                  onChange={(event) => {
-                    const { value } = event.target
-                    if (isOcrLanguage(value)) onSettings({ ocrLanguage: value })
-                  }}
-                >
-                  {OCR_LANGUAGES.map((l) => (
-                    <option key={l.code} value={l.code}>
-                      {l.label}
-                    </option>
-                  ))}
-                </select>
-                <p id={`${id}-ocr-hint`} className="mt-1.5 text-xs text-ink-muted">
-                  For pages that are pictures, read on this device. PDF pages with text keep their
-                  own. The first time, it downloads about{' '}
-                  {Math.round(1 + ocrLanguageInfo(settings.ocrLanguage).mb)} MB; then a few seconds
-                  per page.
-                </p>
-              </div>
+              <TextLanguage
+                id={id}
+                ocrLanguage={settings.ocrLanguage}
+                onLanguage={(ocrLanguage) => {
+                  onSettings({ ocrLanguage })
+                }}
+              />
             )}
 
             {!paged && (
-              <div className="mt-5 border-t border-rule pt-4">
-                <label className={checkRow}>
-                  <input
-                    type="checkbox"
-                    className={checkBox}
-                    checked={settings.ocr}
-                    aria-describedby={`${id}-ocr-hint`}
-                    onChange={(event) => {
-                      onSettings({ ocr: event.target.checked })
-                    }}
-                  />
-                  Make text searchable (OCR)
-                </label>
-                <p
-                  id={`${id}-ocr-hint`}
-                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
-                >
-                  Recognised on this device — nothing is uploaded. The text is added to the PDF
-                  invisibly, so anyone with the file can search and copy it. The first time, it
-                  downloads about {Math.round(1 + ocrLanguageInfo(settings.ocrLanguage).mb)} MB;
-                  then a few seconds per page.
-                </p>
-                {settings.ocr && (
-                  <div className="mt-3 ml-6 pointer-coarse:ml-7">
-                    <label htmlFor={`${id}-ocrlang`} className="label mb-2 block text-ink-faint">
-                      Language of the text
-                    </label>
-                    <select
-                      id={`${id}-ocrlang`}
-                      className="field w-full"
-                      value={settings.ocrLanguage}
-                      onChange={(event) => {
-                        const { value } = event.target
-                        if (isOcrLanguage(value)) onSettings({ ocrLanguage: value })
-                      }}
-                    >
-                      {OCR_LANGUAGES.map((l) => (
-                        <option key={l.code} value={l.code}>
-                          {l.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-              </div>
+              <OcrOption
+                id={id}
+                ocr={settings.ocr}
+                ocrLanguage={settings.ocrLanguage}
+                onOcr={(ocr) => {
+                  onSettings({ ocr })
+                }}
+                onLanguage={(ocrLanguage) => {
+                  onSettings({ ocrLanguage })
+                }}
+              />
             )}
 
             {!text && (
               <>
-                <div className="mt-4">
-                  <label className={checkRow}>
-                    <input
-                      type="checkbox"
-                      className={checkBox}
-                      checked={settings.pageNumbers.show}
-                      onChange={(event) => {
-                        onSettings({
-                          pageNumbers: { ...settings.pageNumbers, show: event.target.checked },
-                        })
-                      }}
-                    />
-                    Page numbers
-                  </label>
-                  {settings.pageNumbers.show && (
-                    <div
-                      className="mt-3 flex items-end gap-3"
-                      role="group"
-                      aria-label="Page number options"
-                    >
-                      <div className="flex-1">
-                        <label htmlFor={`${id}-numpos`} className="label mb-2 block text-ink-faint">
-                          Position
-                        </label>
-                        <select
-                          id={`${id}-numpos`}
-                          className="field w-full"
-                          value={settings.pageNumbers.position}
-                          onChange={(event) => {
-                            onSettings({
-                              pageNumbers: {
-                                ...settings.pageNumbers,
-                                position: event.target.value as NumberPosition,
-                              },
-                            })
-                          }}
-                        >
-                          <option value="bottom-center">Bottom centre</option>
-                          <option value="bottom-right">Bottom right</option>
-                          <option value="top-right">Top right</option>
-                        </select>
-                      </div>
-                      <div className="w-24">
-                        <label
-                          htmlFor={`${id}-numstart`}
-                          className="label mb-2 block text-ink-faint"
-                        >
-                          Start at
-                        </label>
-                        <NumberField
-                          id={`${id}-numstart`}
-                          value={settings.pageNumbers.start}
-                          min={0}
-                          max={9999}
-                          onCommit={(start) => {
-                            onSettings({
-                              pageNumbers: { ...settings.pageNumbers, start: Math.round(start) },
-                            })
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                  {settings.pageNumbers.show && splitting && (
-                    <div className="mt-3">
-                      <label
-                        htmlFor={`${id}-numbering`}
-                        className="label mb-2 block text-ink-faint"
-                      >
-                        In each file
-                      </label>
-                      <select
-                        id={`${id}-numbering`}
-                        className="field w-full"
-                        value={split.numbering}
-                        onChange={(event) => {
-                          onSplit({ numbering: event.target.value as SplitOptions['numbering'] })
-                        }}
-                      >
-                        <option value="restart">Start again</option>
-                        <option value="continue">Carry on from the file before</option>
-                      </select>
-                    </div>
-                  )}
-                </div>
+                <PageNumberOptions
+                  id={id}
+                  pageNumbers={settings.pageNumbers}
+                  onSettings={onSettings}
+                  splitting={splitting}
+                  numbering={split.numbering}
+                  onSplit={onSplit}
+                />
 
                 <MarginTextOptions
                   id={id}
@@ -824,366 +513,60 @@ export const ExportOptions = ({
             )}
 
             {!text && (
-              <div className="mt-4">
-                <label className={checkRow}>
-                  <input
-                    type="checkbox"
-                    className={checkBox}
-                    checked={watermark.show}
-                    onChange={(event) => {
-                      setWatermark({ show: event.target.checked })
-                    }}
-                  />
-                  Watermark
-                </label>
-                {watermark.show && (
-                  <div
-                    className="mt-3 flex flex-col gap-3"
-                    role="group"
-                    aria-label="Watermark options"
-                  >
-                    <div>
-                      <label htmlFor={`${id}-wm-text`} className="label mb-2 block text-ink-faint">
-                        Text
-                      </label>
-                      <div className="flex gap-2">
-                        <input
-                          id={`${id}-wm-text`}
-                          className="field min-w-0 flex-1"
-                          placeholder="Copy for Acme Bank only"
-                          value={watermark.text}
-                          maxLength={120}
-                          autoComplete="off"
-                          aria-invalid={missing.length && !watermark.flatten ? true : undefined}
-                          aria-describedby={`${id}-wm-hint`}
-                          onChange={(event) => {
-                            setWatermark({ text: event.target.value }, 'watermark-text')
-                          }}
-                        />
-                        <Button
-                          onClick={() => {
-                            const today = new Date().toLocaleDateString(undefined, {
-                              day: 'numeric',
-                              month: 'short',
-                              year: 'numeric',
-                            })
-                            const text = watermark.text.trimEnd()
-                            setWatermark({ text: text ? `${text} · ${today}` : today })
-                          }}
-                        >
-                          Add date
-                        </Button>
-                      </div>
-                      <p
-                        id={`${id}-wm-hint`}
-                        className={cx(
-                          'mt-1.5 text-xs',
-                          missing.length ? 'text-accent' : 'text-ink-muted',
-                        )}
-                      >
-                        {missing.length
-                          ? `The PDF’s font has no ${missing.join(' ')}: ${watermark.flatten ? 'only image pages can show it' : 'use Latin letters, or burn it in below'}.`
-                          : 'Say who the copy is for, so it can’t be reused for anything else.'}
-                      </p>
-                    </div>
-                    <div className="flex items-end gap-3">
-                      <div className="flex-1">
-                        <label htmlFor={`${id}-wm-pos`} className="label mb-2 block text-ink-faint">
-                          Position
-                        </label>
-                        <select
-                          id={`${id}-wm-pos`}
-                          className="field w-full"
-                          value={watermark.position}
-                          onChange={(event) => {
-                            setWatermark({ position: event.target.value as WatermarkPosition })
-                          }}
-                        >
-                          <option value="diagonal">Across the page</option>
-                          <option value="footer">Along the foot</option>
-                        </select>
-                      </div>
-                      <div className="w-28">
-                        <label
-                          htmlFor={`${id}-wm-size`}
-                          className="label mb-2 block text-ink-faint"
-                        >
-                          Size
-                        </label>
-                        <select
-                          id={`${id}-wm-size`}
-                          className="field w-full"
-                          value={watermark.size}
-                          onChange={(event) => {
-                            setWatermark({ size: event.target.value as WatermarkSize })
-                          }}
-                        >
-                          <option value="small">Small</option>
-                          <option value="medium">Medium</option>
-                          <option value="large">Large</option>
-                        </select>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <label htmlFor={`${id}-wm-colour`} className="text-sm">
-                        Colour
-                      </label>
-                      <input
-                        id={`${id}-wm-colour`}
-                        type="color"
-                        className="h-8 w-10 shrink-0 cursor-pointer rounded-md border border-rule bg-paper p-0.5"
-                        value={watermark.colour}
-                        onChange={(event) => {
-                          setWatermark({ colour: event.target.value }, 'watermark-colour')
-                        }}
-                      />
-                      <label htmlFor={`${id}-wm-opacity`} className="ml-2 text-sm">
-                        Opacity
-                      </label>
-                      <input
-                        id={`${id}-wm-opacity`}
-                        type="range"
-                        className="range min-w-0 flex-1"
-                        min={WATERMARK_OPACITY_MIN * 100}
-                        max={100}
-                        step={5}
-                        value={Math.round(watermark.opacity * 100)}
-                        aria-valuetext={`${String(Math.round(watermark.opacity * 100))}%`}
-                        onChange={(event) => {
-                          setWatermark(
-                            { opacity: Number(event.target.value) / 100 },
-                            'watermark-opacity',
-                          )
-                        }}
-                      />
-                      <span className="w-10 text-right text-sm tabular-nums" aria-hidden="true">
-                        {Math.round(watermark.opacity * 100)}%
-                      </span>
-                    </div>
-                    <fieldset>
-                      <legend className="label mb-2 text-ink-faint">On</legend>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                        <label className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name={`${id}-wm-pages`}
-                            className="accent-[var(--c-ink)]"
-                            checked={chosen === null}
-                            onChange={() => {
-                              setWatermark({ pageIds: null })
-                            }}
-                          />
-                          All pages
-                        </label>
-                        <label className="flex items-center gap-2">
-                          <input
-                            type="radio"
-                            name={`${id}-wm-pages`}
-                            className="accent-[var(--c-ink)]"
-                            checked={chosen !== null}
-                            disabled={chosen === null && selectedIds.length === 0}
-                            aria-describedby={`${id}-wm-pages-hint`}
-                            onChange={() => {
-                              setWatermark({ pageIds: [...selectedIds] })
-                            }}
-                          />
-                          {chosen === null
-                            ? `Selected pages (${String(selectedIds.length)})`
-                            : `${pages(chosen.length)} chosen`}
-                        </label>
-                        {newSelection && (
-                          <Button
-                            size="sm"
-                            variant="quiet"
-                            onClick={() => {
-                              setWatermark({ pageIds: [...selectedIds] })
-                            }}
-                          >
-                            Use the {String(selectedIds.length)} selected
-                          </Button>
-                        )}
-                      </div>
-                      <p id={`${id}-wm-pages-hint`} className="mt-1 text-xs text-ink-muted">
-                        {chosen === null
-                          ? 'Select pages first to put it on just those.'
-                          : 'The pages selected when you chose this; the others stay clean.'}
-                      </p>
-                    </fieldset>
-                    <div>
-                      <label className={checkRow}>
-                        <input
-                          type="checkbox"
-                          className={checkBox}
-                          checked={watermark.flatten}
-                          aria-describedby={`${id}-wm-flatten-hint`}
-                          onChange={(event) => {
-                            setWatermark({ flatten: event.target.checked })
-                          }}
-                        />
-                        Burn into image pages
-                      </label>
-                      <p
-                        id={`${id}-wm-flatten-hint`}
-                        className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
-                      >
-                        Each photo or scan page becomes one picture with the watermark in it, so it
-                        can’t be lifted off. Larger files; PDF pages keep it as text.
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
+              <WatermarkOptions
+                id={id}
+                watermark={watermark}
+                onWatermark={setWatermark}
+                selectedIds={selectedIds}
+              />
             )}
 
             {!paged && hasForm && (
-              <div className="mt-5 border-t border-rule pt-4">
-                <label className={checkRow}>
-                  <input
-                    type="checkbox"
-                    className={checkBox}
-                    checked={keepForm}
-                    aria-describedby={`${id}-keep-form-hint`}
-                    data-keep-form
-                    onChange={(event) => {
-                      onSettings({ keepForm: event.target.checked })
-                    }}
-                  />
-                  Keep the form fillable
-                </label>
-                <p
-                  id={`${id}-keep-form-hint`}
-                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
-                >
-                  {keepForm
-                    ? keepFormNote
-                    : 'Off: your answers are printed onto the pages, and the form can’t be changed.'}
-                </p>
-              </div>
+              <KeepFormOption
+                id={id}
+                keepForm={keepForm}
+                onKeepForm={(keep) => {
+                  onSettings({ keepForm: keep })
+                }}
+                archive={archive}
+                imposed={split.print.kind !== 'pages'}
+              />
             )}
 
             {!paged && hasComments && (
-              <div className="mt-5 border-t border-rule pt-4">
-                <label className={checkRow}>
-                  <input
-                    type="checkbox"
-                    className={checkBox}
-                    checked={keepComments}
-                    aria-describedby={`${id}-keep-comments-hint`}
-                    data-keep-comments
-                    onChange={(event) => {
-                      onSettings({ keepComments: event.target.checked })
-                    }}
-                  />
-                  Keep comments
-                </label>
-                <p
-                  id={`${id}-keep-comments-hint`}
-                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
-                >
-                  {keepComments
-                    ? keepCommentsNote
-                    : 'Off: comments in your PDFs are drawn onto the pages as they show, and what they say is left out.'}
-                </p>
-              </div>
+              <KeepCommentsOption
+                id={id}
+                keepComments={keepComments}
+                onKeepComments={(keep) => {
+                  onSettings({ keepComments: keep })
+                }}
+                archive={archive}
+                imposed={split.print.kind !== 'pages'}
+              />
             )}
 
             {!paged && (
-              <div className="mt-5 border-t border-rule pt-4">
-                <label className={checkRow}>
-                  <input
-                    type="checkbox"
-                    className={checkBox}
-                    checked={archive}
-                    aria-describedby={`${id}-pdfa-hint`}
-                    onChange={(event) => {
-                      onSettings({ pdfa: event.target.checked })
-                    }}
-                  />
-                  PDF/A, for archiving
-                </label>
-                <p
-                  id={`${id}-pdfa-hint`}
-                  className="mt-1 ml-6 text-xs text-ink-muted pointer-coarse:ml-7"
-                >
-                  The kind courts, governments and records offices ask for (PDF/A-2b): fonts and
-                  colours are kept in the file, so it opens the same for decades. PDF pages you
-                  added become pictures of themselves
-                  {settings.ocr ? ', read by OCR' : '; turn on OCR to keep their text searchable'}.
-                </p>
-              </div>
+              <ArchiveOption
+                id={id}
+                archive={archive}
+                ocr={settings.ocr}
+                onArchive={(pdfa) => {
+                  onSettings({ pdfa })
+                }}
+              />
             )}
 
-            {!paged && archive && (
-              <div className="mt-4">
-                <p className="label mb-2 text-ink-faint">Password to open</p>
-                <p id={`${passwordId}-hint`} className="text-xs text-ink-muted">
-                  None: a PDF/A file can’t have a password, because an archive must open without
-                  one. {password ? 'The password you typed isn’t used. ' : ''}Turn off PDF/A to lock
-                  the file.
-                </p>
-              </div>
-            )}
-
-            {!paged && !archive && signed && (
-              <div className="mt-4">
-                <p className="label mb-2 text-ink-faint">Password to open</p>
-                <p id={`${passwordId}-hint`} className="text-xs text-ink-muted">
-                  None: a PDF signed here can’t have a password yet.{' '}
-                  {password ? 'The password you typed isn’t used. ' : ''}Remove the ID to lock the
-                  file instead.
-                </p>
-              </div>
-            )}
-
-            {!paged && !archive && !signed && (
-              <div className="mt-4">
-                <label htmlFor={passwordId} className="label mb-2 block text-ink-faint">
-                  Password to open
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    id={passwordId}
-                    type={showPassword ? 'text' : 'password'}
-                    className="field min-w-0 flex-1"
-                    value={password}
-                    // Not saved anywhere, so don't invite a password manager to save
-                    // or generate one.
-                    autoComplete="off"
-                    data-1p-ignore
-                    data-lpignore="true"
-                    spellCheck={false}
-                    autoCapitalize="off"
-                    placeholder="None"
-                    aria-invalid={passwordError ? true : undefined}
-                    aria-describedby={cx(
-                      passwordError && `${passwordId}-error`,
-                      `${passwordId}-hint`,
-                    )}
-                    onChange={(event) => {
-                      onPassword(event.target.value)
-                    }}
-                  />
-                  <Button
-                    aria-pressed={showPassword}
-                    aria-controls={passwordId}
-                    onClick={() => {
-                      setShowPassword((shown) => !shown)
-                    }}
-                  >
-                    Show <span className="sr-only">password</span>
-                  </Button>
-                </div>
-                {passwordError && (
-                  <p id={`${passwordId}-error`} className="mt-1.5 text-xs text-accent">
-                    {passwordError}
-                  </p>
-                )}
-                <p id={`${passwordId}-hint`} className="mt-1.5 text-xs text-ink-muted">
-                  Optional. Encrypts the PDF’s contents (AES-256); the file’s name (from the title)
-                  and its number of pages aren’t hidden. Not saved anywhere — if you lose it, the
-                  file can’t be opened.
-                </p>
-              </div>
+            {!paged && (
+              <PasswordOption
+                passwordId={passwordId}
+                archive={archive}
+                signed={signed}
+                password={password}
+                onPassword={onPassword}
+                passwordError={passwordError}
+                showPassword={showPassword}
+                onShowPassword={setShowPassword}
+              />
             )}
             {!paged && signing && <SignWithId {...signing} />}
           </div>

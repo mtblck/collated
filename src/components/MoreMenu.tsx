@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react'
 import type { DuplexGroups, SortKey } from '../core/order'
+import { pagesWord } from '../core/units'
 import { cx } from './cx'
 import { Button, checkBox, checkRow } from './controls'
 import {
@@ -32,8 +33,6 @@ export type Arrange =
   | { type: 'interleave'; backsReversed: boolean }
   | { type: 'reverse' }
   | { type: 'sort'; by: SortKey }
-
-const pagesWord = (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`
 
 const range = (from: number, to: number) => (from === to ? `page ${from}` : `pages ${from}–${to}`)
 
